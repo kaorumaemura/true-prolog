@@ -25,14 +25,14 @@ static bool pure(int o, int a, int b, int c)
     if (o == GET_CONST || o == GET_XVAL || (o >= T_VAR && o <= CI_NE)) return true;
     if (o == PUT_CONST) return a >= ar_;
     if (o == A_ADDI || o == A_OP1) return b >= ar_;
-    if (o >= A_ADD && o <= A_OP2) return c >= ar_;
+    if ((o >= A_ADD && o <= A_OP2) || o == ARG_) return c >= ar_;
     return false;
 }
 static bool dirty;	/* binding may have been done and not told to attributed variables */
 static void end_prefix(void) { if (pfx) { pfx = false; if (npfx) { out(OP(TRY_, 0, 0, 0)); run = 0; } } }
 static void ins(int o, int a, int b, int c)
 {
-    if ((o >= GET_XVAL && o <= GET_BOX && o != GET_YVAR) || o == BCALL) dirty = true;
+    if ((o >= GET_XVAL && o <= GET_BOX && o != GET_YVAR) || o == BCALL || o == ARG_U) dirty = true;
     if (pfx) { if (pure(o, a, b, c)) npfx = true; else if (o == CUT_NECK) pfx = false; else end_prefix(); }
 #define F1(x, y) (o == y && run >= 1 && O_(1) == x)
 #define F2(x, y, z) (o == z && run >= 2 && O_(2) == x && O_(1) == y)
@@ -69,7 +69,7 @@ static void scan(Word t)
 	t = *p;
     }
 }
-enum { G_CONJ, G_DISJ, G_ITE, G_SOFT, G_NOT, G_TRUE, G_CUT, G_FAIL, G_UNIFY, G_TEST, G_CMP, G_IS, G_BUILTIN, G_CALL, G_CALLV };
+enum { G_CONJ, G_DISJ, G_ITE, G_SOFT, G_NOT, G_TRUE, G_CUT, G_FAIL, G_UNIFY, G_TEST, G_CMP, G_IS, G_ARG, G_BUILTIN, G_CALL, G_CALLV };
 static struct { const char *n; int ar, op; Word f; } tests[] = {
     {"var",1,T_VAR,0},{"nonvar",1,T_NONVAR,0},{"atom",1,T_ATOM,0},{"integer",1,T_INTEGER,0},{"atomic",1,T_ATOMIC,0},{"compound",1,T_COMPOUND,0},
     {"number",1,T_NUMBER,0},{"callable",1,T_CALLABLE,0},{"float",1,T_FLOAT,0},{"==",2,T_EQ,0},{"\\==",2,T_NEQ,0},
@@ -109,6 +109,8 @@ static int classify(Word g, int *op)
 	}
 	if (f == F_eq) return G_UNIFY;
 	if (f == F_is && arith_ok(p[2])) return G_IS;
+	static Word f_arg; if (!f_arg) f_arg = functor(atom_s("arg"), 3);
+	if (f == f_arg) return G_ARG;
 	for (size_t i = 0; i < sizeof tests / sizeof *tests; i++) {
 	    if (!tests[i].f) tests[i].f = functor(atom_s(tests[i].n), tests[i].ar);
 	    if (tests[i].f == f) {
@@ -318,13 +320,13 @@ static int live(void)
 }
 /* before a goal that does not go through entry of predicate: run goals of attributed variables.
    registers in use and Y in use follow the instruction */
-static void wake(void)
+static void saved(int o, int d)	/* d: one more register, -1 = none */
 {
-    if (!dirty) return;
-    size_t at = nc; int n = 0; out(0);
+    size_t at = nc; int n = 0; out(0); if (d >= 0) { out(d); n++; }
     for (int r = 0; r < maxreg; r++) if (regs[r] >= 0 && vs[regs[r]].left > 0 && vs[regs[r]].reg == r) { out(r); n++; }
-    live(); cb[at] = OP(WAKE_, nc - at - 1, n, env); dirty = false;
+    live(); cb[at] = OP(o, nc - at - 1, n, env);
 }
+static void wake(void) { if (dirty) { saved(WAKE_, -1); dirty = false; } }
 static size_t label(void) { out(0); return nc - 1; }
 static void patch(size_t l) { cb[l] = nc - l; run = 0; }
 static void patch_else(size_t l) { live(); patch(l); }	/* alternative of choice point. code before it never comes here */
@@ -435,6 +437,13 @@ static void body(Word g, bool last, int cuty)
 	    if (TAG(x) == STR) r = arith(x, pr);
 	    else { int q = load(x, -1); done(q); r = newreg(pr); ins(A_OP1, q, r, AR1_EVAL - 1); }
 	    get(r, a); break; }
+	case G_ARG: {	/* the word after it is for the case which needs the real arg/3 */
+	    int a = load(p[1], -1), b = load(p[2], -1); Word x = deref(p[3]);
+	    if (TAG(x) == MRK && !V(x)->seen) {
+		Var *v = V(x); done(a); done(b); int r = newreg(v->prefer);
+		ins(ARG_, a, b, r); saved(NOP_, r); v->left--; assign(v, r);
+	    } else { int r = load(x, -1); done(a); done(b); done(r); ins(ARG_U, a, b, r); saved(NOP_, -1); }
+	    break; }
 	case G_BUILTIN: {
 	    int n = 0; Word f = TAG(g) == ATM ? functor(g, 0) : TAG(g) == LST ? F_dot : *p;
 	    if (TAG(g) == STR) put_args(p + 1, n = FARITY(f)); else if (TAG(g) == LST) put_args(p, n = 2);

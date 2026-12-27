@@ -39,6 +39,8 @@
 - 12-28 に見つけた大きな不具合: 同じ変数が中と外の項にあると `copy_term`・`findall`・`assertz` の写しがこわれた（`rec` が印のついたセルを直接読んだ）。`tests/copy.pl` で見はる
 - ラズパイ 5 でも全部 OK（12-28。`~/tpl-test/`。GMP のヘッダーは `apt-get download` で広げただけで、入れてはいない）
 - `f(a:-b)`・`1e10`・`\\c`・`100 000`・`=>`・`:- if`・`goal_expansion` は SWI に合わせた拡張（読み方の拡張は `--iso` で止まる）
-- まだない・遅い: 分数（`rdiv`・`rationalize`。simplex が動かない）、dict、`arg/3` の高速化（Ciao に負ける）、リストが第 1 引数のときの索引
+- `arg/3` は直接命令（`ARG_`・`ARG_U`。12-28）。番号が変数などのときだけ、`WAKE_` と同じ形でレジスタを環境に退避して本物の `arg/3` を呼ぶ（`argsave`）。テストは `tests/arg.pl`
+- `run()` は命令の置き場所だけで 5〜13% 速さが変わる。`-falign-labels=16` でそろえた。速さは前の版と**交互に**何回か測って、いちばん速い時間でくらべる
+- まだない・遅い: 分数（`rdiv`・`rationalize`。simplex が動かない）、dict、リストが第 1 引数のときの索引
 - clpfd のランダム試験: `./tpl -q tests/clpfd_rand.pl -g "go(1,2000)" -t halt`（`-g` がないと何も動かない）
 - `tests/arith.py` は計算の答えを Python で確かめる（SWI にたよらない）

@@ -8,7 +8,7 @@ int fl_unknown = 0, fl_occurs = 0;
 static Word halt_code0[2], fail_code0[2];
 #define halt_code (halt_code0 + 1)
 #define fail_code (fail_code0 + 1)
-static Pred *p_wake, *p_wakeup, *p_and, *p_or, *p_ite, *p_soft, *p_not, *p_then, *p_softthen;
+static Pred *p_wake, *p_wakeup, *p_and, *p_or, *p_ite, *p_soft, *p_not, *p_then, *p_softthen, *p_arg;
 #define CSIZE(n) (sizeof(Choice) + (n) * 8)
 
 static void *reserve(size_t n)
@@ -47,7 +47,7 @@ void init_engine(void)
     p_wake = get_pred(functor(atom_s("$wake"), 2)); p_wakeup = get_pred(functor(atom_s("$wakeup"), 1));
     p = get_pred(functor(atom_s("$goal"), 1)); p->kind = P_GOAL; p->builtin = p->defined = true;
     p_soft = get_pred(functor(atom_s("$soft"), 4)); p_not = get_pred(functor(atom_s("$not"), 1)); p_then = get_pred(functor(atom_s("$then"), 3));
-    p_softthen = get_pred(functor(atom_s("$softthen"), 3));
+    p_arg = get_pred(functor(atom_s("arg"), 3)); p_softthen = get_pred(functor(atom_s("$softthen"), 3));
 }
 static inline Word *envtop(Word *E, Choice *B) { Word *t = E + EH + E[2]; return t < B->etop ? B->etop : t; }
 static inline Word keyof(Word a)
@@ -113,6 +113,15 @@ static Clause *gn; static Pred *gpr; static uint64_t ggen;
 	b->kind = C_CLAUSE; b->n = k; for (int i = 0; i < k; i++) b->a[i] = X[i]; \
 	M.B = b; M.HB = H; if ((char *)b > M.cmax || M.TR > M.tmax) M.hlim = M.heap; } while (0)
 #define MKTRY do { PUSHTRY(gn, gpr, ggen); gn = NULL; } while (0)
+/* slow case of ARG_: new environment in M.E, arguments of arg/3 in X[0..2] */
+static __attribute__((noinline)) Word *argsave(Word w, Word *P, Word *E, Word *CP)
+{
+    Word a = X[A_], b = X[B_], u; if ((w & 0xffff) == ARG_) { *M.H = MK(M.H, REF); X[C_] = (Word)M.H++; } u = X[C_];
+    w = *P++; Word *t = envtop(E, M.B); unsigned k = B_; t[0] = (Word)E; t[1] = C_ ? (Word)(P + A_) : (Word)CP; t[2] = k + 2;
+    t[EH] = MKINT((Int)(P - 1)); t[EH + 1] = MKINT((char *)M.B0 - M.cstack); for (unsigned i = 0; i < k; i++) t[EH + 2 + i] = X[P[i]];
+    M.E = t; if (t > M.smax) M.hlim = M.heap;
+    X[0] = a; X[1] = b; X[2] = u; return P;
+}
 static int run(Pred *start)
 {
     static void *tab[] = {
@@ -125,7 +134,7 @@ static int run(Pred *start)
 	&&T_VAR, &&T_NONVAR, &&T_ATOM, &&T_INTEGER, &&T_ATOMIC, &&T_COMPOUND, &&T_NUMBER, &&T_CALLABLE, &&T_FLOAT,
 	&&T_EQ, &&T_NEQ, &&C_LT, &&C_GT, &&C_LE, &&C_GE, &&C_EQ, &&C_NE, &&CI_LT, &&CI_GT, &&CI_LE, &&CI_GE, &&CI_EQ, &&CI_NE,
 	&&A_ADD, &&A_SUB, &&A_MUL, &&A_ADDI, &&A_OP2, &&A_OP1, &&CATCH_, &&POPCATCH, &&NOP_,
-	&&TRY_, &&GL_XX, &&GL_VX, &&GL_YY, &&GL_XY, &&GL_YX, &&GL_0X, &&PL_VV, &&PL_VX, &&U_XVAR2, &&U_XVAL2, &&S_XVAL2, &&MOVE2, &&PUT_YVAL2, &&GET_YVAR2, &&WAKE_, &&RESUME_ };
+	&&TRY_, &&GL_XX, &&GL_VX, &&GL_YY, &&GL_XY, &&GL_YX, &&GL_0X, &&PL_VV, &&PL_VX, &&U_XVAR2, &&U_XVAL2, &&S_XVAL2, &&MOVE2, &&PUT_YVAL2, &&GET_YVAR2, &&WAKE_, &&RESUME_, &&ARG_, &&ARG_U };
     Word *P, *H, *E, *CP, *S = NULL, w; Pred *pr = start; Clause *c, *n; Word key, g; uint64_t gen;
     Choice *const base = M.B; jmp_buf jb, *oldjb = M.jb;
     M.jb = &jb;
@@ -339,6 +348,18 @@ WAKE_: if (__builtin_expect(!M.nwk, 1)) { P += A_; NEXT; } {
     t[EH] = MKINT((Int)(P - 1)); t[EH + 1] = MKINT((char *)M.B0 - M.cstack); for (unsigned i = 0; i < k; i++) t[EH + 2 + i] = X[P[i]];
     E = t; if (E > M.smax) M.hlim = M.heap;
     CP = resume_code(k + 2); goto wakeret; }
+/* arg/3 with integer and compound term. others: save registers in the same way as WAKE_ and call the predicate */
+#define ARGCELL(p) Word a = X[A_], b = X[B_], *p; DEREF(a); DEREF(b); \
+    if (__builtin_expect(TAG(a) != INT || (Int)a < 0, 0)) goto argcall; \
+    if (__builtin_expect(TAG(b) == STR, 1)) { p = PTR(b); if (a - MKINT(1) >= (Word)FARITY(*p) << 3) goto fail; p += IVAL(a); } \
+    else if (TAG(b) == LST) { if (a - MKINT(1) >= 2 << 3) goto fail; p = PTR(b) + IVAL(a) - 1; } else goto argcall;
+ARG_: { ARGCELL(p) X[C_] = *p; P += (*P >> 16 & 0xffff) + 1; NEXT; }
+ARG_U: { ARGCELL(p) Word v = *p, u = X[C_]; DEREF(v); DEREF(u); P += (*P >> 16 & 0xffff) + 1;
+    if (v == u) NEXT;
+    if (TAG(u) == ATM || TAG(u) == INT) { if (TAG(v) != REF) goto fail; bind((Word *)v, u); NEXT; }
+    if (!unify(v, u)) goto fail; NEXT; }
+argcall: if (gn) MKTRY;
+    M.H = H; P = argsave(w, P, E, CP); H = M.H; E = M.E; CP = resume_code(E[2]); pr = p_arg; goto enter;
 RESUME_: { P = (Word *)IVAL(E[EH]); w = *P++; M.B0 = (Choice *)(M.cstack + IVAL(E[EH + 1])); unsigned k = B_; for (unsigned i = 0; i < k; i++) X[P[i]] = E[EH + 2 + i];
     P += A_; CP = (Word *)E[1]; E = (Word *)E[0]; NEXT; }
 CUT_NECK: gn = NULL; if (M.B != M.B0) { CLEAN(M.B0); M.B = M.B0; M.HB = M.B->h; } NEXT;

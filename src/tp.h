@@ -347,7 +347,7 @@ enum op {
     T_VAR, T_NONVAR, T_ATOM, T_INTEGER, T_ATOMIC, T_COMPOUND, T_NUMBER, T_CALLABLE, T_FLOAT,
     T_EQ, T_NEQ, C_LT, C_GT, C_LE, C_GE, C_EQ, C_NE, CI_LT, CI_GT, CI_LE, CI_GE, CI_EQ, CI_NE,
     A_ADD, A_SUB, A_MUL, A_ADDI, A_OP2, A_OP1, CATCH_, POPCATCH, NOP_,
-    TRY_, GL_XX, GL_VX, GL_YY, GL_XY, GL_YX, GL_0X, PL_VV, PL_VX, U_XVAR2, U_XVAL2, S_XVAL2, MOVE2, PUT_YVAL2, GET_YVAR2, WAKE_, RESUME_
+    TRY_, GL_XX, GL_VX, GL_YY, GL_XY, GL_YX, GL_0X, PL_VV, PL_VX, U_XVAR2, U_XVAL2, S_XVAL2, MOVE2, PUT_YVAL2, GET_YVAR2, WAKE_, RESUME_, ARG_, ARG_U
 };
 #define OP4(o, a, b, c, d) ((Word)(o) | (Word)(a) << 16 | (Word)(b) << 28 | (Word)(c) << 40 | (Word)(d) << 52)	/* 12 bits each */
 #define OP(o, a, b, c) ((Word)(o) | (Word)(a) << 16 | (Word)(b) << 32 | (Word)(c) << 48)
