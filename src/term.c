@@ -70,7 +70,7 @@ void init_terms(void)
 
 /* ---- heap ---- */
 void need(size_t n) { if (M.H + n + 4096 > M.hmax) res_err("memory"); }
-void check_c(void) { char c; if (&c < M.climit) res_err("c_stack"); }
+void check_c(void) { char c; if (&c < M.climit) cyc_state = 0, res_err("c_stack"); }
 Word mkvar(void) { need(1); Word *p = M.H++; return *p = MK(p, REF); }
 Word mkcons(Word h, Word t) { need(2); Word *p = M.H; M.H += 2; p[0] = h; p[1] = t; return MK(p, LST); }
 Word mkstr(Word f, ...)
@@ -135,23 +135,30 @@ void set_cell(Word *a, Word v)
 }
 void attbind(Word *a, Word v)
 {
-    if (M.nwk == capwk) wk = realloc(wk, (capwk = capwk * 2 + 64) * sizeof *wk);
-    wk[M.nwk].att = MK(PTR(*a), STR); wk[M.nwk++].v = v; set_cell(a, v);
+    int n = M.nwk & (PENDF - 1);
+    if (n == capwk) wk = realloc(wk, (capwk = capwk * 2 + 64) * sizeof *wk);
+    wk[n].att = MK(PTR(*a), STR); wk[n].v = v; M.nwk++; set_cell(a, v);
     if (M.hlim != M.heap) M.hlim = M.heap + 1;
 }
+int npend; static Word *pend; static int cpend;	/* goals of setup_call_cleanup whose choice point was cut. they run at next call or failure */
+void add_pend(Word g) { if (npend == cpend) pend = realloc(pend, (cpend = cpend * 2 + 16) * 8); pend[npend++] = g; M.nwk |= PENDF; if (M.hlim != M.heap) M.hlim = M.heap + 1; }
+Word pend_goal(int i) { return pend[i]; }
 Word wake_list(void)	/* [wakeup(Att,Value),...] */
 {
-    int n = M.nwk; M.nwk = 0; if (M.hlim == M.heap + 1) M.hlim = M.hreal;
+    int n = M.nwk & (PENDF - 1); M.nwk = 0; if (M.hlim == M.heap + 1) M.hlim = M.hreal;
     need(5 * n); Word f = functor(atom_s("wakeup"), 2), l = NIL; for (int i = n; i-- > 0;) l = mkcons(mkstr(f, wk[i].att, wk[i].v), l);
+    if (npend) { int k = npend; npend = 0; need(5 * k); while (k-- > 0) l = mkcons(mkstr(f, pend[k], NIL), l); }
     return l;
 }
 
 /* ---- unify ---- */
 static bool box_eq(Word a, Word b)
 { Word *p = PTR(a), *q = PTR(b); return p[0] == q[0] && !memcmp(p + 1, q + 1, HSIZE(p[0]) * 8); }
-bool unify(Word a, Word b)
+#define LONG 100000
+#define DEEP(p) ((char *)&(p) < M.climit + (CSTACKSZ - (2L << 20)))	/* 2MB of C stack is used */
+static bool uni(Word a, Word b)
 {
-    for (;;) {
+    for (unsigned k = 0;; k++) {
 	DEREF(a); DEREF(b);
 	if (a == b) return true;
 	unsigned ta = TAG(a), tb = TAG(b);
@@ -169,26 +176,33 @@ bool unify(Word a, Word b)
 	case BOX: return box_eq(a, b);
 	default: return false;
 	}
-	check_c();
-	for (; n > 1; n--, p++, q++) if (*p != *q && !unify(*p, *q)) return false;
+	if (__builtin_expect(k == LONG || DEEP(n), 0)) { check_c(); if (give_up(a, b)) return false; }
+	for (; n > 1; n--, p++, q++) if (*p != *q && !uni(*p, *q)) return false;
 	a = *p; b = *q;
     }
 }
+bool unify(Word a, Word b)
+{
+    bool r = uni(a, b);
+    if (__builtin_expect(cyc_state, 0)) { bool c = cyc_state == 2; cyc_state = 0; if (!r && c) return !cyc_match(a, b, 0); }
+    return r;
+}
+static Word ocv; static bool ocf(Word v) { return v != ocv; }
 static bool occurs(Word v, Word t)
 {
-    for (;;) {
+    for (unsigned k = 0;; k++) {
 	DEREF(t);
 	if (t == v) return true;
 	Word *p = PTR(t); int n;
 	if (TAG(t) == LST) n = 2; else if (TAG(t) == STR) { n = FARITY(*p); p++; } else return false;
-	check_c();
+	if (k == LONG || DEEP(n)) { check_c(); if (give_up(t, 0)) { ocv = v; return !cyc_vars(t, ocf, false); } }
 	for (; n > 1; n--, p++) if (occurs(v, *p)) return true;
 	t = *p;
     }
 }
-bool unify_oc(Word a, Word b)
+static bool uoc(Word a, Word b)
 {
-    for (;;) {
+    for (unsigned k = 0;; k++) {
 	DEREF(a); DEREF(b);
 	if (a == b) return true;
 	if (TAG(a) == REF) { if (occurs(a, b)) return false; return unify(a, b); }
@@ -198,11 +212,12 @@ bool unify_oc(Word a, Word b)
 	if (TAG(a) == LST) n = 2;
 	else if (TAG(a) == STR) { if (*p != *q) return false; n = FARITY(*p); p++; q++; }
 	else return unify(a, b);
-	check_c();
-	for (; n > 1; n--) if (!unify_oc(*p++, *q++)) return false;
+	if (k == LONG || DEEP(n)) { check_c(); if (give_up(a, b)) return false; }
+	for (; n > 1; n--) if (!uoc(*p++, *q++)) return false;
 	a = *p; b = *q;
     }
 }
+bool unify_oc(Word a, Word b) { bool r = uoc(a, b), c = cyc_state == 2; cyc_state = 0; return r || (c && !cyc_match(a, b, 0)); }
 
 /* ---- standard order: Var < Number < String < Atom < Compound ---- */
 static int rank(Word w)
@@ -218,9 +233,9 @@ static int cmp_atom(Word a, Word b)
     size_t n = x->len < y->len ? x->len : y->len; int c = memcmp(x->s, y->s, n);
     return c ? c : x->len < y->len ? -1 : x->len > y->len;
 }
-int compare(Word a, Word b)
+static int cmp(Word a, Word b)
 {
-    for (;;) {
+    for (unsigned k = 0;; k++) {
 	DEREF(a); DEREF(b);
 	if (a == b) return 0;
 	int ra = rank(a), rb = rank(b);
@@ -240,10 +255,16 @@ int compare(Word a, Word b)
 	    return cmp_atom(FNAME(fa), FNAME(fb));
 	}
 	Word *p = PTR(a) + (TAG(a) == STR), *q = PTR(b) + (TAG(b) == STR);
-	check_c();
-	for (int n = FARITY(fa); n > 1; n--) { int c = compare(*p++, *q++); if (c) return c; }
+	if (__builtin_expect(k == LONG || DEEP(fa), 0)) { check_c(); if (give_up(a, b)) return 1; }
+	for (int n = FARITY(fa); n > 1; n--) { int c = cmp(*p++, *q++); if (c) return c; }
 	a = *p; b = *q;
     }
+}
+int compare(Word a, Word b)
+{
+    int c = cmp(a, b);
+    if (__builtin_expect(cyc_state, 0)) { bool y = cyc_state == 2; cyc_state = 0; if (y) return cyc_match(a, b, 1); }
+    return c;
 }
 
 /* ---- record: term outside of heap. address is relative to w[] ---- */
@@ -255,17 +276,21 @@ static void setmark(Word *p, Word m)
     if (nrv == caprv) { caprv = caprv ? caprv * 2 : 256; rv = realloc(rv, caprv * sizeof *rv); ro = realloc(ro, caprv * 8); }
     ro[nrv] = *p; rv[nrv++] = p; *p = m;
 }
+static size_t rlim = ~0UL; static jmp_buf *rjb; bool rec_cyc;	/* the last record is cyclic */
 static size_t ralloc(size_t n)
 {
     size_t o = R->n;
+    if (o > rlim && rjb) longjmp(*rjb, 1);	/* larger than the heap: is it cyclic? */
     if (o > (size_t)1 << 29) { unmark(); free(R); R = NULL; res_err("memory"); }	/* maybe a cyclic term */
     if (o + n > rcap) { rcap = (o + n) * 2 + 64; R = realloc(R, sizeof(Record) + rcap * 8); }
     R->n += n; return o;
 }
+static Word *rcell(size_t i) { return &R->w[i]; }
 static bool ratt;
 static void rec(size_t slot, Word w)
 {
     for (;;) {
+	if (TAG(w) == MRK) { R->w[slot] = (w >> 3) * 8 | REF; return; }	/* cell in a term was a variable, and it is marked already */
 	DEREF(w);
 	Word *p = PTR(w); size_t o; int n;
 	switch (TAG(w)) {
@@ -280,7 +305,7 @@ static void rec(size_t slot, Word w)
 	case BOX: n = HSIZE(*p) + 1; o = ralloc(n); R->w[slot] = o * 8 | BOX; memcpy(R->w + o, p, n * 8); return;
 	default: R->w[slot] = w; return;
 	}
-	char c; if (&c < M.climit) { unmark(); res_err("c_stack"); }
+	char c; if (&c < M.climit) { if (rjb) longjmp(*rjb, 1); unmark(); res_err("c_stack"); }
 	for (; n > 1; n--) rec(o++, *p++);
 	slot = o; w = *p;
     }
@@ -292,7 +317,12 @@ Record *record_tmp(Word t, bool att)
     if (!R) { rcap = 1024; R = malloc(sizeof(Record) + rcap * 8); }
     R->n = 0; nrv = 0; R->nvars = 0; ratt = att;
     if (TAG(t) == ATM || TAG(t) == INT) { R->root = t; return R; }
-    ralloc(1); rec(0, t); R->root = 0; R->nvars = nrv; unmark();
+    rec_cyc = false; rlim = M.H - M.heap + 1024; jmp_buf jb; rjb = &jb;
+    if (setjmp(jb)) {	/* start again */
+	unmark(); R->n = 0; rjb = NULL;
+	if (is_cyclic(t)) { ralloc(1); cyc_rec(t, ratt, ralloc, rcell, &R->nvars); R->root = 0; rec_cyc = true; return R; }
+    }
+    ralloc(1); rec(0, t); R->root = 0; R->nvars = nrv; unmark(); rjb = NULL;
     return R;
 }
 Record *record(Word t, bool att)
@@ -324,9 +354,11 @@ Word copy_term(Word t, bool att)
     Record *r = record_tmp(t, att); need(r->n); return instantiate(r);
 }
 static bool tvatt;	/* only attributed variables, and look into attributes */
+static bool tvf(Word v) { if (!tvatt || IS_ATT(*PTR(v))) setmark(PTR(v), MRK); return true; }
 static void tv(Word w)
 {
-    for (;;) {
+    for (unsigned k = 0;; k++) {
+	if (__builtin_expect(cyc_state == 2, 0)) return;
 	DEREF(w); Word *p = PTR(w); int n;
 	switch (TAG(w)) {
 	case REF: {
@@ -338,28 +370,30 @@ static void tv(Word w)
 	case STR: n = FARITY(*p++); break;
 	default: return;
 	}
-	char c; if (&c < M.climit) { unmark(); res_err("c_stack"); }
+	if (__builtin_expect(k == LONG || DEEP(n), 0)) { if (give_up(w, 0)) return; char c; if (&c < M.climit) { unmark(); check_c(); } }
 	for (; n > 1; n--) tv(*p++);
 	w = *p;
     }
 }
 Word term_vars(Word t, Word tail)
 {
-    nrv = 0; tv(t); size_t n = nrv; unmark();
+    nrv = 0; tv(t); if (cyc_state == 2) { unmark(); cyc_vars(t, tvf, tvatt); } cyc_state = 0; size_t n = nrv; unmark();
     need(2 * n);
     return mklist((Word *)rv, n, tail);	/* address = REF */
 }
 Word att_vars(Word t) { tvatt = true; Word r = term_vars(t, NIL); tvatt = false; return r; }
-bool ground(Word w)
+static bool grf(Word v) { (void)v; return false; }
+static bool grd(Word w)
 {
-    for (;;) {
+    for (unsigned k = 0;; k++) {
 	DEREF(w); Word *p = PTR(w); int n;
 	switch (TAG(w)) { case REF: return false; case LST: n = 2; break; case STR: n = FARITY(*p++); break; default: return true; }
-	check_c();
-	for (; n > 1; n--) if (!ground(*p++)) return false;
+	if (__builtin_expect(k == LONG || DEEP(n), 0)) { check_c(); if (give_up(w, 0)) return true; }
+	for (; n > 1; n--) if (!grd(*p++)) return false;
 	w = *p;
     }
 }
+bool ground(Word w) { bool r = grd(w); if (cyc_state == 2) r = cyc_vars(w, grf, false); cyc_state = 0; return r; }
 Int list_len(Word l)
 {
     Int n = 0; DEREF(l); Word slow = l;

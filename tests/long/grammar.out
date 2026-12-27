@@ -1,0 +1,17 @@
+cat(star(or(ch(97),ch(98))),cat(ch(97),cat(ch(98),ch(98))))
+yyny
+5
+cat(ch(97),cat(star(or(ch(98),ch(99))),or(ch(100),eps)))
+yyyn
+4
+cat(cat(ch(97),ch(98)),star(cat(ch(97),ch(98))))
+yynn
+4
+[1,5,42,0]
+[42,13,128]
+A->A
+A->B->A
+(A->B->C)->(A->B)->A->C
+untypable
+(A->B->C)->(A->D->B)->A->D->C
+(A->B)->(C->A)->C->B

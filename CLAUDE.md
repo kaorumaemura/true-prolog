@@ -2,7 +2,7 @@
 
 - 仕様: ISO/IEC 13211-1:1995 + Cor.1〜3。ISO にないものは SWI-Prolog に合わせる。第 2 部（モジュール）は使わない
 - ほかの Prolog（笹川さん・SWI・Ciao）のコードは写さない。答えと速さだけくらべる
-- 完成したらカオルさんの GitHub に公開する。ライセンスは MIT がおすすめ（カオルさんが決める。まだ仮）
+- 完成したらカオルさんの GitHub に公開する。ライセンスは **MIT**（12-28 にカオルさんが「おすすめで」と決めた。`LICENSE`）
 - コミットは「コミットしてアップして」と言われてから。GitHub は `kaorumaemura/true-prolog`（非公開。完成したら公開にする）
 
 ## 使い方
@@ -14,11 +14,11 @@
 | 1 | 核・読み取り・表示・基本の述語・速さの測定 | できた（12-27） |
 | 2 | ISO の残り（入出力・エラー）、GC、消した節と findall のメモリ回収 | できた（12-27）。構文の適合テスト 366 問 OK |
 | 3 | 高速化: 第 1 引数の索引、命令の融合、テストで始まる節は選択点をあとで作る（`TRY_`） | できた（12-27） |
-| 4 | SWI の機能（モジュール・文字列・clpfd・循環する項・setup_call_cleanup の別解） | とちゅう（12-27）。属性つき変数・文字列・モジュール・clpfd（`lib/clpfd.pl`、`src/match.c`）はできた。残り: 循環項・setup_call_cleanup・ライブラリの中身（assoc・yall・dcg/basics など多数）と自動読みこみ・must_be・tabling。書きかけは `wip/README.md` |
+| 4 | SWI の機能（モジュール・文字列・clpfd・循環する項・cleanup・tabling・ライブラリ） | できた（12-28）。ないもの: スレッド・dict・csv・settings・persistency・http など（`use_module` すると existence_error） |
 | 5 | 説明書と公開。GitHub のホームページ（Pages）で紹介し、ほかの処理系とのベンチマークも載せる。**マニュアルもホームページに加える**（カオルさんの指示 12-27。**完成してから**） | まだ |
 
 ## 中身
-`tp.h` 共通 ／ `term.c` 項・ユニファイ・比較・記録 ／ `arith.c` 計算（GMP）／ `stream.c` 入出力・演算子 ／ `read.c` ／ `write.c` ／ `compile.c` 節 → 命令 ／ `engine.c` 命令を動かす ／ `gc.c` ごみ集め ／ `index.c` 節の一覧と索引 ／ `builtins.c` 組み込み述語 ／ `boot.pl` Prolog で書いた部分（C に埋めこむ）
+`tp.h` 共通 ／ `term.c` 項・ユニファイ・比較・記録 ／ `arith.c` 計算（GMP）／ `stream.c` 入出力・演算子 ／ `read.c` ／ `write.c` ／ `compile.c` 節 → 命令 ／ `engine.c` 命令を動かす ／ `gc.c` ごみ集め ／ `index.c` 節の一覧と索引 ／ `builtins.c` 組み込み述語 ／ `cyclic.c` 循環する項と変種の表 ／ `table.c` tabling ／ `sys.c` ファイル・時刻など ／ `lib/` ライブラリ（`INDEX.pl` は make が作る。知らない述語を呼ぶとここから自動で読む） ／ `boot.pl` Prolog で書いた部分（C に埋めこむ）
 
 ## つまずいたところ
 - 例外から戻るときは catch の環境を捨てる（`M.E = b->e[0]`）
@@ -30,4 +30,15 @@
 - ユーザーが `append/3` などを作ると、中の動きは元の定義を使いつづける（`user_owns`）
 - 目標は「いちばん正確（ISO）で、いちばん速い」。`--iso` で SWI の拡張（`\\e`・`2'1`・`_` 入りの数など）を止める
 - `run()` の中の変数をふやすと全体が遅くなる（レジスタが足りなくなる）。めったに使わない状態は static に置く
+- 循環項: 速い処理が長引いたときだけ循環か調べ（`give_up`）、遅い処理 `cyc_*` でやり直す
+- cut で消えた cleanup は、次の呼び出しか `!` のすぐあとに走る（`M.nwk` の `PENDF`）。例外のときは `run_clean`
+- tabling は線形（答えが増えなくなるまでくり返す）。節は `'名前 tabled'` に名前を変えて入れる。中身のモジュールは読みこみ中のもの
+- `lib/` に足したら `tests/mkindex.pl` の一覧にも書く
+- `make test` は全部を同時に動かす。答えを保存する `tests/run.sh save` は、SWI とくらべてから
+- 長いプログラムの試験: `tests/long/run.sh`（1 本ずつ。`swi` を付けると SWI とくらべる）。12-28 に SWI 付属の clpb・clpfd（7,900 行）を読みこんで同じ答えになった
+- 12-28 に見つけた大きな不具合: 同じ変数が中と外の項にあると `copy_term`・`findall`・`assertz` の写しがこわれた（`rec` が印のついたセルを直接読んだ）。`tests/copy.pl` で見はる
+- ラズパイ 5 でも全部 OK（12-28。`~/tpl-test/`。GMP のヘッダーは `apt-get download` で広げただけで、入れてはいない）
+- `f(a:-b)`・`1e10`・`\\c`・`100 000`・`=>`・`:- if`・`goal_expansion` は SWI に合わせた拡張（読み方の拡張は `--iso` で止まる）
+- まだない・遅い: 分数（`rdiv`・`rationalize`。simplex が動かない）、dict、`arg/3` の高速化（Ciao に負ける）、リストが第 1 引数のときの索引
+- clpfd のランダム試験: `./tpl -q tests/clpfd_rand.pl -g "go(1,2000)" -t halt`（`-g` がないと何も動かない）
 - `tests/arith.py` は計算の答えを Python で確かめる（SWI にたよらない）

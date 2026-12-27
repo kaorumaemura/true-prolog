@@ -475,7 +475,7 @@ Clause *compile_clause(Word head, Word bd, bool dyn, Word mod, Word sbody)
     int ar = is_atom(head) ? 0 : TAG(head) == LST ? 2 : FARITY(*PTR(head)); Word *ha = PTR(head) + (TAG(head) == STR);
     check_body(bd, bd);
     Record *src = NULL;
-    if (dyn) { Word *h = M.H; src = record(mkstr(F_neck, head, sbody), false); M.H = h; }
+    if (dyn) { Word *h = M.H; src = record(mkstr(F_neck, head, sbody), false); M.H = h; if (rec_cyc) { free(src); rep_err("cyclic_term"); } }
     nv = 0; nc = 0; chunk = 0; depth = 0; construct = 0; nlev = 0; lim = ar; maxreg = 0;
     called = needlev = anycall = anylast = false;
     Word key = 0;

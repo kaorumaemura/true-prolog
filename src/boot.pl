@@ -26,14 +26,73 @@ forall(C,A) :- \+ ( call(C), \+ call(A) ).
 repeat.
 repeat :- repeat.
 call_cleanup(G,C) :- setup_call_cleanup(true,G,C).
-setup_call_cleanup(S,G,C) :- once(S), catch(G,E,true) -> ignore(C), ( nonvar(E) -> throw(E) ; true ) ; ignore(C), fail.
+% '$scc' leaves a choice point. when it is cut or left by an exception, the engine calls '$wakeup' with '$cl'(C)
+setup_call_cleanup(S,G,C) :- setup_call_catcher_cleanup(S,G,_,C).
+setup_call_catcher_cleanup(S,G,W,C) :- '$scc_on', once(S), '$must'(callable,C), '$scc_run'(G,'$cl'(_,W,C)).
+'$scc_run'(G,R) :- '$scc'(R), '$choice'(B0), call(G), '$choice'(B1), ( B0 == B1, arg(1,R,exit), !, '$nop' ; B0 \== B1 ).
+'$nop'.	% call: cleanup runs here
+'$scc'(_).
+'$scc'('$cl'(_,W,C)) :- W = fail, call(C), fail.
 halt :- halt(0).
 
 % ---- errors
 '$type_error'(T,V) :- throw(error(type_error(T,V),_)).
 '$dom_error'(T,V) :- throw(error(domain_error(T,V),_)).
 '$inst_error' :- throw(error(instantiation_error,_)).
-must_be(T,X) :- '$must'(T,X).
+must_be(T,X) :- ( '$type_ok'(T,X) -> true ; '$not_type'(T,X) ).
+is_of_type(T,X) :- '$type_ok'(T,X), !.
+'$type_ok'(T,_) :- var(T), !, '$inst_error'.
+'$type_ok'(integer,X) :- integer(X).
+'$type_ok'(atom,X) :- atom(X).
+'$type_ok'(atomic,X) :- atomic(X).
+'$type_ok'(callable,X) :- callable(X).
+'$type_ok'(var,X) :- var(X).
+'$type_ok'(boolean,X) :- ( X == true ; X == false ), !.
+'$type_ok'(list,X) :- is_list(X).
+'$type_ok'(proper_list,X) :- is_list(X).
+'$type_ok'(list(T),X) :- is_list(X), '$all_type'(X,T).
+'$type_ok'(nonneg,X) :- integer(X), X >= 0.
+'$type_ok'(positive_integer,X) :- integer(X), X > 0.
+'$type_ok'(negative_integer,X) :- integer(X), X < 0.
+'$type_ok'(between(L,H),X) :- ( integer(L), integer(H) -> integer(X) ; number(X) ), X >= L, X =< H.
+'$type_ok'(oneof(L),X) :- nonvar(X), memberchk(X,L).
+'$type_ok'(any,_).
+'$type_ok'(nonvar,X) :- nonvar(X).
+'$type_ok'(number,X) :- number(X).
+'$type_ok'(float,X) :- float(X).
+'$type_ok'(rational,X) :- integer(X).
+'$type_ok'(compound,X) :- compound(X).
+'$type_ok'(constant,X) :- atomic(X).
+'$type_ok'(symbol,X) :- atom(X).
+'$type_ok'(string,X) :- string(X).
+'$type_ok'(ground,X) :- ground(X).
+'$type_ok'(cyclic,X) :- cyclic_term(X).
+'$type_ok'(acyclic,X) :- acyclic_term(X).
+'$type_ok'(pair,X) :- nonvar(X), X = _-_.
+'$type_ok'(char,X) :- atom(X), atom_length(X,1).
+'$type_ok'(code,X) :- integer(X), X >= 0, X =< 0x10ffff.
+'$type_ok'(chars,X) :- is_list(X), '$all_type'(X,char).
+'$type_ok'(codes,X) :- is_list(X), '$all_type'(X,code).
+'$type_ok'(text,X) :- ( atom(X) ; string(X) ; '$type_ok'(chars,X) ; '$type_ok'(codes,X) ), !.
+'$type_ok'(encoding,X) :- atom(X), memberchk(X,[utf8,octet,ascii,iso_latin_1,text,unicode_be,unicode_le,utf16be,utf16le,wchar_t]).
+'$type_ok'(type,X) :- nonvar(X), '$clause_type'(X).
+'$clause_type'(T) :- functor(T,N,A), memberchk(N/A,[integer/0,atom/0,atomic/0,callable/0,var/0,boolean/0,list/0,proper_list/0,list/1,nonneg/0,positive_integer/0,negative_integer/0,between/2,oneof/1,any/0,nonvar/0,number/0,float/0,rational/0,
+   compound/0,constant/0,symbol/0,string/0,ground/0,cyclic/0,acyclic/0,pair/0,char/0,code/0,chars/0,codes/0,text/0,encoding/0,type/0]).
+'$all_type'([],_).
+'$all_type'([X|T],Ty) :- '$type_ok'(Ty,X), !, '$all_type'(T,Ty).
+'$not_type'(T,X) :- \+ '$clause_type'(T), !, throw(error(existence_error(type,T),X)).
+'$not_type'(var,X) :- !, throw(error(uninstantiation_error(X),_)).
+'$not_type'(cyclic,X) :- !, '$dom_error'(cyclic_term,X).
+'$not_type'(acyclic,X) :- !, '$dom_error'(acyclic_term,X).
+'$not_type'(_,X) :- var(X), !, '$inst_error'.
+'$not_type'(ground,_) :- !, '$inst_error'.
+'$not_type'(list,X) :- !, '$not_list'(X,list).
+'$not_type'(list(T),X) :- !, '$not_elem'(X,T).
+'$not_type'(chars,X) :- !, '$not_elem'(X,char).
+'$not_type'(codes,X) :- !, '$not_elem'(X,code).
+'$not_type'(T,X) :- '$type_error'(T,X).
+'$not_list'(X,T) :- '$partial'(X) -> '$inst_error' ; '$type_error'(T,X).
+'$not_elem'(X,T) :- ( is_list(X) -> member(E,X), \+ '$type_ok'(T,E), !, '$not_type'(T,E) ; '$not_list'(X,list(T)) ).
 '$must'(integer,X) :- !, ( integer(X) -> true ; var(X) -> '$inst_error' ; '$type_error'(integer,X) ).
 '$must'(nonneg,X) :- !, '$must'(integer,X), ( X >= 0 -> true ; '$type_error'(not_less_than_zero,X) ).
 '$must'(positive_integer,X) :- !, '$must'(integer,X), ( X > 0 -> true ; '$type_error'(not_less_than_one,X) ).
@@ -58,14 +117,38 @@ findall(T,G,L) :- findall(T,G,L,[]).
 findall(T,G,L,E) :- '$chk_list'(L), '$fa_new'(K), '$fa_run'(K,T,G), '$fa_get'(K,L0,E), L = L0.
 '$fa_run'(K,T,G) :- call(G), '$fa_add'(K,T), fail.
 '$fa_run'(_,_,_).
+aggregate_all(S,_,_) :- var(S), !, '$inst_error'.
 aggregate_all(count,G,N) :- !, findall(x,G,L), length(L,N).
 aggregate_all(sum(E),G,S) :- !, findall(E,G,L), sum_list(L,S).
 aggregate_all(bag(E),G,L) :- !, findall(E,G,L).
 aggregate_all(set(E),G,S) :- !, findall(E,G,L), sort(L,S).
 aggregate_all(max(E,W),G,max(M,V)) :- !, findall(E-W,G,L), L = [H|T], '$agg_w'(T,H,1,M-V).
 aggregate_all(min(E,W),G,min(M,V)) :- !, findall(E-W,G,L), L = [H|T], '$agg_w'(T,H,-1,M-V).
-aggregate_all(max(E),G,M) :- !, findall(E,G,L), L = [H|T], '$agg_max'(T,H,M).
-aggregate_all(min(E),G,M) :- !, findall(E,G,L), L = [H|T], '$agg_min'(T,H,M).
+aggregate_all(max(E),G,M) :- !, findall(E,G,L), L = [H|T], M0 is H, '$agg_max'(T,M0,M).
+aggregate_all(min(E),G,M) :- !, findall(E,G,L), L = [H|T], M0 is H, '$agg_min'(T,M0,M).
+aggregate_all(S,G,R) :- '$agg_tmpl'(S,T), findall(T,G,L), '$agg_list'(S,L,R).
+% template to collect, and the result from collected list
+'$agg_tmpl'(S,_) :- var(S), !, '$inst_error'.
+'$agg_tmpl'(count,x) :- !.
+'$agg_tmpl'(sum(E),E) :- !.
+'$agg_tmpl'(max(E),E) :- !.
+'$agg_tmpl'(min(E),E) :- !.
+'$agg_tmpl'(max(E,W),E-W) :- !.
+'$agg_tmpl'(min(E,W),E-W) :- !.
+'$agg_tmpl'(bag(E),E) :- !.
+'$agg_tmpl'(set(E),E) :- !.
+'$agg_tmpl'(S,T) :- compound(S), S =.. [F|As], maplist('$agg_tmpl',As,Ts), T =.. [F|Ts].
+'$agg_list'(count,L,N) :- !, length(L,N).
+'$agg_list'(sum(_),L,S) :- !, sum_list(L,S).
+'$agg_list'(bag(_),L,L) :- !.
+'$agg_list'(set(_),L,S) :- !, sort(L,S).
+'$agg_list'(max(_),L,M) :- !, L = [H|T], M0 is H, '$agg_max'(T,M0,M).
+'$agg_list'(min(_),L,M) :- !, L = [H|T], M0 is H, '$agg_min'(T,M0,M).
+'$agg_list'(max(_,_),L,max(M,W)) :- !, L = [H|T], '$agg_w'(T,H,1,M-W).
+'$agg_list'(min(_,_),L,min(M,W)) :- !, L = [H|T], '$agg_w'(T,H,-1,M-W).
+'$agg_list'(S,L,R) :- L \== [], S =.. [F|As], '$agg_cols'(As,1,L,Rs), R =.. [F|Rs].
+'$agg_cols'([],_,_,[]).
+'$agg_cols'([S|Ss],I,L,[R|Rs]) :- findall(X,(member(T,L),arg(I,T,X)),C), '$agg_list'(S,C,R), I1 is I+1, '$agg_cols'(Ss,I1,L,Rs).
 '$agg_w'([],M,_,M).
 '$agg_w'([X-W|T],M0-W0,S,M) :- ( S*X > S*M0 -> '$agg_w'(T,X-W,S,M) ; '$agg_w'(T,M0-W0,S,M) ).
 '$agg_max'([],M,M).
@@ -73,6 +156,7 @@ aggregate_all(min(E),G,M) :- !, findall(E,G,L), L = [H|T], '$agg_min'(T,H,M).
 '$agg_min'([],M,M).
 '$agg_min'([X|T],M0,M) :- M1 is min(X,M0), '$agg_min'(T,M1,M).
 '$strip'(G,G,V,V) :- var(G), !.
+'$strip'(M:G,G1,V0,V1) :- nonvar(G), G = _:_, !, M = M, '$strip'(G,G1,V0,V1).
 '$strip'(M:G,G1,V0,V1) :- nonvar(G), G = V^G2, !, '$strip'(M:G2,G1,[V|V0],V1).
 '$strip'(V^G,G1,V0,V1) :- !, '$strip'(G,G1,[V|V0],V1).
 '$strip'(G,G,V,V).
@@ -106,7 +190,7 @@ retract(C) :- '$strip_module'(C,user,M,C1), ( nonvar(C1), C1 = (H:-B) -> true ; 
 '$retract'(H,B) :- ( var(H) -> '$inst_error' ; true ),
     '$strip_module'(H,user,_,H1), ( callable(H1), '$pred'(H,K,_), K \== dynamic, K \== undefined -> functor(H1,N,A), throw(error(permission_error(modify,static_procedure,N/A),_)) ; true ),
     '$clause'(H,B,R), '$erase'(R).
-dynamic(L) :- '$each_pi'(L,'$dynamic').
+dynamic(L0) :- '$strip_module'(L0,user,M,L1), ( nonvar(L1), L1 = as(L,_) -> true ; L = L1 ), '$each_pi'(M:L,'$dynamic').
 '$colon'(M,G) :- call(M:G).
 @(G,M) :- call(M:G).
 discontiguous(_).
@@ -118,7 +202,6 @@ meta_predicate(L) :- '$strip_module'(L,user,M,S), '$meta_list'(S,M).
 '$meta_list'([],_) :- !.
 '$meta_list'([A|B],M) :- !, '$meta_list'(A,M), '$meta_list'(B,M).
 '$meta_list'(H,M) :- '$meta'(M:H).
-table(_).
 '$each_pi'(L,_) :- var(L), !, '$inst_error'.
 '$each_pi'([],_) :- !.
 '$each_pi'([A|B],G) :- !, '$each_pi'(A,G), '$each_pi'(B,G).
@@ -130,7 +213,7 @@ current_predicate(P0) :- '$strip_module'(P0,user,M,P), ( var(P) -> true ; P = _/
     ( var(N) -> true ; atom(N) -> true ; '$type_error'(predicate_indicator,P0) ), ( var(A) -> true ; integer(A) -> true ; '$type_error'(predicate_indicator,P0) ),
     ( atom(N), integer(A) -> A >= 0, functor(H,N,A), '$pred'(M:H,K,C), K \== builtin, C > 0 ; '$preds'(M,L), member(P,L), functor(H,N,A), '$pred'(M:H,_,C), C > 0 ).
 current_predicate(N,H0) :- '$strip_module'(H0,user,M,H), ( nonvar(H) -> functor(H,N,A), current_predicate(M:N/A) ; current_predicate(M:N/A), functor(H,N,A) ).
-predicate_property(H0,P) :- '$strip_module'(H0,user,M,H), ( var(H) -> '$preds'(M,L), member(N/A,L), functor(H,N,A) ; true ), '$pred'(M:H,K,C), K \== undefined,
+predicate_property(H0,P) :- '$strip_module'(H0,user,M,H), ( callable(H), '$pred'(M:H,undefined,_), functor(H,FN,FA), '$autolib'(FN,FA,Lib) -> '$use_file'(library(Lib),M,[FN/FA]) ; true ), ( var(H) -> '$preds'(M,L), member(N/A,L), functor(H,N,A) ; true ), '$pred'(M:H,K,C), K \== undefined,
     ( '$pprop'(K,C,P) ; P = meta_predicate(S), '$get_meta'(M:H,T), atom_chars(T,Cs), functor(H,N,_), '$meta_args'(Cs,As), S =.. [N|As] ; P = exported, functor(H,N,A), '$mod_file'(M,_,Ex), memberchk(N/A,Ex) ).
 '$meta_args'([],[]).
 '$meta_args'([C|T],[A|R]) :- ( char_type(C,digit(D)) -> A = D ; C == (/) -> A = (//) ; A = C ), '$meta_args'(T,R).
@@ -140,6 +223,123 @@ predicate_property(H0,P) :- '$strip_module'(H0,user,M,H), ( var(H) -> '$preds'(M
 '$pprop'(static,_,static).
 '$pprop'(dynamic,_,dynamic).
 '$pprop'(K,C,number_of_clauses(C)) :- K \== builtin.
+
+clause(H,B,R) :- ( nonvar(R) -> '$ref_src'(R,H0,B0), '$strip_module'(H,user,M,H1), ( M == user -> H1 = H0 ; H0 = M:H1 ), B = B0 ; '$clause'(H,B,P), '$cref'(P,R) ).
+assertz(C,R) :- assertz(C), '$last_ref'(R).
+asserta(C,R) :- asserta(C), '$last_ref'(R).
+assert(C,R) :- assertz(C), '$last_ref'(R).
+instance(R,T) :- '$ref_src'(R,H,B), ( H = '$recorded'(_,_,V) -> T = V ; T = (H:-B) ).
+:- '$dynamic'('$recorded'/3).
+'$reckey'(K,N,A) :- ( var(K) -> '$inst_error' ; compound(K) -> functor(K,N,A) ; N = K, A = 0 ).
+recordz(K,V) :- recordz(K,V,_).
+recordz(K,V,R) :- '$reckey'(K,N,A), assertz('$recorded'(N,A,V)), '$last_ref'(R).
+recorda(K,V) :- recorda(K,V,_).
+recorda(K,V,R) :- '$reckey'(K,N,A), asserta('$recorded'(N,A,V)), '$last_ref'(R).
+recorded(K,V) :- ( var(K) -> '$clause'('$recorded'(N,A,V),true,_), functor(K,N,A) ; '$reckey'(K,N,A), '$clause'('$recorded'(N,A,V),true,_) ).
+recorded(K,V,R) :- ( var(K) -> true ; '$reckey'(K,N,A) ), '$clause'('$recorded'(N,A,V),true,P), '$cref'(P,R), ( var(K) -> functor(K,N,A) ; true ).
+current_key(K) :- findall(N/A,'$clause'('$recorded'(N,A,_),true,_),L0), sort(L0,L), member(N/A,L), functor(K,N,A).
+:- '$dynamic'('$flags'/2).
+flag(K,O,N) :- ( '$flags'(K,O0) -> true ; O0 = 0 ), O = O0, V is N, retractall('$flags'(K,_)), assertz('$flags'(K,V)).
+get_flag(K,V) :- ( '$flags'(K,V0) -> V = V0 ; V = 0 ).
+set_flag(K,V) :- retractall('$flags'(K,_)), assertz('$flags'(K,V)).
+nb_current(K,V) :- ( atom(K) -> true ; '$gvars'(L), member(K,L) ), catch(nb_getval(K,V0),_,fail), V = V0.
+copy_predicate_clauses(F,T) :- '$strip_module'(F,user,M,FN/A), '$strip_module'(T,user,M2,TN/A), functor(H,FN,A), H =.. [_|As], H2 =.. [TN|As], ( clause(M:H,B), assertz((M2:H2:-B)), fail ; true ).
+compound_name_arity(T,N,A) :- ( compound(T) -> functor(T,N,A) ; var(T) -> functor(T,N,A) ; '$type_error'(compound,T) ).
+compound_name_arguments(T,N,As) :- ( compound(T) -> T =.. [N|As] ; var(T) -> T =.. [N|As] ; '$type_error'(compound,T) ).
+nonground(T,V) :- term_variables(T,[V0|_]), V = V0.
+is_most_general_term(T) :- ( is_list(T) -> L = T ; T =.. [_|L] ), '$all_type'(L,var), sort(L,S), length(L,N), length(S,N).
+name(X,L) :- ( nonvar(X) -> atom_codes(X,L) ; atom_codes(A,L), ( catch(atom_number(A,N),_,fail) -> X = N ; X = A ) ).
+call_dcg(G,S0,S) :- '$dcg_body'(G,A,B,Bd), A = S0, B = S, call(Bd).
+at_halt(G) :- '$strip_module'(G,user,M,G1), ( nb_current_('$at_halt',L) -> true ; L = [] ), append(L,[M:G1],L1), nb_setval('$at_halt',L1).
+nb_current_(K,V) :- catch('$nb_get'(K,V),_,fail).
+halt(C) :- '$must'(integer,C), ( nb_current_('$at_halt',L), L \== [] -> nb_setval('$at_halt',[]), '$run_all'(L) ; true ), '$halt'(C).
+'$run_all'([]).
+'$run_all'([G|T]) :- ( catch(G,_,true) -> true ; true ), '$run_all'(T).
+set_random(X) :- ( X = seed(S) -> ( integer(S) -> '$seed'(S) ; '$seed'(random) ) ; '$dom_error'(set_random_option,X) ).
+shell(C) :- shell(C,0).
+version.
+style_check(_).
+encoding(_).
+set_module(_).
+license(_).
+license(_,_).
+noprofile(_).
+'$hide'(_).
+redefine_system_predicate(_).
+set_prolog_gc_thread(_).
+expand_goal(G,G1) :- '$curmod'(M), '$gx_mods'(M,Ms), '$gx'(G,Ms,G1).
+garbage_collect_atoms.
+garbage_collect_clauses.
+trim_stacks.
+set_prolog_stack(_,_).
+prolog_load_context(K,V) :- ( K = source ; K = file ; K = directory ; K = module ; K = dialect ), '$plc'(K,V).
+'$plc'(source,P) :- nb_getval('$path',P), P \== [].
+'$plc'(file,P) :- nb_getval('$path',P), P \== [].
+'$plc'(directory,D) :- nb_getval('$path',P), P \== [], file_directory_name(P,D).
+'$plc'(module,M) :- '$curmod'(M).
+'$plc'(dialect,swi).
+public(_).
+volatile(_).
+thread_local(L) :- dynamic(L).
+dynamic(L,_) :- dynamic(L).
+with_mutex(_,G) :- once(G).
+thread_self(main).
+call_residue_vars(G,Vs) :- call(G), term_attvars(G,Vs).
+print_message(K,T) :- ( '$pred'(message_hook(_,_,_),X,_), X \== undefined, catch(user:message_hook(T,K,[]),_,fail) -> true ; '$pmsg'(K,T) ), !.
+'$pmsg'(error,T) :- !, ( T = format(F,A) -> write(user_error,'Error: '), format(user_error,F,A), nl(user_error) ; '$print_error'(T) ).
+'$pmsg'(warning,T) :- !, write(user_error,'Warning: '), ( T = format(F,A) -> format(user_error,F,A) ; T = error(E,_) -> '$msgf'(E) ; writeq(user_error,T) ), nl(user_error).
+'$pmsg'(_,_).
+message_to_codes(T,_,C) :- format(codes(C),'~q',[T]).
+
+% ---- tabling. path(X,Y) :- '$tabled'(M,path(X,Y),'path tabled'(X,Y),Modes). see table.c
+:- '$dynamic'('$tabled_pred'/4).
+table(L) :- '$strip_module'(L,user,M,S), '$table'(S,M).
+'$table'(V,_) :- var(V), !, '$inst_error'.
+'$table'([],_) :- !.
+'$table'([A|B],M) :- !, '$table'(A,M), '$table'(B,M).
+'$table'((A,B),M) :- !, '$table'(A,M), '$table'(B,M).
+'$table'(M:S,_) :- !, '$table'(S,M).
+'$table'((S as O),M) :- !, '$tbl_opts'(O), '$table'(S,M).
+'$table'(N//A0,M) :- !, '$must'(integer,A0), A is A0+2, '$table'(N/A,M).
+'$table'(N/A,M) :- !, '$must'(atom,N), '$must'(integer,A), functor(H,N,A), '$table1'(M,H,[]).
+'$table'(H0,M) :- '$must'(callable,H0), functor(H0,N,A), functor(H,N,A), H0 =.. [_|Ms], ( '$modes'(Ms,Ms1), \+ '$all_index'(Ms1) -> '$table1'(M,H,Ms1) ; '$table1'(M,H,[]) ).
+'$tbl_opts'((A,B)) :- !, '$tbl_opts'(A), '$tbl_opts'(B).
+'$tbl_opts'(O) :- ( memberchk(O,[subsumptive,variant]) -> true ; '$dom_error'(table_option,O) ).
+'$modes'([],[]).
+'$modes'([A|T],[B|R]) :- ( var(A) -> B = index ; A == index -> B = index ; A == (-) -> B = first ; A = lattice(P) -> '$mode_pi'(P,3,G), B = lattice(G) ; A = po(P) -> '$mode_pi'(P,2,G), B = po(G) ; memberchk(A,[first,last,min,max,sum]) -> B = A ; '$dom_error'(tabled_mode,A) ), '$modes'(T,R).
+'$mode_pi'(P,A,N) :- ( P = N0/A0 -> A0 == A, N = N0 ; atom(P) -> N = P ; compound(P), functor(P,N,A) ).
+'$all_index'([]).
+'$all_index'([index|T]) :- '$all_index'(T).
+'$table1'(M,H,Ms) :- functor(H,N,A), retractall('$tabled_pred'(N,A,M,_)), atom_concat(N,' tabled',N1), assertz('$tabled_pred'(N,A,M,N1)), H =.. [_|As], I =.. [N1|As],
+    '$dynamic'(M:N1/A), ( M == user -> '$add'((H:-'$tabled'(M,H,I,Ms))) ; '$add'((M:H:-'$tabled'(M,H,I,Ms))) ).
+'$tbl_rename'(C,M,C1) :- ( C = (H:-B) -> true ; H = C, B = true ), ( nonvar(H), H = M1:H1 -> true ; M1 = M, H1 = H ), callable(H1), functor(H1,N,A), '$tabled_pred'(N,A,M1,N1), !, H1 =.. [_|As], H2 =.. [N1|As], C1 = M:(M1:H2:-B).
+'$tabled'(M,H,I,[]) :- !, term_variables(H,Vs), V =.. [v|Vs], '$tbl_call'(M-H,K,E), ( E =:= 1 -> '$tbl_eval'(K,M:I,'$tbl_add'(K,V)) ; true ), '$tbl_ans'(K,T), '$vt_term'(T,_,V).
+'$tabled'(M,H,I,Ms) :- H =.. [F|As], '$split_modes'(As,Ms,Ix,Vals,Mo), G =.. [F|Ix], length(Vals,N), length(Fresh,N), '$put_modes'(As,Ms,Fresh,Bs), I =.. [IF|_], I1 =.. [IF|Bs],
+    term_variables(Ix,Vs), V =.. [v|Vs], '$tbl_call'(M-G,K,E), ( E =:= 1 -> '$tbl_eval'(K,M:I1,'$tbl_mode'(K,V,Fresh,Mo,M)) ; true ), '$tbl_ans'(K,T), '$vt_term'(T,J,V), '$vt_get'(T,J,Vals).
+'$split_modes'([],[],[],[],[]).
+'$split_modes'([A|As],[M|Ms],I,V,O) :- ( M == index -> I = [A|I1], V = V1, O = O1 ; I = I1, V = [A|V1], O = [M|O1] ), '$split_modes'(As,Ms,I1,V1,O1).
+'$put_modes'([],[],[],[]).
+'$put_modes'([A|As],[M|Ms],F,[B|Bs]) :- ( M == index -> B = A, F1 = F ; F = [B|F1] ), '$put_modes'(As,Ms,F1,Bs).
+'$tbl_eval'(K,G,Add) :- '$tbl_start'(K,P), catch('$tbl_loop'(K,P,G,Add),E,('$tbl_abort'(K,P),throw(E))).
+'$tbl_loop'(K,P,G,Add) :- '$tbl_changed'(C), '$tbl_pass'(G,Add), '$tbl_end'(K,P,C,Again), ( Again =:= 1 -> '$tbl_loop'(K,P,G,Add) ; true ).
+'$tbl_pass'(G,Add) :- call(G), call(Add), fail.
+'$tbl_pass'(_,_).
+'$tbl_mode'(K,V,New,Mo,M) :- '$tbl_ans'(K,T), '$vt_add'(T,V,J,N), ( N =:= 1 -> '$vt_set'(T,J,New), '$tbl_changed'(x) ; '$vt_get'(T,J,Old), '$tbl_join'(Mo,Old,New,M,Upd), ( Upd =@= Old -> true ; '$vt_set'(T,J,Upd), '$tbl_changed'(x) ) ).
+'$tbl_join'([],[],[],_,[]).
+'$tbl_join'([O|Os],[A|As],[B|Bs],M,[C|Cs]) :- '$tbl_join1'(O,A,B,M,C), '$tbl_join'(Os,As,Bs,M,Cs).
+'$tbl_join1'(first,A,_,_,A).
+'$tbl_join1'(last,_,B,_,B).
+'$tbl_join1'(min,A,B,_,C) :- ( '$std_less'(B,A) -> C = B ; C = A ).
+'$tbl_join1'(max,A,B,_,C) :- ( '$std_less'(A,B) -> C = B ; C = A ).
+'$tbl_join1'(sum,A,B,_,C) :- C is A+B.
+'$tbl_join1'(lattice(P),A,B,M,C) :- G =.. [P,A,B,C0], ( call(M:G) -> C = C0 ; C = A ).
+'$tbl_join1'(po(P),A,B,M,C) :- G =.. [P,A,B], ( call(M:G) -> C = B ; C = A ).
+'$std_less'(A,B) :- ( number(A), number(B) -> A < B ; A @< B ).
+abolish_all_tables :- '$tbl_reset'.
+tnot(G0) :- '$strip_module'(G0,user,M,G), functor(G,N,A), ( '$tabled_pred'(N,A,M,_) -> true ; throw(error(permission_error(tnot,non_tabled_procedure,N/A),_)) ), \+ \+ ( call(M:G) -> true ; true ),
+    '$tbl_calls'(T), '$vt_find'(T,M-G,K), ( '$tbl_done'(K) -> \+ call(M:G) ; throw(error(representation_error(non_stratified_negation),_)) ).
+untable(L) :- '$strip_module'(L,user,M,N/A), retractall('$tabled_pred'(N,A,M,_)).
+current_table(G0,T) :- '$strip_module'(G0,user,M,G), '$tbl_calls'(C), '$vt_term'(C,T,M-G).
 
 % ---- atoms
 atom_concat(A,B,C) :- ( var(A) ; var(B) ), !, ( var(C) -> '$inst_error' ; true ), '$split'(C,A,B).
@@ -152,7 +352,6 @@ atomic_list_concat(L,S,R) :- S \== '', '$split_sep'(R,S,L0), L = L0.
 '$cat_sep'([],_,[]).
 '$cat_sep'([X],_,[X]) :- !.
 '$cat_sep'([X|T],S,[X,S|R]) :- '$cat_sep'(T,S,R).
-'$split_sep'(A,S,L) :- ( sub_atom(A,B,_,E,S) -> sub_atom(A,0,B,_,X), sub_atom(A,_,E,0,Y), L = [X|T], '$split_sep'(Y,S,T) ; L = [A] ).
 term_variables(T,V,E) :- term_variables(T,V0), append(V0,E,V).
 subsumes_term(G,S) :- \+ \+ ( term_variables(S,V1), unify_with_occurs_check(G,S), term_variables(V1,V2), V1 == V2 ).
 numbervars(T,S,E) :- term_variables(T,V), '$nv'(V,S,E).
@@ -212,6 +411,7 @@ plus(X,Y,Z) :- X is Z-Y.
 '$wakeup'([]).
 '$wakeup'([wakeup(A,V)|T]) :- '$wake_att'(A,V), '$wakeup'(T).
 '$wake_att'([],_).
+'$wake_att'('$cl'(X,W,C),V) :- ( V = exception(_) -> X = V ; var(X) -> X = ! ; true ), ( W = X, call(C) -> true ; true ).
 '$wake_att'(att(M,A,R),V) :- '$uhook'(M,A,V), '$wake_att'(R,V).
 '$uhook'(freeze,G,V) :- !, ( attvar(V) -> ( get_attr(V,freeze,G2) -> put_attr(V,freeze,'$and'(G,G2)) ; put_attr(V,freeze,G) ) ; '$run_frozen'(G) ).
 '$uhook'('$susp',L,_) :- !, '$run_susp'(L).
@@ -278,7 +478,12 @@ copy_term(T,C,Gs) :- term_attvars(T,Vs), ( Vs == [] -> Gs = [], copy_term(T,C) ;
 b_setval(K,V) :- '$must'(atom,K), '$gvar'(G), put_attr(G,K,V).
 b_getval(K,V) :- nb_getval(K,V).
 nb_setval(K,V) :- '$nb_set'(K,V), '$gvar'(G), ( attvar(G) -> del_attr(G,K) ; true ).
-nb_getval(K,V) :- '$must'(atom,K), '$gvar'(G), ( attvar(G), get_attr(G,K,V0) -> V = V0 ; '$nb_get'(K,V) ).
+nb_setarg(I,T,V) :- '$nb_setarg'(I,T,V), '$gvar'(G), ( attvar(G) -> get_attrs(G,As), '$nb_sync'(As,T) ; true ).
+'$nb_sync'(att(K,V,R),T) :- !, ( nonvar(V), V = '$nbc'(N,T1), same_term(T1,T), '$nb_ver'(K,N) -> '$nb_upd'(K,T) ; '$nb_sync'(R,T) ).
+'$nb_sync'(_,_).
+% compound value is copied once and kept with '$nbc'(Version,Term), so that setarg/3 on it is seen by next nb_getval/2
+nb_getval(K,V) :- '$must'(atom,K), '$gvar'(G), ( attvar(G), get_attr(G,K,V0), ( nonvar(V0), V0 = '$nbc'(N,T) -> '$nb_ver'(K,N), V1 = T ; V1 = V0 ) -> V = V1 ; '$nb_get1'(K,V0), ( compound(V0) -> '$nb_ver'(K,N), put_attr(G,K,'$nbc'(N,V0)) ; true ), V = V0 ).
+'$nb_get1'(K,V) :- catch('$nb_get'(K,V0),E,true), ( var(E) -> V = V0 ; '$pred'(exception(_,_,_),D,_), D \== undefined, user:exception(undefined_global_variable,K,A), A == retry -> '$nb_get'(K,V) ; throw(E) ).
 
 % ---- lists
 append([],L,L).
@@ -298,17 +503,18 @@ reverse(L,R) :- '$rev'(L,[],R).
 '$rev'([],R,R).
 '$rev'([H|T],A,R) :- '$rev'(T,[H|A],R).
 nth0(I,L,E) :- integer(I), !, I >= 0, '$nth'(I,L,E).
-nth0(I,L,E) :- var(I), '$nthv'(L,E,0,I).
+nth0(I,L,E) :- '$idx'(I), '$nthv'(L,E,0,I).
+'$idx'(I) :- ( var(I) -> true ; '$type_error'(integer,I) ).
 nth1(I,L,E) :- integer(I), !, I >= 1, I0 is I-1, '$nth'(I0,L,E).
-nth1(I,L,E) :- var(I), '$nthv'(L,E,1,I).
+nth1(I,L,E) :- '$idx'(I), '$nthv'(L,E,1,I).
 '$nth'(0,[E|_],E) :- !.
 '$nth'(I,[_|T],E) :- I1 is I-1, '$nth'(I1,T,E).
 '$nthv'([H|T],E,B,I) :- '$nthv'(T,H,E,B,I).
 '$nthv'(_,H,H,B,B).
 '$nthv'([H|T],_,E,B,I) :- B1 is B+1, '$nthv'(T,H,E,B1,I).
-nth0(I,L,E,R) :- integer(I), !, I >= 0, '$nthr'(I,L,E,R).
-nth0(I,L,E,R) :- var(I), '$nthrv'(L,E,R,0,I).
-nth1(I,L,E,R) :- integer(I), !, I0 is I-1, nth0(I0,L,E,R).
+nth0(I,L,E,R) :- integer(I), !, must_be(nonneg,I), '$nthr'(I,L,E,R).
+nth0(I,L,E,R) :- '$idx'(I), '$nthrv'(L,E,R,0,I).
+nth1(I,L,E,R) :- integer(I), !, must_be(positive_integer,I), I0 is I-1, nth0(I0,L,E,R).
 nth1(I,L,E,R) :- nth0(I0,L,E,R), I is I0+1.
 '$nthr'(0,[E|T],E,T) :- !.
 '$nthr'(I,[H|T],E,[H|R]) :- I1 is I-1, '$nthr'(I1,T,E,R).
@@ -431,10 +637,18 @@ current_prolog_flag(F,V) :- ( var(F) -> true ; atom(F) -> true ; '$type_error'(a
 '$flagv'(min_tagged_integer,V) :- V is min_tagged_integer.
 '$flagv'(char_conversion,V) :- '$flag'(4,N), '$nth'(N,[off,on],V).
 '$flagv'(debug,off).
+'$flagv'(F,V) :- '$uflag'(F,V).
+'$flagv'(argv,V) :- nb_getval('$argv',V).
+'$flagv'(version,90209).
+'$flagv'(occurs_check,V) :- '$flag'(2,N), '$nth'(N,[false,true],V).
 '$flagv'(iso,V) :- '$flag'(3,N), '$nth'(N,[false,true],V).
 '$flagv'(double_quotes,V) :- '$flag'(0,N), '$nth'(N,[codes,chars,atom,string],V).
 '$flagv'(unknown,V) :- '$flag'(1,N), '$nth'(N,[error,fail],V).
 set_prolog_flag(F,V) :- ( ( var(F) ; var(V) ) -> '$inst_error' ; atom(F) -> true ; '$type_error'(atom,F) ), '$setflag'(F,V).
+:- '$dynamic'('$uflag'/2).
+:- assertz('$uflag'(generate_debug_info,true)), assertz('$uflag'(optimise,false)), assertz('$uflag'(verbose_load,silent)), assertz('$uflag'(verbose,silent)), assertz('$uflag'(verbose_autoload,false)), assertz('$uflag'(autoload,true)), assertz('$uflag'(last_call_optimisation,true)), assertz('$uflag'(toplevel_var_size,1000)), assertz('$uflag'(answer_write_options,[quoted(true),portray(true),max_depth(10),spacing(next_argument)])), assertz('$uflag'(print_write_options,[portray(true),numbervars(true)])), assertz('$uflag'(character_escapes,true)), assertz('$uflag'(gc,true)), assertz('$uflag'(warn_override_implicit_import,true)), assertz('$uflag'(xref,false)), assertz('$uflag'(encoding,utf8)), assertz('$uflag'(optimise_unify,true)).
+create_prolog_flag(F,V,O) :- '$must'(atom,F), ( '$uflag'(F,_), is_list(O), memberchk(keep(true),O) -> true ; retractall('$uflag'(F,_)), assertz('$uflag'(F,V)) ).
+'$setflag'(F,V) :- '$uflag'(F,_), !, retractall('$uflag'(F,_)), assertz('$uflag'(F,V)).
 '$setflag'(double_quotes,V) :- !, ( nth0(N,[codes,chars,atom,string],V) -> '$flag'(0,N) ; '$dom_error'(flag_value,double_quotes+V) ).
 '$setflag'(unknown,V) :- !, ( nth0(N,[error,fail],V) -> '$flag'(1,N) ; '$dom_error'(flag_value,unknown+V) ).
 '$setflag'(char_conversion,V) :- !, ( nth0(N,[off,on],V) -> '$flag'(4,N) ; '$dom_error'(flag_value,char_conversion+V) ).
@@ -482,6 +696,20 @@ write_term(S,T,O) :- '$wopt'(O,0,F,1200,P), '$write'(S,T,F,P).
 '$wopt1'(ignore_ops(B),F,G,P,P) :- '$bit'(B,2,F,G).
 '$wopt1'(numbervars(B),F,G,P,P) :- '$bit'(B,4,F,G).
 '$wopt1'(priority(N),F,F,_,N).
+'$wopt1'(cycles(_),F,F,P,P).
+'$wopt1'(attributes(_),F,F,P,P).
+'$wopt1'(fullstop(_),F,F,P,P).
+'$wopt1'(nl(_),F,F,P,P).
+'$wopt1'(variable_names(_),F,F,P,P).
+'$wopt1'(partial(_),F,F,P,P).
+'$wopt1'(quote_non_ascii(_),F,F,P,P).
+'$wopt1'(brace_terms(_),F,F,P,P).
+'$wopt1'(dotlists(_),F,F,P,P).
+'$wopt1'(character_escapes(_),F,F,P,P).
+'$wopt1'(module(_),F,F,P,P).
+'$wopt1'(blobs(_),F,F,P,P).
+'$wopt1'(portrayed(_),F,F,P,P).
+'$wopt1'(no_lists(_),F,F,P,P).
 '$wopt1'(max_depth(_),F,F,P,P).
 '$wopt1'(portray(_),F,F,P,P).
 '$wopt1'(spacing(_),F,F,P,P).
@@ -611,6 +839,18 @@ dcg_translate_rule((H-->B),(H1:-B1)) :- ( var(H) -> '$inst_error' ; true ), '$dc
 phrase(G,L) :- phrase(G,L,[]).
 phrase(G,L,R) :- ( var(G) -> '$inst_error' ; callable(G) -> true ; '$type_error'(callable,G) ), '$chk_list'(L), '$chk_list'(R), '$dcg_body'(G,S0,S,B), S0 = L, S = R, call(B).
 
+% ---- autoload. the engine calls '$undef' for an unknown procedure
+:- '$dynamic'('$auto'/3).
+'$autolib'(N,A,L) :- ( '$auto'('$read',0,_) -> true ; '$read_index' ), '$auto'(N,A,L), !.
+'$read_index' :- assertz('$auto'('$read',0,x)), '$libdir'(D), atom_concat(D,'/INDEX.pl',P), ( exists_file(P) -> open(P,read,S), '$flag'(3,I), '$flag'(3,0), '$ri'(S), '$flag'(3,I), close(S) ; true ).
+'$ri'(S) :- read(S,T), ( T = auto(L,Ps) -> '$ri1'(Ps,L), '$ri'(S) ; true ).
+'$ri1'([],_).
+'$ri1'([N/A|T],L) :- assertz('$auto'(N,A,L)), '$ri1'(T,L).
+'$undef'(M,G) :- functor(G,N,A), ( '$autolib'(N,A,L), '$use_file'(library(L),M,[N/A]), '$pred'(M:G,K,_), K \== undefined -> '$goal'(M:G) ; '$unknown'(M,G) ).
+exists_source(F) :- catch('$file'(F,_),_,fail).
+exists_source(F,P) :- catch('$file'(F,P),_,fail).
+autoload(F) :- ( '$strip_module'(F,user,_,F1), catch('$file'(F1,_),_,fail) -> use_module(F) ; true ).
+autoload(F,L) :- ( '$strip_module'(F,user,_,F1), catch('$file'(F1,_),_,fail) -> use_module(F,L) ; true ).
 % ---- consult
 :- '$dynamic'('$mod_file'/3).
 :- '$dynamic'('$loaded'/2).
@@ -620,7 +860,8 @@ consult(L) :- '$strip_module'(L,user,M,L1), '$consult'(L1,M).
 '$consult'([H|T],M) :- !, '$consult'(H,M), '$consult'(T,M).
 '$consult'(L,M) :- '$known_lib'(L), !, M = M.
 '$consult'(F,M) :- '$file'(F,P), '$load_file'(P,M,Mod), ( Mod == M -> true ; '$mod_file'(Mod,_,Ex), '$import_all'(Ex,Mod,M) ).
-'$load_file'(P,M,Mod) :- open(P,read,S), '$cur_load'(Old), '$curmod'(OldM), '$flag'(0,Dq), nb_getval('$init',I0), nb_getval('$path',P0),
+'$load_file'(P,M,Mod) :- '$flag'(3,Iso), ( '$libdir'(LD), sub_atom(P,0,_,_,LD) -> '$flag'(3,0), Dq1 = 0 ; Dq1 = keep ), ( catch('$load_file1'(P,M,Mod,Dq1),E,true) -> true ; true ), '$flag'(3,Iso), ( nonvar(E) -> throw(E) ; true ).
+'$load_file1'(P,M,Mod,Dq1) :- open(P,read,S), '$cur_load'(Old), '$curmod'(OldM), '$flag'(0,Dq), ( Dq1 == 0 -> '$flag'(0,0) ; true ), nb_getval('$init',I0), nb_getval('$path',P0),
     '$load_id'(_), '$curmod'(M), nb_setval('$init',[]), nb_setval('$path',P), retractall('$loaded'(P,_)), assertz('$loaded'(P,M)),
     ( catch('$load'(S,P),E,true) -> true ; true ), close(S), '$curmod'(Mod),
     '$load_id'(Old), ( nonvar(E) -> '$curmod'(OldM), '$flag'(0,Dq), nb_setval('$init',I0), nb_setval('$path',P0), throw(E) ; true ),
@@ -663,7 +904,8 @@ module(M) :- '$must'(atom,M), '$curmod'(M).
 module_property(M,P) :- '$mod_file'(M,F,Ex), ( P = file(F) ; P = exports(Ex) ).
 context_module(M) :- '$curmod'(M).
 strip_module(T,M,P) :- '$strip_module'(T,user,M,P).
-'$known_lib'(L) :- nonvar(L), L = library(X), atom(X), memberchk(X,[lists,apply,debug,readutil,strings,option,error,aggregate,between,system,format,charsio,terms,pairs,backcomp,edinburgh,ansi_term,tabling,prolog_stack,when,dif,gensym,random,assoc,ordsets,ugraphs,dcg_basics,yall,occurs,solution_sequences,nb_set,rbtrees,arithmetic,statistics,main,date,thread,'dcg/basics','dcg/high_order',apply_macros,lazy_lists,heaps,varnumbers,prolog_code,quasi_quotations,pio,pure_input,iso_ext,freeze,attvar,coinduction,settings,record,persistency,csv,shell,process,filesex,url,socket,optparse,listing,prolog_source,make,check,edit,threadutil,shlib,www_browser,utf8,base64,base32,md5,sha,crypto,uuid,readln,tables,portray_text,pprint,prolog_xref,wise_mappings]), \+ '$lib_file'(X,_).
+% libraries whose predicates are all in the system
+'$known_lib'(L) :- nonvar(L), L = library(X), atom(X), memberchk(X,[between,system,format,when,dif,tabling,arithmetic,statistics,freeze,attvar,apply_macros,iso_ext,listing,prolog_stack,quintus,dialect,shell,filesex,sort,portray_text,make,check,edit,prolog_source]).
 '$lib_file'(X,P) :- '$libdir'(D), '$text_atom'(X,X1), atomic_list_concat([D,/,X1,'.pl'],P0), exists_file(P0), '$realpath'(P0,P).
 include(F) :- '$file'(F,P), open(P,read,S), ( catch('$load'(S,P),E,true) -> true ; true ), close(S), ( nonvar(E) -> throw(E) ; true ).
 '$file'(user,'/dev/stdin') :- !.
@@ -678,8 +920,16 @@ include(F) :- '$file'(F,P), open(P,read,S), ( catch('$load'(S,P),E,true) -> true
 file_directory_name(F,D) :- atom_codes(F,C), ( append(X,[0'/|Y],C), \+ memberchk(0'/,Y) -> ( X == [] -> D = (/) ; atom_codes(D,X) ) ; D = '.' ).
 file_base_name(F,B) :- atom_codes(F,C), ( append(_,[0'/|Y],C), \+ memberchk(0'/,Y) -> atom_codes(B,Y) ; atom_codes(B,C) ).
 '$isfile'(P) :- exists_file(P), \+ catch(( open(P,read,S), peek_code(S,_), close(S), fail ),_,true).
-'$load'(S,P) :- repeat, catch('$load1'(S,P,T),E,('$print_error'(E),T=x)), T == end_of_file, !.
-'$load1'(S,P,T) :- '$read'(S,T,_,_,Si,L), ( T == end_of_file -> true ; '$singles'(Si,T,P,L), '$handle'(T,L) ).
+'$load'(S,P) :- nb_getval('$if',I0), nb_setval('$if',[]), '$load0'(S,P), nb_getval('$if',I1), nb_setval('$if',I0), ( I1 == [] -> true ; '$print_error'(error(existence_error(directive,(:-endif)),_)) ).
+% conditional compilation. '$if': list of on, off (no branch was taken yet), done
+'$cond'((:-D),I) :- nonvar(D), '$cond1'(D,I).
+'$cond1'(if(G),I) :- ( I = [X|_], X \== on -> Y = done ; '$cond_test'(G,Y) ), nb_setval('$if',[Y|I]).
+'$cond1'(elif(G),[X|I]) :- ( X == off -> '$cond_test'(G,Y) ; Y = done ), nb_setval('$if',[Y|I]).
+'$cond1'(else,[X|I]) :- ( X == off -> Y = on ; Y = done ), nb_setval('$if',[Y|I]).
+'$cond1'(endif,[_|I]) :- nb_setval('$if',I).
+'$cond_test'(G,Y) :- '$curmod'(M), ( catch(M:G,E,('$print_error'(E),fail)) -> Y = on ; Y = off ).
+'$load0'(S,P) :- repeat, catch('$load1'(S,P,T),E,('$print_error'(E),T=x)), T == end_of_file, !.
+'$load1'(S,P,T) :- '$read'(S,T,_,_,Si,L), ( T == end_of_file -> true ; nb_getval('$if',I), '$cond'(T,I) -> true ; nb_getval('$if',[X|_]), X \== on -> true ; '$singles'(Si,T,P,L), '$handle'(T,L) ).
 '$begin_module'(M,Ex) :- '$must'(atom,M), '$must'(list,Ex), nb_getval('$path',P), retractall('$mod_file'(M,_,_)), assertz('$mod_file'(M,P,Ex)), retractall('$loaded'(P,_)), assertz('$loaded'(P,M)),
     '$curmod'(M), ( '$libdir'(D), sub_atom(P,0,_,_,D) -> '$sysmod'(M) ; true ), '$exp_ops'(Ex).
 '$exp_ops'([]).
@@ -694,16 +944,46 @@ file_base_name(F,B) :- atom_codes(F,C), ( append(_,[0'/|Y],C), \+ memberchk(0'/,
 '$handle1'([],_) :- !.
 '$handle1'([A|B],L) :- !, '$handle1'(A,L), '$handle1'(B,L).
 '$handle1'((:-module(M,Ex)),_) :- !, '$begin_module'(M,Ex).
-'$handle1'((:-G),L) :- !, '$curmod'(M), ( M == user -> '$directive'(G,L) ; '$directive'(M:G,L) ).
+'$handle1'((:-G0),L) :- !, '$curmod'(M), ( '$gx_mods'(M,Gx), Gx \== [] -> '$gx'(G0,Gx,G) ; G = G0 ), ( M == user -> '$directive'(G,L) ; '$directive'(M:G,L) ).
 '$handle1'((?-G),L) :- !, '$directive'(G,L).
-'$handle1'((H-->B),_) :- !, dcg_translate_rule((H-->B),C), '$add'(C).
-'$handle1'(C,_) :- '$add'(C).
+'$handle1'((H=>B),_) :- !, '$ssu'(H,B).
+'$handle1'((H-->B),_) :- !, dcg_translate_rule((H-->B),C), '$handle1'(C,0).
+'$handle1'(C0,_) :- '$curmod'(M), ( '$gx_mods'(M,Gx), Gx \== [] -> '$gx_clause'(C0,Gx,C) ; C = C0 ), ( '$tbl_rename'(C,M,C1) -> assertz(C1) ; '$add'(C) ).
+% goal_expansion/2 of the module, user and system
+'$gx_mods'(M,L) :- ( M \== user, '$has_gx'(M:goal_expansion(_,_)) -> L = [M|L1] ; L = L1 ), ( '$has_gx'(goal_expansion(_,_)) -> L1 = [user|L2] ; L1 = L2 ), ( '$has_gx'(system:goal_expansion(_,_)) -> L2 = [system] ; L2 = [] ).
+'$has_gx'(G) :- '$pred'(G,K,_), K \== undefined.
+'$gx_clause'(C,Ms,C1) :- ( nonvar(C), C = (H:-B) -> C1 = (H:-B1), '$gx'(B,Ms,B1) ; C1 = C ).
+'$gx'(G,_,G) :- \+ callable(G), !.
+'$gx'(G,Ms,G2) :- member(M,Ms), catch(M:goal_expansion(G,G1),_,fail), G1 \== G, !, '$gx'(G1,Ms,G2).
+'$gx'(G,Ms,G1) :- '$gx_spec'(G,S), !, G =.. [F|As], S =.. [_|Ss], '$gx_args'(As,Ss,Ms,Bs), G1 =.. [F|Bs].
+'$gx'(M:G,Ms,M:G1) :- atom(M), !, '$gx'(G,Ms,G1).
+'$gx'(G,_,G).
+'$gx_args'([],[],_,[]).
+'$gx_args'([A|As],[S|Ss],Ms,[B|Bs]) :- ( S == 0 -> '$gx'(A,Ms,B) ; B = A ), '$gx_args'(As,Ss,Ms,Bs).
+'$gx_spec'((_,_),x(0,0)). '$gx_spec'((_;_),x(0,0)). '$gx_spec'((_->_),x(0,0)). '$gx_spec'((_*->_),x(0,0)). '$gx_spec'(\+_,x(0)).
+'$gx_spec'(once(_),x(0)). '$gx_spec'(ignore(_),x(0)). '$gx_spec'(call(_),x(0)). '$gx_spec'(findall(_,_,_),x(?,0,?)). '$gx_spec'(findall(_,_,_,_),x(?,0,?,?)). '$gx_spec'(forall(_,_),x(0,0)). '$gx_spec'(catch(_,_,_),x(0,?,0)). '$gx_spec'(aggregate_all(_,_,_),x(?,0,?)).
+'$gx_spec'(setup_call_cleanup(_,_,_),x(0,0,0)). '$gx_spec'(call_cleanup(_,_),x(0,0)).
+% Head, Guard => Body. single sided unification: head arguments are tested, not bound
+:- '$dynamic'('$ssu_end'/4).
+'$ssu'(H0,B) :- ( nonvar(H0), H0 = (H1,G) -> true ; H1 = H0, G = true ), '$curmod'(M0), ( nonvar(H1), H1 = M:H -> true ; M = M0, H = H1 ), '$must'(callable,H), functor(H,N,A), functor(H2,N,A), H =.. [_|As], H2 =.. [_|Vs],
+    '$ssu_args'(As,Vs,[],true,T), '$ssu_and'(T,G,T1), '$ssu_and'(T1,!,T2), '$ssu_and'(T2,B,B2),
+    ( '$ssu_end'(N,A,M,R) -> catch(erase(R),_,true), retractall('$ssu_end'(N,A,M,_)) ; true ), '$ssu_add'(M,(H2:-B2)), functor(H3,N,A), '$ssu_add'(M,(H3:-'$no_rule'(H3))), '$last_ref'(R1), assertz('$ssu_end'(N,A,M,R1)).
+'$ssu_add'(M,C) :- '$curmod'(M0), ( M == M0 -> '$add'(C) ; C = (H:-B), '$add'((M:H:-B)) ).
+'$ssu_and'(A,B,C) :- ( A == true -> C = B ; B == true -> C = A ; C = (A,B) ).
+'$ssu_args'([],[],_,T,T).
+'$ssu_args'([P|Ps],[V|Vs],Seen,T0,T) :- term_variables(P,Pv),
+    ( var(P) -> ( '$memq'(P,Seen) -> '$ssu_and'(T0,V==P,T1) ; V = P, T1 = T0 )
+    ; atomic(P) -> '$ssu_and'(T0,V==P,T1)
+    ; P =.. [_|As], length(As,N), length(Pv,N), '$all_type'(As,var), \+ ( member(X,Pv), '$memq'(X,Seen) ) -> '$ssu_and'(T0,(nonvar(V),V=P),T1)
+    ; '$ssu_and'(T0,'$ssu_match'(P,V,Seen),T1) ),
+    append(Pv,Seen,S1), '$ssu_args'(Ps,Vs,S1,T1,T).
+'$ssu_match'(P,V,Seen) :- subsumes_term(P-Seen,V-Seen), P = V.
+'$no_rule'(H) :- throw(error(existence_error(matching_rule,H),_)).
 '$directive'(G,L) :- ( catch(G,E,('$print_error'(E),E=E)) -> true ; format(user_error,'Warning: line ~w: Goal (directive) failed: ~q~n',[L,G]) ), !.
 initialization(G) :- nb_getval('$init',L), nb_setval('$init',[G|L]).
 initialization(G,_) :- initialization(G).
 load_files(F,_) :- consult(F).
 expand_term(T,T2) :- ( '$pred'(term_expansion(_,_),K,_), K \== undefined, term_expansion(T,T1) -> true ; T1 = T ), ( nonvar(T1), T1 = (_-->_) -> dcg_translate_rule(T1,T2) ; T2 = T1 ).
-expand_goal(G,G).
 
 % ---- listing
 listing(S) :- '$strip_module'(S,user,M,P), '$listing'(P,M).
@@ -724,6 +1004,64 @@ portray_clause(C) :- \+ \+ ( numbervars(C,0,_), '$pc'(C) ).
 '$pi'((A,B),N) :- !, '$pi'(A,N), write(','), N1 is N+1, '$pb'(B,N1,999).
 '$pi'(G,N) :- ( G = (_;_) ; G = (_->_) ), !, N1 is N+1, write('(   '), '$pd'(G,N1), '$ind'(N1), write(')').
 '$pi'(G,_) :- '$write'([],G,13,999).
+
+% ---- files, text input, time
+working_directory(O,N) :- '$cwd'(O0), O = O0, ( N == O -> true ; chdir(N) ).
+access_file(F,M) :- ( M == none -> true ; memberchk(M-K,[read-4,write-2,append-2,execute-1,exist-0]) -> ( '$access'(F,K) -> true ; ( M == write ; M == append ), \+ exists_file(F), \+ exists_directory(F), file_directory_name(F,D), '$access'(D,2) ) ; '$dom_error'(io_mode,M) ), !.
+is_absolute_file_name(F) :- sub_atom(F,0,1,_,/), !.
+absolute_file_name(F,A) :- absolute_file_name(F,A,[]).
+absolute_file_name(F0,A,O) :- ( is_list(F0), \+ is_list(O) -> F = A, A1 = F0, O1 = [] ; F = F0, A1 = A, O1 = O ), ( memberchk(extensions(Es),O1) -> true ; memberchk(file_type(prolog),O1) -> Es = ['.pl',''] ; memberchk(file_type(source),O1) -> Es = ['.pl',''] ; Es = [''] ),
+    ( F = library(X) -> '$libdir'(D), '$path_name'(X,X1), atomic_list_concat([D,/,X1],P0) ; '$path_name'(F,P1), ( sub_atom(P1,0,1,_,/) -> P0 = P1 ; ( memberchk(relative_to(R),O1) -> atom_concat(R,/,D) ; '$cwd'(D) ), atom_concat(D,P1,P0) ) ),
+    ( member(E0,Es), ( E0 == '' -> E = '' ; sub_atom(E0,0,1,_,'.') -> E = E0 ; atom_concat('.',E0,E) ), ( E \== '', sub_atom(P0,_,_,0,E) -> P2 = P0 ; atom_concat(P0,E,P2) ), '$file_ok'(O1,P2) -> '$canon'(P2,A1)
+    ; memberchk(file_errors(fail),O1) -> fail ; ( memberchk(access(Ac),O1), Ac \== none ; memberchk(file_type(_),O1) ) -> throw(error(existence_error(source_sink,F),_)) ; '$canon'(P0,A1) ), !.
+'$file_ok'(O,P) :- ( memberchk(access(M),O), M \== none -> access_file(P,M) ; true ), ( memberchk(file_type(directory),O) -> exists_directory(P) ; memberchk(file_type(prolog),O) -> '$is_file'(P) ; memberchk(file_type(source),O) -> '$is_file'(P) ; true ).
+'$canon'(P,A) :- atomic_list_concat(L,/,P), '$canon1'(L,[],R), reverse(R,R1), atomic_list_concat(R1,/,A0), ( A0 == '' -> A = (/) ; A = A0 ).
+'$canon1'([],R,R).
+'$canon1'([X|T],R,S) :- ( X == '.' -> '$canon1'(T,R,S) ; X == '', R \== [] -> '$canon1'(T,R,S) ; X == '..', R = [_,Y|R1] -> '$canon1'(T,[Y|R1],S) ; '$canon1'(T,[X|R],S) ).
+file_name_extension(B,E,F) :- ( nonvar(F), ( var(B) ; var(E) ) -> ( nonvar(E) -> ( sub_atom(E,0,1,_,'.') -> E1 = E ; atom_concat('.',E,E1) ), atom_concat(B0,E1,F), B = B0 ; '$last_dot'(F,B0,E0) -> B = B0, E = E0 ; B = F, E = '' )
+    ; E == '' -> F = B ; ( sub_atom(E,0,1,_,'.') -> E1 = E ; atom_concat('.',E,E1) ), ( sub_atom(B,_,_,0,E1) -> F = B ; atom_concat(B,E1,F) ) ), !.
+'$last_dot'(F,B,E) :- atom_codes(F,C), reverse(C,R), append(X,[0'.|Y],R), !, \+ memberchk(0'/,X), Y \== [], reverse(X,X1), reverse(Y,Y1), atom_codes(E,X1), atom_codes(B,Y1).
+directory_file_path(D,F,P) :- ( sub_atom(D,_,1,0,/) -> atom_concat(D,F,P) ; atomic_list_concat([D,/,F],P) ).
+same_file(A,B) :- ( A == B -> true ; '$realpath'(A,X), '$realpath'(B,X) ).
+expand_file_name(P,L) :- ( sub_atom(P,0,1,_,~) -> getenv('HOME',H), sub_atom(P,1,_,0,R), atom_concat(H,R,P1) ; P1 = P ), ( member(C,[*,?,'[','{']), sub_atom(P1,_,_,_,C) -> file_directory_name(P1,D), file_base_name(P1,B), catch(directory_files(D,Fs),_,Fs = []), findall(X,(member(F,Fs),\+ sub_atom(F,0,1,_,'.'),wildcard_match(B,F),( sub_atom(P1,_,_,_,/) -> directory_file_path(D,F,X) ; X = F )),L0), sort(L0,L) ; L = [P1] ).
+tmp_file(B,F) :- '$pid'(P), flag('$tmp',N,N+1), atomic_list_concat(['/tmp/swipl_',B,'_',P,'_',N],F).
+tmp_file_stream(E,F,S) :- ( atom(E) -> true ; E = E ), tmp_file(tpl,F), open(F,write,S).
+wildcard_match(P,S) :- atom_codes(P,Pc), atom_codes(S,Sc), '$wild'(Pc,Sc), !.
+wildcard_match(P,S,O) :- ( memberchk(case_sensitive(false),O) -> downcase_atom(P,P1), downcase_atom(S,S1), wildcard_match(P1,S1) ; wildcard_match(P,S) ).
+'$wild'([],[]).
+'$wild'([0'*|P],S) :- !, ( '$wild'(P,S) ; S = [_|T], '$wild'([0'*|P],T) ).
+'$wild'([0'?|P],[_|S]) :- !, '$wild'(P,S).
+'$wild'([0'[|P],[C|S]) :- append(L,[0']|R],P), !, '$wset'(L,C), !, '$wild'(R,S).
+'$wild'([0'{|P],S) :- append(L,[0'}|R],P), !, atom_codes(A,L), atomic_list_concat(As,',',A), member(X,As), atom_codes(X,Xc), append(Xc,R,P1), '$wild'(P1,S).
+'$wild'([0'\\,C|P],[C|S]) :- !, '$wild'(P,S).
+'$wild'([C|P],[C|S]) :- '$wild'(P,S).
+'$wset'([A,0'-,B|T],C) :- !, ( C >= A, C =< B -> true ; '$wset'(T,C) ).
+'$wset'([A|T],C) :- ( A == C -> true ; '$wset'(T,C) ).
+line_count(S,N) :- '$stream_info'(S,N,_,_,_,_).
+line_position(S,N) :- '$stream_info'(S,_,N,_,_,_).
+character_count(S,N) :- ( stream_property(S,position('$position'(_,_,_,N0))) -> N = N0 ; N = 0 ).
+set_stream(S,P) :- ( P = alias(A) -> '$set_alias'(S,A) ; true ).
+read_string(S,L,X) :- ( integer(L) -> '$read_n'(S,L,X) ; '$read_n'(S,-1,X0), string_length(X0,L), X = X0 ).
+read_string(S,Sep,Pad,E,X) :- '$codes'(Sep,Cs), '$rs'(S,Cs,L,E0), E = E0, string_codes(X0,L), ( E0 == -1, L == [] -> X = "" ; split_string(X0,"",Pad,[X]) ).
+'$rs'(S,Cs,L,E) :- get_code(S,C), ( ( C == -1 ; memberchk(C,Cs) ) -> L = [], E = C ; L = [C|T], '$rs'(S,Cs,T,E) ).
+copy_stream_data(A,B) :- get_code(A,C), ( C == -1 -> true ; put_code(B,C), copy_stream_data(A,B) ).
+normalize_space(Out,T) :- '$text'(T,S), split_string(S," \t\n\r"," \t\n\r",L0), '$no_empty'(L0,L), atomic_list_concat(L,' ',A), format(Out,'~w',[A]).
+'$no_empty'([],[]).
+'$no_empty'([S|T],R) :- ( string_length(S,0) -> R = R1 ; R = [S|R1] ), '$no_empty'(T,R1).
+sub_atom_icasechk(H,B,N) :- downcase_atom(H,H1), downcase_atom(N,N1), sub_atom(H1,B,_,_,N1), !.
+write_length(T,N,O) :- with_output_to(string(S),write_term(T,O)), string_length(S,N).
+prompt(O,O).
+prompt1(_).
+stamp_date_time(T0,D,Z) :- T is T0, S is floor(T), ( Z == 'UTC' -> K = 0 ; ( var(Z) ; Z == local ) -> K = 1 ; integer(Z) -> K = Z ; '$dom_error'(timezone,Z) ),
+    ( integer(Z) -> S1 is S-Z, '$gmtime'(S1,0,Y,Mo,Da,H,Mi,Se,_,_,_), Off = Z, Zn = (-), Ds = (-) ; '$gmtime'(S,K,Y,Mo,Da,H,Mi,Se,Off,Zn,Ds0), ( K =:= 0 -> Ds = (-) ; Ds = Ds0 ) ), Sec is Se+(float(T)-S), D = date(Y,Mo,Da,H,Mi,Sec,Off,Zn,Ds), ( var(Z) -> Z = Zn ; true ).
+date_time_stamp(D,T) :- ( D = date(Y,M,Da) -> H = 0, Mi = 0, S = 0, O = 0 ; D = date(Y,M,Da,H,Mi,S,O0,_,_), ( integer(O0) -> O = O0 ; O = 0 ) ), '$timegm'(Y,M,Da,H,Mi,T0), T is float(T0+S+O).
+format_time(Out,F,T) :- ( number(T) -> stamp_date_time(T,D,local) ; T = date(Y,M,Da) -> D = date(Y,M,Da,0,0,0,0,'UTC',-) ; D = T ), D = date(Y1,M1,D1,H,Mi,S,O,Z,_), Si is floor(S), Ms is floor((S-Si)*1000), format(atom(Msa),'~`0t~d~3|',[Ms]), ( atom(Z), Z \== (-) -> Zn = Z ; Zn = '' ), ( integer(O) -> O1 = O ; O1 = 0 ),
+    atom_codes(F,Fc), '$tf'(Fc,Msa,Fc1), atom_codes(F1,Fc1), '$strftime'(F1,Y1,M1,D1,H,Mi,Si,O1,Zn,A), format(Out,'~w',[A]).
+'$tf'([],_,[]).
+'$tf'([0'%,0'f|T],M,R) :- !, atom_codes(M,C), append(C,R1,R), '$tf'(T,M,R1).
+'$tf'([0'%,0'3,0'f|T],M,R) :- !, '$tf'([0'%,0'f|T],M,R).
+'$tf'([0'%,C|T],M,[0'%,C|R]) :- !, '$tf'(T,M,R).
+'$tf'([C|T],M,[C|R]) :- '$tf'(T,M,R).
 
 % ---- system
 statistics(K,V) :- ( K == runtime -> '$stat'(runtime,T), V = [T,0] ; K == cputime -> '$stat'(cputime,V) ; K == process_cputime -> '$stat'(cputime,V) ; ( K == walltime ; K == real_time ) -> '$stat'(walltime,T), V = [T,0] ; '$stat'(K,V) ).
@@ -747,13 +1085,13 @@ time(G) :- '$stat'(inferences,I0), '$stat'(cputime,T0), ( catch(G,E,true) -> R =
 '$msgf'(resource_error(E)) :- !, format(user_error,'Resource error: ~w',[E]).
 '$msgf'(permission_error(A,T,C)) :- !, format(user_error,'No permission to ~w ~w `~q''',[A,T,C]).
 '$msgf'(F) :- writeq(user_error,F).
-'$main'(Args) :- nb_setval('$init',[]), nb_setval('$path',[]), '$args'(Args,true,Q), ( Q == quiet -> true ; Q == halt -> halt ; format('true-prolog 0.1 (64 bit)~n',[]) ), '$top'.
+'$main'(Args) :- nb_setval('$if',[]), nb_setval('$argv',[]), '$undef_on', nb_setval('$init',[]), nb_setval('$path',[]), '$args'(Args,true,Q), ( Q == quiet -> true ; Q == halt -> halt ; format('true-prolog 0.1 (64 bit)~n',[]) ), '$top'.
 '$args'([],Q,Q).
 '$args'(['-q'|T],_,Q) :- !, '$args'(T,quiet,Q).
-'$args'(['--iso'|T],Q0,Q) :- !, '$flag'(3,1), '$args'(T,Q0,Q).
+'$args'(['--iso'|T],Q0,Q) :- !, '$flag'(3,1), op(0,xfx,=>), op(0,xfx,:=), op(0,fx,$), op(0,fx,[volatile,thread_local,thread_initialization]), '$args'(T,Q0,Q).
 '$args'(['-g',G|T],_,Q) :- !, ( catch(( '$parse'(G,T0,_), call(T0) ),E,('$print_error'(E),halt(2))) -> true ; format(user_error,'Warning: goal failed: ~w~n',[G]), halt(1) ), '$args'(T,quiet,Q).
 '$args'(['-t',halt|T],_,Q) :- !, '$args'(T,halt,Q).
-'$args'(['--'|_],Q,Q) :- !.
+'$args'(['--'|T],Q,Q) :- !, nb_setval('$argv',T).
 '$args'([F|T],Q0,Q) :- catch(consult(F),E,'$print_error'(E)), '$args'(T,Q0,Q).
 '$top' :- repeat, catch('$query',E,('$print_error'(E),fail)), fail.
 '$query' :- ( '$tty' -> write('?- '), flush_output ; true ), '$read'(user_input,G,N,_,_,_), ( G == end_of_file -> ( '$tty' -> nl ; true ), halt ; true ), '$run'(G,N).
@@ -773,7 +1111,7 @@ time(G) :- '$stat'(inferences,I0), '$stat'(cputime,T0), ( catch(G,E,true) -> R =
 '$line'(C) :- '$getc'(user_input,C,0,0), ( C == 10 -> true ; C == -1 -> true ; '$skip' ).
 '$skip' :- '$getc'(user_input,C,0,0), ( C == 10 -> true ; C == -1 -> true ; '$skip' ).
 :- '$system'.
-:- '$meta_list'([call(0),call(1,?),call(2,?,?),call(3,?,?,?),call(4,?,?,?,?),call(5,?,?,?,?,?),call(6,?,?,?,?,?,?),call(7,?,?,?,?,?,?,?),once(0),ignore(0),not(0),forall(0,0),findall(?,0,-),findall(?,0,-,?),
+:- '$meta_list'([call(0),call(1,?),call(2,?,?),call(3,?,?,?),call(4,?,?,?,?),call(5,?,?,?,?,?),call(6,?,?,?,?,?,?),call(7,?,?,?,?,?,?,?),call(8,?,?,?,?,?,?,?,?),setup_call_catcher_cleanup(0,0,?,0),table(:),tnot(0),copy_predicate_clauses(:,:),at_halt(0),with_mutex(?,0),call_residue_vars(0,?),call_dcg(//,?,?),clause(:,?,?),assertz(:,?),asserta(:,?),assert(:,?),autoload(:),autoload(:,?),untable(:),current_table(:,?),once(0),ignore(0),not(0),forall(0,0),findall(?,0,-),findall(?,0,-,?),
    bagof(?,^,-),setof(?,^,-),aggregate_all(?,0,-),catch(0,?,0),call_cleanup(0,0),setup_call_cleanup(0,0,0),freeze(?,0),when(?,0),maplist(1,?),maplist(2,?,?),maplist(3,?,?,?),maplist(4,?,?,?,?),
    foldl(3,?,?,?),foldl(4,?,?,?,?),include(1,?,?),exclude(1,?,?),partition(1,?,?,?),predsort(3,?,?),with_output_to(?,0),time(0),phrase(//,?),phrase(//,?,?),apply(:,?),
    assert(:),asserta(:),assertz(:),retract(:),retractall(:),abolish(:),clause(:,?),dynamic(:),discontiguous(:),meta_predicate(:),initialization(0),initialization(0,?),
@@ -782,3 +1120,4 @@ time(G) :- '$stat'(inferences,I0), '$stat'(cputime,T0), ( catch(G,E,true) -> R =
    max_member/2,min_member/2,numlist/3,select/3,selectchk/3,select/4,exclude/3,include/3,partition/4,subtract/3,intersection/3,union/3,delete/3,
    permutation/2,list_to_set/2,flatten/2,pairs_keys_values/3,pairs_keys/2,pairs_values/2,maplist/2,maplist/3,maplist/4,maplist/5,foldl/4,foldl/5,predsort/3,
    otherwise/0,time/1,plus/3,succ/2,must_be/2,type_error/2,domain_error/2,instantiation_error/1,aggregate_all/3,apply/2,sformat/3,length/2,ignore/1,portray_clause/1,listing/1]).
+:- maplist('$library',[encoding/1,set_module/1,license/1,license/2,noprofile/1,redefine_system_predicate/1,set_prolog_gc_thread/1,create_prolog_flag/3,exists_source/1,exists_source/2,abolish_all_tables/0,absolute_file_name/2,absolute_file_name/3,access_file/2,assert/2,asserta/2,assertz/2,at_halt/1,autoload/1,autoload/2,call_dcg/3,call_residue_vars/2,character_count/2,clause/3,compound_name_arguments/3,compound_name_arity/3,copy_predicate_clauses/2,copy_stream_data/2,current_key/1,current_table/2,date_time_stamp/2,directory_file_path/3,expand_file_name/2,file_name_extension/3,flag/3,format_time/3,garbage_collect_atoms/0,garbage_collect_clauses/0,get_flag/2,instance/2,is_absolute_file_name/1,is_most_general_term/1,is_of_type/2,line_count/2,line_position/2,message_to_codes/3,name/2,nb_current/2,nb_current_/2,nonground/2,normalize_space/2,print_message/2,prolog_load_context/2,prompt/2,prompt1/1,public/1,read_string/3,read_string/5,recorda/2,recorda/3,recorded/2,recorded/3,recordz/2,recordz/3,same_file/2,set_flag/2,set_prolog_stack/2,set_random/1,set_stream/2,shell/1,stamp_date_time/3,style_check/1,sub_atom_icasechk/3,thread_local/1,thread_self/1,tmp_file/2,tmp_file_stream/3,tnot/1,trim_stacks/0,untable/1,version/0,volatile/1,wildcard_match/2,wildcard_match/3,with_mutex/2,working_directory/2,write_length/3,term_hash/2,open_string/2,same_term/2,duplicate_term/2,term_singletons/2,nb_delete/1,erase/1,delete_file/1,make_directory/1,delete_directory/1,rename_file/2,size_file/2,time_file/2,directory_files/2,exists_directory/1,chdir/1,sleep/1,shell/2,setenv/2,unsetenv/1,cyclic_term/1]).

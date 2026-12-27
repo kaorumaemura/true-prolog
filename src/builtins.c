@@ -327,6 +327,16 @@ B(b_strnum) { Word s = ARG(1), n = ARG(0); if (is_var(s)) { if (is_var(n)) inst_
     if ((b->s[0] == '+' || b->s[0] == '-') && !(b->n > 1 && b->s[1] >= '0' && b->s[1] <= '9')) return false;
     Buf c = { 0 }; bput(&c, b->s, b->n); int k = c.s[0] == '+'; Word r = num_of(c.s + k, c.n - k); free(c.s); return r && RET(0, r); }
 B(b_strparse) { Buf *b = text(A[0], "text"); Buf c = { 0 }; bput(&c, b->s, b->n); Word r = parse_string(c.s, c.n); free(c.s); if (r == ATOM(eof)) { size_t i = 0; while (i < tbuf.n && isspace((unsigned char)tbuf.s[i])) i++; if (i == tbuf.n) syntax_err("end_of_string"); } return RET(1, r) && RET(2, read_names); }
+B(b_split_sep)	/* '$split_sep'(Text, Separator, Atoms) */
+{
+    Buf s = { 0 }, sep = { 0 }, *x = text(A[0], "text"); bput(&s, x->s, x->n); x = text(A[1], "text"); bput(&sep, x->s, x->n);
+    Word *v = NULL; size_t n = 0, cap = 0; char *p = s.s, *e = s.s + s.n;
+    for (;;) {
+	char *q = s.n ? memmem(p, e - p, sep.s, sep.n) : NULL; if (n == cap) v = realloc(v, (cap = cap * 2 + 16) * sizeof *v);
+	v[n++] = atom_n(s.n ? p : "", (q ? q : e) - p); if (!q) break; p = q + sep.n;
+    }
+    free(s.s); free(sep.s); need(2 * n); Word r = mklist(v, n, NIL); free(v); return RET(2, r);
+}
 static bool in_set(Buf *b, int c) { int x; for (size_t i = 0; i < b->n;) { i += u8_get(b->s + i, &x); if (x == c) return true; } return false; }
 B(b_split_string)
 {
@@ -402,6 +412,11 @@ static Pred *head_pred(Word h, Word mod, const char *act)
     if (!boot && p->file == -1) user_owns(p);
     return p;
 }
+/* clause references: '$clause'(N) */
+Clause **crefs; static int ncref = 1, ccref; static Clause *lastc;
+static int cref(Clause *c) { if (!c->ref) { if (ncref >= ccref) crefs = realloc(crefs, (ccref = ccref * 2 + 256) * sizeof *crefs); c->ref = ncref; crefs[ncref++] = c; } return c->ref; }
+static Clause *ref_clause(Word r)
+{ DEREF(r); if (is_var(r)) inst_err(); if (TAG(r) != STR || *PTR(r) != functor(atom_s("$clause"), 1)) type_err("db_reference", r); Int i = IVAL(deref(PTR(r)[1])); Clause *c = i > 0 && i < ncref ? crefs[i] : NULL; if (!c || c->died != ~0UL) exist_err("db_reference", r); return c; }
 static bool add_dyn(Word t, bool end)
 {
     Word h, b, mh, mb = 0; split(t, &h, &b, &mh, &mb); if (is_var(h)) inst_err();
@@ -410,8 +425,12 @@ static bool add_dyn(Word t, bool end)
     Pred *p = target(head_pred(h, mh, "modify"));
     if (p->kind == P_USER) { if (!boot && p->first) perm_err("modify", "static_procedure", pi_of(p->fun)); }
     if (p->kind != P_DYN) { p->kind = P_DYN; p->dynamic = p->defined = true; }
-    link_clause(p, compile_clause(h, b, true, mb, src_body(b, mh, mb)), end); return true;
+    link_clause(p, lastc = compile_clause(h, b, true, mb, src_body(b, mh, mb)), end); return true;
 }
+B(b_last_ref) { return RET(0, mkstr(functor(atom_s("$clause"), 1), MKINT(cref(lastc)))); }
+B(b_cref) { return RET(1, mkstr(functor(atom_s("$clause"), 1), MKINT(cref((Clause *)(IVAL(ARG(0)) << 3))))); }	/* from number of '$clause'/3 */
+B(b_ref_src) { Clause *c = ref_clause(A[0]); if (!c->src) return false; Word t = instantiate(c->src), h = PTR(t)[1]; if (c->pred->mod) { Pred *p = c->pred; Word x = deref(h); if (is_atom(x)) x = FNAME(p->base->fun); h = mkstr(F_colon, p->mod, x); } return RET(1, h) && RET(2, PTR(t)[2]); }
+B(b_ref_erase) { Clause *c = ref_clause(A[0]); Pred *p = c->pred; erase_clause(c); if (p->kind == P_USER) sweep(p, M.B); return true; }
 B(b_asserta) { return add_dyn(A[0], false); }
 B(b_assertz) { return add_dyn(A[0], true); }
 B(b_add_clause)	/* '$add'(Clause): static clause from file */
@@ -424,7 +443,7 @@ B(b_add_clause)	/* '$add'(Clause): static clause from file */
     }
     if (p->kind != P_DYN) p->kind = P_USER;
     p->defined = true;
-    link_clause(p, compile_clause(h, b, p->kind == P_DYN, mb, src_body(b, mh, mb)), true); return true;
+    link_clause(p, lastc = compile_clause(h, b, p->kind == P_DYN, mb, src_body(b, mh, mb)), true); return true;
 }
 B(b_load_id) { static int id = 0; Int v = 0; Word w = ARG(0); if (is_var(w)) { v = ++id; curfile = v; return RET(0, MKINT(v)); } curfile = IVAL(w); return true; }
 B(b_cur_load) { return RET(0, MKINT(curfile)); }
@@ -509,7 +528,7 @@ B(b_sysmod) { add_sysmod(get_atom(A[0])); return true; }
 B(b_import)	/* '$import'(To, From, Name, NewName, Arity) */
 {
     Word to = get_atom(A[0]), from = get_atom(A[1]); int n = get_int(A[4]); Pred *t = target(mpred(from, functor(get_atom(A[2]), n))), *p = mpred(to, functor(get_atom(A[3]), n));
-    if (p == t || p->builtin) return true;
+    if (p == t || p->builtin || (t->kind == P_UNDEF && t->base && t->base->kind != P_UNDEF)) return true;	/* system has it */
     if (p->file == -1) user_owns(p);
     if (p->kind == P_USER || p->kind == P_DYN) { if (p->nclauses && p->file == curfile) return true; erase_all(p); p->dynamic = false; }
     p->kind = P_ALIAS; p->code = (Word *)t; p->defined = true; p->file = 0; return true;
@@ -540,9 +559,15 @@ B(b_fa_get)	/* '$fa_get'(K, List, Tail) */
     bag_top(k); return RET(1, n ? MK(l, LST) : A[2]);
 }
 /* ---- global variables ---- */
-static struct { Word k; Record *r; } *gv; static int ngv;
-B(b_nb_set) { Word k = get_atom(A[0]); Record *r = record(A[1], true); for (int i = 0; i < ngv; i++) if (gv[i].k == k) { free(gv[i].r); gv[i].r = r; return true; } gv = realloc(gv, (ngv + 1) * sizeof *gv); gv[ngv].k = k; gv[ngv++].r = r; return true; }
+static struct { Word k; Record *r; long ver; } *gv; static int ngv;
+static long gvver;	/* changed by every nb_setval */
+B(b_nb_ver) { Word k = get_atom(A[0]); for (int i = 0; i < ngv; i++) if (gv[i].k == k) return RET(1, MKINT(gv[i].ver)); return false; }
+B(b_nb_set) { Word k = get_atom(A[0]); Record *r = record(A[1], true); for (int i = 0; i < ngv; i++) if (gv[i].k == k) { free(gv[i].r); gv[i].r = r; gv[i].ver = ++gvver; return true; } gv = realloc(gv, (ngv + 1) * sizeof *gv); gv[ngv].k = k; gv[ngv].ver = ++gvver; gv[ngv++].r = r; return true; }
+B(b_nb_upd) { Word k = get_atom(A[0]); for (int i = 0; i < ngv; i++) if (gv[i].k == k) { Record *r = record(A[1], true); free(gv[i].r); gv[i].r = r; } return true; }	/* same version */
 B(b_nb_get) { Word k = get_atom(A[0]); for (int i = 0; i < ngv; i++) if (gv[i].k == k) return RET(1, instantiate(gv[i].r)); exist_err("variable", k); }
+
+B(b_gvars) { Word l = NIL; for (int i = ngv; i-- > 0;) if (ANAME(gv[i].k)[0] != '$') l = mkcons(gv[i].k, l); return RET(0, l); }
+B(b_nb_del) { Word k = get_atom(A[0]); for (int i = 0; i < ngv; i++) if (gv[i].k == k) { free(gv[i].r); gv[i] = gv[--ngv]; break; } return true; }
 
 /* ---- flags, op ---- */
 B(b_op) /* '$op'(P,T,Name) checked in Prolog */ { return add_op(get_int(A[0]), get_atom(A[1]), get_atom(A[2])); }
@@ -568,7 +593,7 @@ B(b_open)	/* '$open'(File, Mode, Stream, Alias, Options) */
     return RET(2, mkstream(i));
 }
 static Stream *any_stream(Word w) { DEREF(w); if (is_var(w)) inst_err(); if (TAG(w) == STR) { Word i = deref(PTR(w)[1]); if (*PTR(w) == functor(atom_s("$stream"), 1) && TAG(i) == INT && IVAL(i) < 256 && IVAL(i) >= 0) { if (!streams[IVAL(i)].used) exist_err("stream", w); return &streams[IVAL(i)]; } } else if (is_atom(w)) { for (int i = 255; i >= 0; i--) if (streams[i].used && streams[i].alias == w) return &streams[i]; exist_err("stream", w); } dom_err("stream_or_alias", w); }
-B(b_close) { Stream *s = any_stream(A[0]); int i = s - streams; if (i < 3) return true; if (s->f) fclose(s->f); s->used = false; if (cur_in == i) cur_in = 0; if (cur_out == i) cur_out = 1; return true; }
+B(b_close) { Stream *s = any_stream(A[0]); int i = s - streams; if (i < 3) return true; if (s->f) fclose(s->f); free(s->mem); s->mem = NULL; s->used = false; if (cur_in == i) cur_in = 0; if (cur_out == i) cur_out = 1; return true; }
 B(b_flush) { Stream *s = out_stream(A[0]); if (s->f) fflush(s->f); return true; }
 B(b_stream_info) { Stream *s = any_stream(A[0]); return RET(1, MKINT(s->line)) && RET(2, MKINT(s->col)) && RET(3, s->mode) && RET(4, s->name ? s->name : NIL) && RET(5, s->alias ? s->alias : NIL); }
 static void emit(Stream *s, Word t, int fl, int prec) { chk_type(s, false); Buf b = { 0 }; bput(&b, "", 0); write_term(&b, t, fl, prec); sput(s, b.s, b.n); free(b.s); }
@@ -662,6 +687,12 @@ B(b_stat)
 }
 B(b_get_time) { struct timeval tv; gettimeofday(&tv, NULL); return RET(0, mkflt(tv.tv_sec + tv.tv_usec / 1e6)); }
 B(b_det) /* '$choice'(X): number of choice stack position */ { return RET(0, MKINT((char *)M.B - M.cstack)); }
+void scc_on(void);
+void undef_on(void);
+B(b_undef_on) { undef_on(); return true; }
+B(b_scc_on) { scc_on(); return true; }
+B(t_cyclic) { return is_cyclic(A[0]); }
+B(t_acyclic) { return !is_cyclic(A[0]); }
 B(b_system) { boot = false; Pred *c = get_pred(F_colon); c->kind = P_ALIAS; c->code = (Word *)get_pred(functor(atom_s("$colon"), 2)); c->builtin = c->defined = true; for (size_t i = 0; i < nfunctors; i++) if (functors[i].pred && functors[i].pred->kind != P_UNDEF) functors[i].pred->builtin = true; return true; }
 B(b_library) /* predicate that user can redefine */ { Word f = ARG(0); get_pred(functor(deref(PTR(f)[1]), IVAL(deref(PTR(f)[2]))))->builtin = false; get_pred(functor(deref(PTR(f)[1]), IVAL(deref(PTR(f)[2]))))->file = -1; return true; }
 B(b_getenv) { char *s = getenv(ANAME(get_atom(A[0]))); return s && RET(1, atom_s(s)); }
@@ -676,18 +707,18 @@ void init_builtins(void)
 	{"integer",1,t_integer},{"atomic",1,t_atomic},{"compound",1,t_compound},{"number",1,t_number},{"callable",1,t_callable},{"float",1,t_float},
 	{"ground",1,t_ground},{"is_list",1,t_list},{"==",2,c_eq},{"\\==",2,c_ne},{"@<",2,c_lt},{"@>",2,c_gt},{"@=<",2,c_le},{"@>=",2,c_ge},
 	{"=:=",2,n_eq},{"=\\=",2,n_ne},{"<",2,n_lt},{">",2,n_gt},{"=<",2,n_le},{">=",2,n_ge},{"is",2,b_is},{"nth_integer_root_and_remainder",4,b_root},{"compare",3,b_compare},
-	{"functor",3,b_functor},{"=..",2,b_univ},{"copy_term",2,b_copy},{"copy_term_nat",2,b_copy_nat},{"attvar",1,b_attvar},{"term_attvars",2,b_attvars},{"get_attrs",2,b_get_attrs},{"$put_attrs",2,b_put_attrs},{"$gvar",1,b_gvar},{"$alldistinct",2,b_alldistinct},{"unifiable",3,b_unifiable},{"?=",2,b_decided},{"setarg",3,b_setarg},{"nb_setarg",3,b_nb_setarg},{"term_variables",2,b_tvars},{"msort",2,b_msort},{"sort",2,b_sort},
+	{"functor",3,b_functor},{"=..",2,b_univ},{"copy_term",2,b_copy},{"copy_term_nat",2,b_copy_nat},{"attvar",1,b_attvar},{"term_attvars",2,b_attvars},{"get_attrs",2,b_get_attrs},{"$put_attrs",2,b_put_attrs},{"$gvar",1,b_gvar},{"$alldistinct",2,b_alldistinct},{"unifiable",3,b_unifiable},{"?=",2,b_decided},{"setarg",3,b_setarg},{"$nb_setarg",3,b_nb_setarg},{"term_variables",2,b_tvars},{"msort",2,b_msort},{"sort",2,b_sort},
 	{"keysort",2,b_keysort},{"sort",4,b_sort4},{"$len",3,b_length0},{"$mklist",2,b_mklist},{"atom_length",2,b_atom_length},
 	{"atom_codes",2,b_atom_codes},{"atom_chars",2,b_atom_chars},{"char_code",2,b_char_code},{"number_codes",2,b_number_codes},
 	{"number_chars",2,b_number_chars},{"atom_number",2,b_atom_number},{"$concat",3,b_concat},{"upcase_atom",2,b_upcase},{"downcase_atom",2,b_downcase},
-	{"term_to_atom",2,b_term_to_atom},{"$parse",3,b_parse},{"$strparse",3,b_strparse},{"string_upper",2,b_strup},{"string_lower",2,b_strlow},{"string",1,t_string},{"$sconcat",3,b_sconcat},{"$text",2,b_text},{"$text_atom",2,b_text_atom},{"number_string",2,b_strnum},{"split_string",4,b_split_string},{"$string_code",3,b_strcode},{"$ctype",2,b_ctype},{"$tolower",2,b_tolow},{"$toupper",2,b_toup},{"asserta",1,b_asserta},{"assertz",1,b_assertz},{"assert",1,b_assertz},{"$add",1,b_add_clause},
+	{"term_to_atom",2,b_term_to_atom},{"$parse",3,b_parse},{"$strparse",3,b_strparse},{"string_upper",2,b_strup},{"string_lower",2,b_strlow},{"string",1,t_string},{"$sconcat",3,b_sconcat},{"$split_sep",3,b_split_sep},{"$text",2,b_text},{"$text_atom",2,b_text_atom},{"number_string",2,b_strnum},{"split_string",4,b_split_string},{"$string_code",3,b_strcode},{"$ctype",2,b_ctype},{"$tolower",2,b_tolow},{"$toupper",2,b_toup},{"asserta",1,b_asserta},{"assertz",1,b_assertz},{"assert",1,b_assertz},{"$add",1,b_add_clause},
 	{"$load_id",1,b_load_id},{"$cur_load",1,b_cur_load},{"$dynamic",1,b_dynamic},{"$erase",1,b_erase},{"abolish",1,b_abolish},{"retractall",1,b_retractall},
 	{"$pred",3,b_pred_info},{"$meta",1,b_meta},{"$get_meta",2,b_get_meta},{"$curmod",1,b_curmod},{"$sysmod",1,b_sysmod},{"$import",5,b_import},{"$strip_module",4,b_mod_split},{"$libdir",1,b_libdir},{"$realpath",2,b_realpath},{"$preds",2,b_preds},{"$fa_new",1,b_fa_new},{"$fa_add",2,b_fa_add},{"$fa_get",3,b_fa_get},{"$nb_set",2,b_nb_set},
-	{"$nb_get",2,b_nb_get},{"$op",3,b_op},{"$ops",1,b_ops},{"$optype",4,b_optype},{"$flag",2,b_flag},{"current_input",1,b_cur_in},{"current_output",1,b_cur_out},
+	{"$nb_get",2,b_nb_get},{"$nb_ver",2,b_nb_ver},{"$nb_upd",2,b_nb_upd},{"$op",3,b_op},{"$ops",1,b_ops},{"$optype",4,b_optype},{"$flag",2,b_flag},{"current_input",1,b_cur_in},{"current_output",1,b_cur_out},
 	{"set_input",1,b_set_in},{"set_output",1,b_set_out},{"$open",5,b_open},{"$put_byte",2,b_put_byte},{"set_stream_position",2,b_set_pos},{"$streams",1,b_streams},{"$sprops",2,b_sprops},{"$char_conv",2,b_char_conv},{"$get_conv",2,b_get_conv},{"close",1,b_close},{"flush_output",1,b_flush},{"$stream_info",6,b_stream_info},
 	{"write",1,b_write},{"writeq",1,b_writeq},{"print",1,b_print},{"$write",4,b_write_t},{"nl",0,b_nl},{"nl",1,b_nl1},{"$put",1,b_put},{"$put",2,b_put2},
-	{"$tab",2,b_tab},{"$getc",4,b_getc},{"$read",6,b_read},{"$ffloat",4,b_ffloat},{"$fillpad",2,b_fillpad},{"$cap_on",1,b_cap_on},{"$cap_off",1,b_cap_off},{"halt",1,b_halt},{"throw",1,b_throw},
-	{"$stat",2,b_stat},{"get_time",1,b_get_time},{"$choice",1,b_det},{"$system",0,b_system},{"$library",1,b_library},{"getenv",2,b_getenv},{"exists_file",1,b_exists},{"$tty",0,b_tty},{"garbage_collect",0,b_gc},
+	{"$tab",2,b_tab},{"$getc",4,b_getc},{"$read",6,b_read},{"$ffloat",4,b_ffloat},{"$fillpad",2,b_fillpad},{"$cap_on",1,b_cap_on},{"$cap_off",1,b_cap_off},{"$halt",1,b_halt},{"$last_ref",1,b_last_ref},{"$cref",2,b_cref},{"$ref_src",3,b_ref_src},{"erase",1,b_ref_erase},{"$undef_on",0,b_undef_on},{"$gvars",1,b_gvars},{"nb_delete",1,b_nb_del},{"throw",1,b_throw},
+	{"$stat",2,b_stat},{"get_time",1,b_get_time},{"$choice",1,b_det},{"$scc_on",0,b_scc_on},{"cyclic_term",1,t_cyclic},{"acyclic_term",1,t_acyclic},{"$system",0,b_system},{"$library",1,b_library},{"getenv",2,b_getenv},{"exists_file",1,b_exists},{"$tty",0,b_tty},{"garbage_collect",0,b_gc},
     };
     for (size_t i = 0; i < sizeof d / sizeof *d; i++) defdet(d[i].n, d[i].a, d[i].f);
     defnd("arg", 3, b_arg); setlocale(LC_CTYPE, "C.UTF-8"); defnd("$split", 3, b_asplit); defnd("sub_atom", 5, b_asub); defnd("$ssplit", 3, b_ssplit); defnd("sub_string", 5, b_ssub); defnd("$clause", 3, b_clause); M.pclause = get_pred(functor(atom_s("$clause"), 3));

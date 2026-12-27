@@ -41,7 +41,7 @@ void init_engine(void)
     static Word cc[8]; cc[0] = OP(ALLOC, 1, 0, 0); cc[1] = OP(CATCH_, 0, 0, 0); cc[2] = OP(CALL, 0, 0, 0); cc[3] = (Word)get_pred(F_call1);
     cc[4] = 0; cc[5] = OP(POPCATCH, 0, 0, 0); cc[6] = OP(D_PROCEED, 0, 0, 0);
     Pred *p = get_pred(functor(atom_s("catch"), 3)); p->kind = P_CODE; p->code = cc; p->builtin = p->defined = true;
-    for (int i = 1; i <= 8; i++) { p = get_pred(functor(ATOM(call), i)); p->kind = P_CALLN; p->builtin = p->defined = true; }
+    for (int i = 1; i <= 64; i++) { p = get_pred(functor(ATOM(call), i)); p->kind = P_CALLN; p->builtin = p->defined = true; }
     p = get_pred(functor(atom_s("$body"), 2)); p->kind = P_BODY; p->builtin = p->defined = true;
     p_and = get_pred(functor(atom_s("$and"), 3)); p_or = get_pred(functor(atom_s("$or"), 3)); p_ite = get_pred(functor(atom_s("$ite"), 4));
     p_wake = get_pred(functor(atom_s("$wake"), 2)); p_wakeup = get_pred(functor(atom_s("$wakeup"), 1));
@@ -58,15 +58,34 @@ static inline Word keyof(Word a)
     if (t == ATM || t == INT) return a;
     return t == REF ? 0 : t == STR ? *PTR(a) : 1;
 }
+/* setup_call_cleanup: '$scc'(R) leaves a choice point. when it is cut its goal is run at the next call, see add_pend */
+static Pred *p_scc, *p_undef;
+void undef_on(void) { p_undef = get_pred(functor(atom_s("$undef"), 2)); }
+void scc_on(void) { p_scc = get_pred(functor(atom_s("$scc"), 1)); }
+static void clean(Choice *to) { for (Choice *b = M.B; b > to; b = b->prev) if (b->kind == C_CLAUSE && b->pred == p_scc) add_pend(b->a[0]); }
+#define CLEAN(to) do { if (__builtin_expect(p_scc != NULL, 0)) { M.H = H; clean(to); } } while (0)
+/* run cleanup after exception. an exception of it is ignored */
+static void run_clean(Word r)
+{
+    Record *ball = M.ball; M.ball = NULL; Word *h = M.H; Word **tr = M.TR;
+    solve(mkstr(functor(atom_s("$wakeup"), 1), mkcons(mkstr(functor(atom_s("wakeup"), 2), r, ball ? mkstr(functor(atom_s("exception"), 1), instantiate(ball)) : NIL), NIL)));
+    undo(tr); M.H = h; if (M.ball) free(M.ball); M.ball = ball;
+}
 /* find catch/3 which is active. restore state and put recovery goal to X[0] */
 static bool handle(Choice *base)
 {
-    Word *e = M.E;
+    Word *e = M.E; int np = npend; Record **pr = np ? malloc(np * sizeof *pr) : NULL;
+    for (int i = 0; i < np; i++) pr[i] = record(pend_goal(i), true);
+    npend = 0;
+#define RUNPEND if (np) { M.nwk = 0; for (int i = 0; i < np; i++) { run_clean(instantiate(pr[i])); free(pr[i]); } np = 0; free(pr); }
+    for (Choice *b = M.B; b != base; b = b->prev) if (b->kind == C_CATCH) { while (e > b->e) e = (Word *)e[0]; b->gen = e == b->e; }	/* is it active? environments are lost by cleanups */
     for (Choice *b = M.B; b != base; b = b->prev) {
+	if (b->kind == C_CLAUSE && b->pred == p_scc && p_scc) {	/* solve() writes a barrier over b, its prev is the same */
+	    undo(b->tr); M.nwk = 0; M.H = b->h; M.E = b->e; M.CP = b->cp; Choice *o = b->prev; M.B = o; M.HB = o->h; Word r = b->a[0];
+	    RUNPEND; run_clean(r); continue; }
 	if (b->kind != C_CATCH) continue;
-	while (e > b->e) e = (Word *)e[0];
-	if (e != b->e) continue;
-	undo(b->tr); M.nwk = 0; M.H = b->h; M.E = (Word *)b->e[0]; M.CP = b->cp; M.B = b->prev; M.HB = M.B->h;
+	if (!b->gen) continue;
+	undo(b->tr); M.nwk = 0; M.H = b->h; M.E = (Word *)b->e[0]; M.CP = b->cp; M.B = b->prev; M.HB = M.B->h; RUNPEND;
 	Word **tr = M.TR; Word *hb = M.HB; M.HB = M.H;
 	Word ball = instantiate(M.ball);
 	Word c = b->a[1], r = b->a[2];
@@ -76,6 +95,7 @@ static bool handle(Choice *base)
 	}
 	undo(tr); M.HB = hb;
     }
+    if (np) { undo(base->tr); M.B = base; M.H = base->h; M.E = base->e; M.CP = base->cp; M.HB = base->h; RUNPEND; }
     return false;
 }
 #define A_ ((unsigned)(w >> 16) & 0xffff)
@@ -193,7 +213,7 @@ enter:
     if (__builtin_expect(H > M.hlim, 0)) {	/* other limits set hlim to 0 */
 	SAVE; M.cur = NULL;
 	if (M.sig) { M.sig = 0; throw_term(atom_s("$interrupt")); }
-	if (M.nwk) {	/* '$wake'(List, Goal) */
+	if (M.nwk || npend) {	/* '$wake'(List, Goal) */
 	    int k = pr->arity; Word f = pr->fun;
 	    if (!k) g = FNAME(f); else { if (f == F_dot) g = MK(H, LST); else { g = MK(H, STR); *H++ = f; } for (int i = 0; i < k; i++) *H++ = X[i]; }
 	    M.H = H; X[0] = wake_list(); X[1] = g; H = M.H; pr = p_wake; goto enter;
@@ -274,7 +294,7 @@ enter:
 	if (0) plain: cut = 0;	/* no control construct */
 	switch (TAG(g)) {
 	case ATM:
-	    if (g == ATOM(cut) && cut) { M.B = (Choice *)(M.cstack + IVAL(cut)); M.HB = M.B->h; P = CP; NEXT; }
+	    if (g == ATOM(cut) && cut) { CLEAN((Choice *)(M.cstack + IVAL(cut))); M.B = (Choice *)(M.cstack + IVAL(cut)); M.HB = M.B->h; if (M.nwk) goto wakeret; P = CP; NEXT; }
 	    pr = get_pred(functor(g, 0)); goto enter;
 	case LST: X[0] = PTR(g)[0]; X[1] = PTR(g)[1]; pr = get_pred(F_dot); goto enter;
 	case STR: {
@@ -302,6 +322,11 @@ enter:
     default:
 	if (pr->dynamic || pr->defined) goto fail;
 	if (pr->base && (pr->base->kind != P_UNDEF || pr->base->defined)) { pr = pr->base; goto enter; }
+	if (p_undef && !fl_iso) {	/* '$undef'(Module, Goal): load library */
+	    int k = pr->arity; Word f = pr->base ? pr->base->fun : pr->fun, m = pr->mod;
+	    if (!k) g = FNAME(f); else { if (f == F_dot) g = MK(H, LST); else { g = MK(H, STR); *H++ = f; } for (int i = 0; i < k; i++) *H++ = X[i]; }
+	    X[0] = m ? m : ATOM(user); X[1] = g; pr = p_undef; goto enter;
+	}
 	if (fl_unknown) goto fail;
 	SAVE; M.cur = pr; exist_err("procedure", pi_of(pr->fun));
     }
@@ -316,9 +341,9 @@ WAKE_: if (__builtin_expect(!M.nwk, 1)) { P += A_; NEXT; } {
     CP = resume_code(k + 2); goto wakeret; }
 RESUME_: { P = (Word *)IVAL(E[EH]); w = *P++; M.B0 = (Choice *)(M.cstack + IVAL(E[EH + 1])); unsigned k = B_; for (unsigned i = 0; i < k; i++) X[P[i]] = E[EH + 2 + i];
     P += A_; CP = (Word *)E[1]; E = (Word *)E[0]; NEXT; }
-CUT_NECK: gn = NULL; if (M.B != M.B0) { M.B = M.B0; M.HB = M.B->h; } NEXT;
+CUT_NECK: gn = NULL; if (M.B != M.B0) { CLEAN(M.B0); M.B = M.B0; M.HB = M.B->h; } NEXT;
 GET_LEVEL: E[A_] = MKINT((char *)M.B0 - M.cstack); NEXT;
-CUT_Y: { Choice *b = (Choice *)(M.cstack + IVAL(E[A_])); if (M.B != b) { M.B = b; M.HB = b->h; } NEXT; }
+CUT_Y: { Choice *b = (Choice *)(M.cstack + IVAL(E[A_])); if (M.B != b) { CLEAN(b); M.B = b; M.HB = b->h; } NEXT; }
 TRY_ELSE: {
     Choice *b = (Choice *)((char *)M.B + CSIZE(M.B->n)), *b0 = M.B0;
     E[A_] = MKINT((char *)M.B - M.cstack);
@@ -363,6 +388,7 @@ CATCH_: {
 POPCATCH: { Choice *o = (Choice *)(M.cstack + IVAL(E[EH])), *b = (Choice *)((char *)o + CSIZE(o->n)); if (M.B == b) { M.B = o; M.HB = o->h; } NEXT; }
 /* ---- backtrack ---- */
 fail:
+    if (__builtin_expect(npend, 0)) { gn = NULL; M.nwk = 0; M.H = H; X[0] = wake_list(); H = M.H; CP = fail_code; pr = p_wakeup; goto enter; }
     if (gn) {	/* only tests were done: go to next clause directly */
 	c = gn; gn = NULL; pr = gpr; gen = ggen; key = pr->arity ? keyof(X[0]) : 0; n = pr->kind == P_DYN ? skip_dyn(knext(c, key), key, gen) : c->idx && c->key == key ? c->knext : skip_static(c->next, key);
 	goto try;

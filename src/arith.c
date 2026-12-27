@@ -245,7 +245,7 @@ Word eval(Word t)
     case LST: { Word *p = PTR(t), n = p[1]; DEREF(n); if (n != NIL) type_err("evaluable", t); return eval(p[0]); }
     case ATM: { int op = arith_op(t, 0); if (op < 0) type_err("evaluable", pi_of(functor(t, 0))); return ar0(op); }
     }
-    check_c();
+    { char c; if (&c < M.climit) { if (is_cyclic(t)) type_err("expression", t); check_c(); } }
     Word *p = PTR(t); int n = FARITY(*p), op = n > 2 ? -1 : arith_op(FNAME(*p), n);
     if (n == 3 && FNAME(*p) == atom_s("powm")) { Word a = need_int(eval(p[1])), b = need_int(eval(p[2])), c = need_int(eval(p[3])); toz(za, a); toz(zb, b); toz(zq, c); if (mpz_sgn(zb) < 0 || mpz_sgn(zq) <= 0) eval_err("undefined"); mpz_powm(zr, za, zb, zq); return mkbig(zr); }
     if (op < 0) type_err("evaluable", pi_of(*p));
@@ -286,3 +286,4 @@ Word int_root(Word n, Word i, Word *rem)
     toz(za, need_int(i)); if (mpz_sgn(za) < 0 && !(IVAL(n) & 1)) eval_err("undefined");
     mpz_t r; mpz_init(r); mpz_rootrem(zq, r, za, IVAL(n)); Word w = mkbig(zq); *rem = mkbig(r); mpz_clear(r); return w;
 }
+void arith_seed(unsigned long n) { gmp_randseed_ui(rs, n); }

@@ -58,6 +58,7 @@ typedef struct Clause {
     uint64_t born, died;
     Pred *pred;
     struct Record *src;		/* source term of dynamic clause */
+    int ref;			/* number of clause reference, 0 = none */
     struct Clause *dnext;	/* list of erased clauses which are still linked */
     int ncode; bool idx, guard;	/* guard: begins with tests, see pure() of compile.c */
     Word code[];
@@ -169,6 +170,21 @@ static inline void bind(Word *a, Word v)
 Word mkvar(void);
 Word mkcons(Word h, Word t);
 bool all_distinct(Word ds, Word *out);
+#ifndef CSTACK
+#define CSTACK (1L << 30)
+#endif
+#define CSTACKSZ (CSTACK - (1L << 20))
+/* cyclic.c */
+extern int cyc_state; extern bool rec_cyc;
+bool is_cyclic(Word t);
+bool give_up(Word a, Word b);
+int cyc_match(Word a, Word b, int mode);
+bool cyc_vars(Word t, bool (*vf)(Word v), bool att);
+void cyc_rec(Word t, bool att, size_t (*alloc)(size_t), Word *(*cell)(size_t), int *nvars);
+Word cyc_factor(Word t, bool named);
+int vt_new(void); void vt_free(Int i); int vt_find(Int i, Word t, bool add, bool *isnew); int vt_count(Int i);
+#define PENDF (1 << 24)	/* in M.nwk: there are pending cleanups */
+extern int npend; void add_pend(Word g); Word pend_goal(int i);
 Word mkstr(Word fun, ...);
 Word mkint(Int i);
 Word mkflt(double d);
@@ -180,6 +196,7 @@ Word mklist(Word *w, size_t n, Word tail);
 Word mkcodes(const char *s, size_t n, Word tail);
 Word mkchars(const char *s, size_t n, Word tail);
 Record *record(Word t, bool att);
+Record *vt_term(Int i, Int k); Record **vt_val(Int i, Int k);
 Record *record_tmp(Word t, bool att);	/* att: with attributes */
 Word instantiate(Record *r);
 Word copy_term(Word t, bool att);
@@ -242,7 +259,7 @@ enum { AR1_EVAL };
 
 /* stream.c read.c write.c */
 typedef struct {
-    FILE *f; Word name, alias, mode; int pb[4], npb;
+    FILE *f; Word name, alias, mode; int pb[8], npb;
     long line, pos, col; bool used, tty, eof, binary, repos, past; int eofact;	/* 0 eof_code 1 error 2 reset */
     char *mem; size_t mlen, mpos; Buf *out;
 } Stream;
@@ -313,7 +330,9 @@ void gc(int arity);
 void clause_garbage(Clause *c);
 extern Int gc_count, gc_ms, gc_freed;
 /* builtins.c */
-void init_builtins(void);
+void init_builtins(void); void init_table(void); void init_sys(void);
+extern Clause **crefs;	/* clauses which have a reference */
+void arith_seed(unsigned long n);
 void defdet(const char *name, int ar, CFun f);
 void defnd(const char *name, int ar, NFun f);
 bool text_of(Word w, Buf *b);

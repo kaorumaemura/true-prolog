@@ -1,0 +1,31 @@
+obj([name=str('日本 "x"'),list=arr([1,-2.5,300.0,true,null,arr([]),obj([])]),o=obj([a=obj([b=arr([arr([1]),arr([2,arr([3])])])])])])
+{"name":"日本 \"x\"","list":[1,-2.5,300.0,true,null,[],{}],"o":{"a":{"b":[[1],[2,[3]]]}}}
+arr([])
+[]
+bad
+obj([b=arr([arr([1]),arr([2,arr([3])])])])
+item        |    qty|    value
+------------------------------
+LED red     |     35|   100.00
+battery     |     14|   220.00
+motor       |      2|   242.86
+screw       |    120|    51.43
+wire 日本     |      7|    42.00
+total 4,594 yen
+            center            
+short(motor,1)
+existence_error(item,gear)
+item        |    qty|    value
+------------------------------
+LED red     |     35|   100.00
+battery     |     14|   220.00
+motor       |      1|   121.43
+screw       |     20|     8.57
+wire 日本     |      7|    42.00
+total 3,444 yen
+            center            
+[motor-1-850,screw-100-300]
+[[a,b],['1','2'],[x,y]]
+[4-the,2-and,2-cat,1-again,1-dog,1-end]
+'Dear Taro, pay 300 yen to ?.'
+8892-2000-2001000

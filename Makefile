@@ -1,10 +1,16 @@
 CC = gcc
 CFLAGS = -O2 -g -fno-gcse -Wall -Wno-misleading-indentation -flto=auto
-SRC = src/term.c src/arith.c src/stream.c src/read.c src/write.c src/compile.c src/engine.c src/gc.c src/index.c src/module.c src/match.c src/builtins.c src/main.c
+SRC = src/term.c src/arith.c src/stream.c src/read.c src/write.c src/compile.c src/engine.c src/gc.c src/index.c src/module.c src/match.c src/cyclic.c src/table.c src/sys.c src/builtins.c src/main.c
+
+all:
 OBJ = $(SRC:src/%.c=build/%.o) build/boot.o
 
 tpl: $(OBJ)
 	$(CC) $(CFLAGS) -o $@ $(OBJ) -lgmp -lm -lpthread
+# table of library predicates for autoload
+lib/INDEX.pl: tpl tests/mkindex.pl $(filter-out lib/INDEX.pl,$(wildcard lib/*.pl lib/dcg/*.pl))
+	./tpl -q tests/mkindex.pl -g "mk('$@')" -t halt
+all: tpl lib/INDEX.pl
 build/%.o: src/%.c src/tp.h | build
 	$(CC) $(CFLAGS) -c $< -o $@
 build/boot.c: src/boot.pl | build
@@ -14,5 +20,5 @@ build/boot.o: build/boot.c
 build:
 	mkdir -p build
 .PHONY: test
-test: tpl
+test: all
 	tests/run.sh

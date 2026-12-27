@@ -2,7 +2,7 @@
    and set cyc_found, then the slow routines here do it again with a table of visited cells.
    also: table of variants ('$vt_*'), base of tabling and distinct/1 */
 #include "tp.h"
-bool cyc_found;
+int cyc_state;	/* of the operation which is running. 0: not checked, 1: checked and no cycle, 2: cyclic */
 /* map from address to value */
 typedef struct { Word *k, *v; size_t n, cap; } Map;
 static Word *slot(Map *m, Word key, bool *isnew)
@@ -20,7 +20,7 @@ typedef struct { Word *w; size_t n, cap; } Stk;
 static void push(Stk *s, Word w) { if (s->n == s->cap) s->w = realloc(s->w, (s->cap = s->cap * 2 + 256) * 8); s->w[s->n++] = w; }
 static Word *cargs(Word t, int *n) { if (TAG(t) == LST) { *n = 2; return PTR(t); } *n = FARITY(*PTR(t)); return PTR(t) + 1; }
 /* walk of a tree. budget is over: maybe cyclic */
-static bool small(Word t, int *budget, int depth)
+static bool small(Word t, Int *budget, int depth)
 {
     for (;;) {
 	DEREF(t); if (!is_cmp(t)) return true;
@@ -31,7 +31,7 @@ static bool small(Word t, int *budget, int depth)
 }
 bool is_cyclic(Word t)
 {
-    int budget = 200000; DEREF(t); if (!is_cmp(t) || small(t, &budget, 0)) return false;
+    Int budget = M.H - M.heap + 1024;	/* a tree is not larger than the heap */ DEREF(t); if (!is_cmp(t) || small(t, &budget, 0)) return false;
     Map m = { 0 }; Stk s = { 0 }; bool nw, r = false; *slot(&m, t, &nw) = 1; push(&s, t); push(&s, 0);	/* 1: on path, 2: finished */
     while (s.n) {
 	Word x = s.w[s.n - 2], i = s.w[s.n - 1]; int n; Word *p = cargs(x, &n);
@@ -42,12 +42,12 @@ bool is_cyclic(Word t)
     mfree(&m); free(s.w); return r;
 }
 /* called in a long walk: give up if one of the terms is cyclic */
-bool give_up(Word a, Word b) { if (is_cyclic(a) || is_cyclic(b)) cyc_found = true; return cyc_found; }
+bool give_up(Word a, Word b) { if (!cyc_state) cyc_state = is_cyclic(a) || (b && is_cyclic(b)) ? 2 : 1; return cyc_state == 2; }
 static Word find(Map *m, Word x) { bool nw; for (;;) { Word *v = slot(m, x, &nw); if (nw) { *v = x; return x; } if (*v == x) return x; x = *v; } }
 /* compare cells of a pair which is not walked yet as if they were equal. mode 0: unify, 1: compare */
 int cyc_match(Word a, Word b, int mode)
 {
-    cyc_found = false; Map m = { 0 }; Stk s = { 0 }; int r = 0; bool nw; push(&s, b); push(&s, a);
+    cyc_state = 0; Map m = { 0 }; Stk s = { 0 }; int r = 0; bool nw; push(&s, b); push(&s, a);
     while (s.n && !r) {
 	a = deref(s.w[--s.n]); b = deref(s.w[--s.n]); if (a == b) continue;
 	if (!is_cmp(a) || !is_cmp(b)) { r = mode ? compare(a, b) : !unify(a, b); continue; }
@@ -60,13 +60,13 @@ int cyc_match(Word a, Word b, int mode)
     mfree(&m); free(s.w); return r;
 }
 /* variables in order of depth first. vf is called for each new one. returns false when vf did */
-bool cyc_vars(Word t, bool (*vf)(Word v))
+bool cyc_vars(Word t, bool (*vf)(Word v), bool att)
 {
-    cyc_found = false; Map m = { 0 }; Stk s = { 0 }; bool nw, r = true; push(&s, t);
+    cyc_state = 0; Map m = { 0 }; Stk s = { 0 }; bool nw, r = true; push(&s, t);
     while (s.n && r) {
 	t = deref(s.w[--s.n]); if (is_atomic(t)) continue;
 	slot(&m, t, &nw); if (!nw) continue;
-	if (is_var(t)) { r = vf(t); continue; }
+	if (is_var(t)) { Word c = *PTR(t); r = vf(t); if (att && IS_ATT(c)) push(&s, MK(PTR(c), STR)); continue; }
 	int n; Word *p = cargs(t, &n); while (n-- > 0) push(&s, p[n]);
     }
     mfree(&m); free(s.w); return r;
@@ -74,7 +74,7 @@ bool cyc_vars(Word t, bool (*vf)(Word v))
 /* record with cycles and sharing. w[] is grown by alloc */
 void cyc_rec(Word t, bool att, size_t (*alloc)(size_t), Word *(*cell)(size_t), int *nvars)
 {
-    cyc_found = false; Map m = { 0 }; Stk s = { 0 }; bool nw; *nvars = 0; push(&s, 0); push(&s, t);
+    cyc_state = 0; Map m = { 0 }; Stk s = { 0 }; bool nw; *nvars = 0; push(&s, 0); push(&s, t);
     while (s.n) {
 	t = deref(s.w[--s.n]); size_t to = s.w[--s.n], o; int n; Word *p, *v;
 	if (TAG(t) == ATM || TAG(t) == INT) { *cell(to) = t; continue; }
@@ -93,10 +93,10 @@ void cyc_rec(Word t, bool att, size_t (*alloc)(size_t), Word *(*cell)(size_t), i
     mfree(&m); free(s.w);
 }
 /* term without cycles for write: @(Template, [Var=Term,...]) */
-Word cyc_factor(Word t)
+Word cyc_factor(Word t, bool named)
 {
-    static int cnt; Map m = { 0 }; Stk s = { 0 }, b = { 0 }; bool nw; int k = 0; Word nm = functor(atom_s("$VAR"), 1);
-    t = deref(t); *slot(&m, t, &nw) = 1; push(&s, t); push(&s, 0); (void)cnt;	/* find targets of back edges. value: 1 on path, 2 done, 4 target */
+    Map m = { 0 }; Stk s = { 0 }, b = { 0 }; bool nw; int k = 0; Word nm = functor(atom_s("$CYC"), 1);
+    t = deref(t); *slot(&m, t, &nw) = 1; push(&s, t); push(&s, 0);	/* find targets of back edges. value: 1 on path, 2 done, 4 target */
     while (s.n) {
 	Word x = s.w[s.n - 2], i = s.w[s.n - 1]; int n; Word *p = cargs(x, &n);
 	if (i == (Word)n) { Word *v = slot(&m, x, &nw); *v = (*v & 4) | 2; s.n -= 2; continue; }
@@ -104,9 +104,9 @@ Word cyc_factor(Word t)
 	Word *v = slot(&m, y, &nw); if (nw) { *v = 1; push(&s, y); push(&s, 0); } else if (*v & 1 && !(*v & 4)) { *v |= 4; push(&b, y); }
     }
     Map names = { 0 }; Word l = NIL, res = 0;
-    for (size_t i = 0; i < b.n; i++) { char z[32]; sprintf(z, "_S%d", ++k); *slot(&names, b.w[i], &nw) = mkstr(nm, atom_s(z)); }
+    for (size_t i = 0; i < b.n; i++) { char z[32]; sprintf(z, "S_%d", ++k); Word v = named ? mkstr(nm, atom_s(z)) : mkvar(); *slot(&names, b.w[i], &nw) = v; }
     for (size_t i = b.n + 1; i-- > 0;) {	/* copy each target, other targets are replaced by their names */
-	Word top = i == b.n ? t : b.w[i], out = mkvar(); s.n = 0; push(&s, out); push(&s, top); bool first = i < b.n;
+	Word top = i == b.n ? t : b.w[i], out = mkvar(), o0 = out; s.n = 0; push(&s, out); push(&s, top); bool first = i < b.n;
 	while (s.n) {
 	    Word x = deref(s.w[--s.n]), to = s.w[--s.n];
 	    if (!is_cmp(x)) { *(Word *)to = x; continue; }
@@ -114,7 +114,7 @@ Word cyc_factor(Word t)
 	    first = false; int n; Word *p = cargs(x, &n); bool l2 = TAG(x) == LST; need(n + 1); Word *q = M.H; M.H += n + !l2; *(Word *)to = l2 ? MK(q, LST) : MK(q, STR); if (!l2) *q++ = *PTR(x);
 	    for (int j = 0; j < n; j++) { q[j] = MK(q + j, REF); push(&s, (Word)(q + j)); push(&s, p[j]); }
 	}
-	if (i == b.n) res = out; else l = mkcons(mkstr(F_eq, *slot(&names, b.w[i], &nw), out), l);
+	out = o0; if (i == b.n) res = out; else l = mkcons(mkstr(F_eq, *slot(&names, b.w[i], &nw), out), l);
     }
     mfree(&m); mfree(&names); free(s.w); free(b.w);
     return mkstr(functor(atom_s("@"), 2), res, l);

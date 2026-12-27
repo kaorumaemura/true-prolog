@@ -41,6 +41,7 @@ static int qchar(Stream *s, int q)
 	return v; }
     case 'u': case 'U': { long v = 0; for (int i = c == 'u' ? 4 : 8; i; i--) { int h = hexv(sgetc(s)); if (h > 15) { serr = "illegal_escape_sequence"; return -2; } v = v * 16 + h; } return v; }
     case '\n': return -3;
+    case 'c': if (fl_iso) break; for (int d; (d = speekc(s)) == ' ' || (d >= 9 && d <= 13);) sgetc(s); return -3;	/* skip white space */
     case '\\': case '\'': case '"': case '`': return c;
     }
     serr = "undefined_char_escape"; return -2;
@@ -53,7 +54,7 @@ static bool quoted(Stream *s, int q, Tok *t)
 }
 static bool digits(Stream *s, int base, Buf *b)
 {
-    bool any = false;
+    bool any = b->n > 0;
     for (;;) {
 	int c = sgetc(s);
 	if (hexv(c) < base) { bputc(b, c); any = true; }
@@ -68,7 +69,7 @@ static bool number(Stream *s, int c)
 	int d = sgetc(s);
 	if (d == '\'') {
 	    int e = sgetc(s);
-	    if (e == '\'') { if (speekc(s) == '\'') { sgetc(s); add(T_NUM, MKINT('\'')); return true; } sungetc(s, e); sungetc(s, d); goto dec; }
+	    if (e == '\'') { if (speekc(s) == '\'') { sgetc(s); add(T_NUM, MKINT('\'')); return true; } if (!fl_iso) { add(T_NUM, MKINT('\'')); return true; } sungetc(s, e); sungetc(s, d); goto dec; }
 	    if (e == '\\') { if (speekc(s) == '\n') { sungetc(s, e); sungetc(s, d); goto dec; }	/* 0 '\<newline>...' */
 		sungetc(s, e); int v = qchar(s, -5); if (v < 0) return false; add(T_NUM, MKINT(v)); return true; }
 	    if (e < 0 || e == '\n' || (fl_iso && e < 32)) { serr = "illegal_number"; return false; }
@@ -82,6 +83,26 @@ dec:
     digits(s, 10, &b); int d = sgetc(s);
     if (d == '\'' && b.n <= 2 && !fl_iso) {
 	int r = atoi(b.s); if (r >= 2 && r <= 36 && hexv(speekc(s)) < r) { b.n = 0; digits(s, r, &b); add(T_NUM, parse_num(b.s, b.n, r)); return true; }
+    }
+    if (d == ' ' && !fl_iso && b.n <= 3) {	/* 1 000 000 */
+	while (d == ' ') {
+	    int x[3], k = 0; while (k < 3 && hexv(speekc(s)) < 10) x[k++] = sgetc(s);
+	    int z = speekc(s); bool ok = k == 3 && !(z >= 0 && alnum(z));
+	    if (!ok) while (k > 0) sungetc(s, x[--k]);
+	    if (!ok) break;
+	    for (int i = 0; i < 3; i++) bputc(&b, x[i]);
+	    d = sgetc(s);
+	}
+	sungetc(s, d); add(T_NUM, parse_num(b.s, b.n, 10)); return true;
+    }
+    if ((d == 'e' || d == 'E') && !fl_iso) {	/* 1e10 */
+	int x = sgetc(s), y = speekc(s);
+	if ((x >= '0' && x <= '9') || ((x == '+' || x == '-') && y >= '0' && y <= '9')) {
+	    bputc(&b, '.'); bputc(&b, '0'); bputc(&b, 'e'); bputc(&b, x); digits(s, 10, &b);
+	    Word w = parse_num(b.s, b.n, 0); if (!w) { serr = "illegal_number"; return false; }
+	    add(T_NUM, w); return true;
+	}
+	sungetc(s, x);
     }
     if (d == '.') {
 	int e = speekc(s);
@@ -169,7 +190,9 @@ static bool lone(const char *next)
     if ((t->t != T_ATM && t->t != T_QATM) || t->fun || *next == 0) return false;
     return u->t == T_END ? strchr(next, '.') != NULL : u->t == T_PUNC && strchr(next, (int)u->v);
 }
-static bool term(int max, Word *r, int *p, const char *next) { if (lone(next)) { *r = tk[ip++].v; *p = 0; return true; } return parse(max, r, p); }
+/* f(a:-b) and [a:-b]: SWI accepts operators above 999 as argument, where ',' (and '|' in list) ends it */
+static int stopc;	/* 1: ',' ends term, 2: '|' too */
+static bool term(int max, Word *r, int *p, const char *next) { if (lone(next)) { *r = tk[ip++].v; *p = 0; return true; } int s = stopc; stopc = 0; if (max == 999 && !fl_iso) { stopc = next[1] == ')' ? 1 : 2; max = 1200; } bool ok = parse(max, r, p); stopc = s; return ok; }
 static bool args(Word name, Word *r)	/* after '(' */
 {
     Word sm[16], *a = sm; size_t n = 0, cap = 16; int p; bool ok = true;
@@ -265,8 +288,8 @@ static bool parse(int max, Word *r, int *pr)
     if (!prim(max, &l, &lp)) return false;
     for (;;) {
 	Tok *t = &tk[ip]; Word n;
-	if (t->t == T_PUNC && t->v == ',') n = ATOM(comma);
-	else if (t->t == T_PUNC && t->v == '|') n = ATOM(bar);
+	if (t->t == T_PUNC && t->v == ',') { if (stopc) break; n = ATOM(comma); }
+	else if (t->t == T_PUNC && t->v == '|') { if (stopc == 2) break; n = ATOM(bar); }
 	else if (t->t == T_ATM || t->t == T_QATM) n = t->v;
 	else break;
 	OpDef *o = get_op(n);

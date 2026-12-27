@@ -133,7 +133,7 @@ void gc(int arity)
     gc_freed += (old - d) * 8; gc_count++;
     if (ndead) {
 	size_t j = 0; deadsize = 0;
-	for (size_t i = 0; i < ndead; i++) { Clause *c = dead[i].c; if (dead[i].live) { dead[i].live = false; dead[j++] = dead[i]; deadsize += c->ncode + 16; } else { free(c->src); free(c); } }
+	for (size_t i = 0; i < ndead; i++) { Clause *c = dead[i].c; if (dead[i].live) { dead[i].live = false; dead[j++] = dead[i]; deadsize += c->ncode + 16; } else { if (c->ref) crefs[c->ref] = NULL; free(c->src); free(c); } }
 	ndead = j; deadlim = deadsize * 2 + (1 << 20);
     }
     /* next time: work of gc must be small compared with allocation */

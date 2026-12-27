@@ -1,0 +1,34 @@
+setup_call_cleanup(_=1,_=2,_=3)  ==> 1 2 3 ; no
+setup_call_cleanup(true,member(_,[1,2]),(write(c),write(_)))  ==> 1 ; c22 ; no
+setup_call_cleanup(true,member(_,[1,2]),(write(c),write(_))),!  ==> c11 ; no
+setup_call_cleanup(true,member(_,[1,2,3]),_=_),!,true  ==> 1 1 ; no
+catch(setup_call_cleanup(true,(_=1,throw(a)),(write(c),write(_))),_,true)  ==> c_A a ; no
+catch((setup_call_cleanup(true,member(_,[1,2]),(write(c),write(_))),throw(b)),_,true)  ==> c_A b ; no
+setup_call_cleanup(true,fail,write(c))  ==> cno
+setup_call_cleanup(true,(_=1,fail),write(_))  ==> _no
+setup_call_cleanup(true,true,throw(x))  ==> ball x
+setup_call_cleanup(true,fail,throw(x))  ==> ball x
+setup_call_cleanup(true,throw(y),throw(x))  ==> ball y
+setup_call_cleanup(true,(true;true),throw(x)),!  ==> ball x
+setup_call_cleanup(true,(true;true),throw(x)),!,write(after)  ==> ball x
+\+setup_call_cleanup(true,(true;true),write(c))  ==> cno
+setup_call_cleanup(true,(true;true),write(c))->write(d);true  ==> cdyes; no
+setup_call_cleanup(true,true,fail)  ==> yes; no
+setup_call_cleanup(true,true,_)  ==> err instantiation_error
+setup_call_cleanup(_,true,true)  ==> err instantiation_error
+setup_call_cleanup(true,_,true)  ==> err instantiation_error
+setup_call_cleanup(fail,true,write(c))  ==> no
+setup_call_cleanup(true,true,1)  ==> err type_error(callable,1)
+setup_call_cleanup(member(_,[1,2]),true,true)  ==> 1 ; no
+setup_call_cleanup(true,(setup_call_cleanup(true,(true;true),write(i));true),write(o)),!  ==> ioyes; no
+setup_call_cleanup(true,(_=1;_=2),write(a+_)),setup_call_cleanup(true,(_=1;_=2),write(b+_)),!  ==> b+1a+11 1 ; no
+catch(setup_call_cleanup(true,(true;throw(e)),write(c)),_,write(_))  ==> A ; cee ; no
+catch((setup_call_cleanup(true,(true;true),write(c)),!,_ is foo+1),error(_,_),true)  ==> cA type_error(evaluable,foo/0) ; no
+setup_call_cleanup(true,(true;true),write(c)),!,fail  ==> cno
+setup_call_cleanup(true,(true;true),write(c)),!,fail;write(z)  ==> cno
+setup_call_cleanup(true,(write(g),(true;write(h),fail)),write(c))  ==> gyes; hcno
+call_cleanup(true,write(c))  ==> cyes; no
+call_cleanup(fail,write(c))  ==> cno
+once(call_cleanup((true;true),write(c)))  ==> cyes; no
+findall(_,call_cleanup(member(_,[1,2]),write(c)),_)  ==> cA [1,2] ; no
+forall(call_cleanup(member(_,[1,2]),write(c)),_<2)  ==> cno

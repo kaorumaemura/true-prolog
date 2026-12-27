@@ -72,6 +72,7 @@ static void operand(Buf *b, Word t, int fl, int prec)	/* atom that is an operato
 }
 static void left(Buf *b, Word t, int fl, int prec, int q)
 { if (absorb(t, fl, q)) { open_par(b); wt(b, t, fl, 1200); bputc(b, ')'); } else operand(b, t, fl, prec); }
+static Word cyc_name;
 static void wt(Buf *b, Word t, int fl, int prec)
 {
     check_c(); DEREF(t);
@@ -91,6 +92,7 @@ static void wt(Buf *b, Word t, int fl, int prec)
 	bputc(b, ']'); return; }
     }
     Word *p = PTR(t), f = *p, n = FNAME(f); int ar = FARITY(f);
+    if (n == cyc_name && ar == 1) { Word a = deref(p[1]); if (is_atom(a)) { tok(b, ANAME(a), ALEN(a)); return; } }
     if ((fl & W_NUMVAR) && f == F_var) {
 	Word i = deref(p[1]);
 	if (TAG(i) == INT && IVAL(i) >= 0) {
@@ -145,4 +147,4 @@ static void wt(Buf *b, Word t, int fl, int prec)
     for (int i = 1; i <= ar; i++) { if (i > 1) bputc(b, ','); warg(b, p[i], fl); }
     bputc(b, ')');
 }
-void write_term(Buf *b, Word t, int flags, int prec) { wt(b, t, flags, prec); }
+void write_term(Buf *b, Word t, int flags, int prec) { if (is_cyclic(t)) cyc_name = atom_s("$CYC"), t = cyc_factor(t, flags & W_NUMVAR); wt(b, t, flags, prec); }

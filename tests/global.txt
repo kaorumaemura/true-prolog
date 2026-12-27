@@ -1,0 +1,15 @@
+b_setval(gg,f(1,2)),b_getval(gg,X).
+nb_setval(gg,f(a,b)),b_getval(gg,X),b_setarg(1,X,c),b_getval(gg,Y).
+nb_setval(gg,f(a,b)),b_getval(gg,X),setarg(1,X,c),b_getval(gg,Y).
+nb_setval(gg,f(a,b)),nb_getval(gg,X),nb_setarg(1,X,c),nb_getval(gg,Y).
+nb_setval(gg,f(a,_)),nb_getval(gg,X),X=f(_,z),nb_getval(gg,Y).
+nb_setval(gg,f(a,_)),(nb_getval(gg,X),X=f(_,z),fail;nb_getval(gg,Y)).
+nb_setval(gg,f(a,b)),(b_getval(gg,X),setarg(1,X,q),fail;b_getval(gg,Y)).
+b_setval(g2,1),(b_setval(g2,2),fail;b_getval(g2,Y)).
+nb_setval(gg,fast([])),b_getval(gg,X),arg(1,X,A),setarg(1,X,[1|A]),b_getval(gg,Y),arg(1,Y,B),setarg(1,Y,[2|B]),nb_getval(gg,Z).
+nb_setval(gg,f(a)),(nb_getval(gg,X),nb_setval(gg,f(b)),fail;nb_getval(gg,Y)).
+nb_setval(gg,f(a)),nb_getval(gg,X),nb_setval(gg,f(b)),nb_getval(gg,Y).
+nb_setval(gg,f(a)),nb_setval(g3,0),nb_getval(gg,X),setarg(1,X,q),nb_setval(g3,1),nb_getval(gg,Y).
+nb_setval(gg,f(a)),b_setval(gg,f(c)),nb_getval(gg,Y).
+nb_setval(cn,c(0)),(between(1,5,_),nb_getval(cn,C),arg(1,C,N),N1 is N+1,nb_setval(cn,c(N1)),fail;nb_getval(cn,V)).
+nb_setval(cn,c(0)),(between(1,5,_),nb_getval(cn,C),arg(1,C,N),N1 is N+1,nb_setarg(1,C,N1),fail;nb_getval(cn,V)).

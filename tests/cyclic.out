@@ -1,0 +1,52 @@
+_=f(_),cyclic_term(_)  ==> @(S_1,[S_1=f(S_1)]) ; no
+_=f(_),acyclic_term(_)  ==> no
+acyclic_term(f(_))  ==> yes; no
+_=f(_),_=f(_),_=_,write(ok)  ==> ok@(S_1,[S_1=f(S_1)]) @(S_1,[S_1=f(S_1)]) ; no
+_=f(_),_=f(_),_==_,write(ok)  ==> ok@(S_1,[S_1=f(S_1)]) @(S_1,[S_1=f(S_1)]) ; no
+_=f(_,1),_=f(_,2),_=_  ==> no
+_=[a|_],_=[a,a|_],_=_,write(ok)  ==> ok@(S_1,[S_1=[a|S_1]]) @(S_1,[S_1=[a,a|S_1]]) ; no
+_=[a|_],_=[a,b|_],compare(_,_,_),write(_)  ==> <@(S_1,[S_1=[a|S_1]]) @(S_1,[S_1=[a,b|S_1]]) < ; no
+_=[a|_],length(_,_)  ==> err @(type_error(list,S_1),[S_1=[a|S_1]])
+_=[a|_],is_list(_)  ==> no
+_=f(_,_,_),term_variables(_,_),write(_),_==[_,_]  ==> [_,_]@(S_1,[S_1=f(S_1,A,B)]) A B [A,B] ; no
+_=f(_),ground(_),write(g)  ==> g@(S_1,[S_1=f(S_1)]) ; no
+_=f(_,_),ground(_)  ==> no
+_=f(_),copy_term(_,_),_==_,write(ok)  ==> ok@(S_1,[S_1=f(S_1)]) @(S_1,[S_1=f(S_1)]) ; no
+_=f(_,_),copy_term(_,_),_=_,arg(2,_,_),_==_,write(ok)  ==> ok@(S_1,[S_1=f(S_1,A)]) A @(S_1,[S_1=f(S_1,A)]) A ; no
+_=f(_),findall(_,true,[_]),_=_,write(ok)  ==> ok@(S_1,[S_1=f(S_1)]) @(S_1,[S_1=f(S_1)]) ; no
+_=f(_),assertz(foo(_))  ==> err representation_error(cyclic_term)
+_=f(_),nb_setval(k,_),nb_getval(k,_),_=_,write(ok)  ==> ok@(S_1,[S_1=f(S_1)]) @(S_1,[S_1=f(S_1)]) ; no
+_=1+_,catch(_ is _,error(_,_),(_=type_error(_,_),write(_)))  ==> expression@(S_1,[S_1=1+S_1]) A @(type_error(expression,S_1),[S_1=1+S_1]) expression ; no
+_=f(_),print(_)  ==> @(S_1,[S_1=f(S_1)])@(S_1,[S_1=f(S_1)]) ; no
+_=f(_),write(_)  ==> @(S_1,[S_1=f(S_1)])@(S_1,[S_1=f(S_1)]) ; no
+_=f(_),write_canonical(_)  ==> @(_,[=(_,f(_))])@(S_1,[S_1=f(S_1)]) ; no
+_=[a|_],print(_)  ==> @(S_1,[S_1=[a|S_1]])@(S_1,[S_1=[a|S_1]]) ; no
+_=f(_,_),_=g(_,_),print(_)  ==> @(S_1,[S_1=f(S_1,S_2),S_2=g(S_2,S_1)])@(S_1,[S_1=f(S_1,S_2),S_2=g(S_2,S_1)]) @(S_1,[S_1=g(S_1,S_2),S_2=f(S_2,S_1)]) ; no
+_=f(_),_=g(_,_),print(_)  ==> @(g(S_1,S_1),[S_1=f(S_1)])@(S_1,[S_1=f(S_1)]) @(g(S_1,S_1),[S_1=f(S_1)]) ; no
+_=f(_),format([126,119,32,126,113,32,126,112],[_,_,_])  ==> @(S_1,[S_1=f(S_1)]) @(S_1,[S_1=f(S_1)]) @(S_1,[S_1=f(S_1)])@(S_1,[S_1=f(S_1)]) ; no
+_=f(_),write_term(_,[cycles(true)])  ==> @(_,[_=f(_)])@(S_1,[S_1=f(S_1)]) ; no
+_=f(_),write_term(_,[cycles(false),max_depth(5)])  ==> @(_,[_=f(_)])@(S_1,[S_1=f(S_1)]) ; no
+unify_with_occurs_check(_,f(_))  ==> no
+_=f(_),unify_with_occurs_check(_,_),write(ok)  ==> ok@(S_1,[S_1=f(S_1)]) @(S_1,[S_1=f(S_1)]) ; no
+_=f(_,_),_=f(_,1),_=_,write(_)  ==> 1@(S_1,[S_1=f(S_1,1)]) 1 @(S_1,[S_1=f(S_1,1)]) ; no
+_=f(_),_=.._,length(_,_),write(_)  ==> 2@(S_1,[S_1=f(S_1)]) @([f,S_1],[S_1=f(S_1)]) 2 ; no
+_=[a|_],catch(atom_length(_,_),error(_,_),(_=..[_|_],write(_)))  ==> type_error@(S_1,[S_1=[a|S_1]]) A @(type_error(atomic,S_1),[S_1=[a|S_1]]) type_error ; no
+_=[a|_],catch(msort(_,_),error(_,_),(_=..[_|_],write(_)))  ==> type_error@(S_1,[S_1=[a|S_1]]) A @(type_error(list,S_1),[S_1=[a|S_1]]) type_error ; no
+_=f(_),term_to_atom(_,_),write(_)  ==> @(_,[_=f(_)])@(S_1,[S_1=f(S_1)]) '@(_,[_=f(_)])' ; no
+_=f(_,_),_=f(_,_),_=@=_,write(ok)  ==> ok@(S_1,[S_1=f(S_1,A)]) @(S_1,[S_1=f(S_1,B)]) ; no
+_=f(_),_=f(f(_)),_=@=_,write(ok)  ==> ok@(S_1,[S_1=f(S_1)]) @(S_1,[S_1=f(f(S_1))]) ; no
+_=f(_),subsumes_term(_,_),write(ok)  ==> ok@(S_1,[S_1=f(S_1)]) ; no
+_=f(_),_\=a,write(ok)  ==> ok@(S_1,[S_1=f(S_1)]) ; no
+_=f(_),_=f(f(_)),_\=_  ==> no
+_=f(_),dif(_,a),write(ok)  ==> ok@(S_1,[S_1=f(S_1)]) ; no
+_=f(_),_=f(_),dif(_,_)  ==> no
+_=f(_),numbervars(_,0,_),write(_)  ==> 0@(S_1,[S_1=f(S_1)]) 0 ; no
+_=f(_,_),freeze(_,write(hi)),copy_term(_,_,_),length(_,_),write(_)  ==> 1@(S_1,[S_1=f(S_1,A)]) A @(S_1,[S_1=f(S_1,B)]) [freeze(B,write(hi))] 1 ; no
+_=f(_),throw(_)  ==> ball @(S_1,[S_1=f(S_1)])
+_=f(_),catch(throw(_),_,(_==_,write(ok)))  ==> ok@(S_1,[S_1=f(S_1)]) @(S_1,[S_1=f(S_1)]) ; no
+_=f(_),term_hash(_,_),write(_)  ==> err @(type_error(acyclic_term,S_1),[S_1=f(S_1)])
+_=f(_),setof(_,true,_),length(_,_),write(_)  ==> 1@(S_1,[S_1=f(S_1)]) @([S_1],[S_1=f(S_1)]) 1 ; no
+_=f(_),b_setval(v,_),b_getval(v,_),_==_,write(ok)  ==> ok@(S_1,[S_1=f(S_1)]) @(S_1,[S_1=f(S_1)]) ; no
+_=[_|_],_=[_|_],_==_,write(ok)  ==> ok@(S_1,[S_1=[S_1|S_1]]) @(S_1,[S_1=[S_1|S_1]]) ; no
+_=f(_),term_factorized(_,_,_),print(_-_)  ==> _-[_=f(_)]@(S_1,[S_1=f(S_1)]) A [A=f(A)] ; no
+_=f(_),\+ \+_=f(_),write(ok)  ==> ok@(S_1,[S_1=f(S_1)]) ; no

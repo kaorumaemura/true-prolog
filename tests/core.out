@@ -351,7 +351,7 @@ _=39  ==> 39 ; no
 _=31  ==> 31 ; no
 _=5  ==> 5 ; no
 _=15  ==> 15 ; no
-'$err'(syntax_error(operator_expected))  ==> syntax
+_=1000000  ==> 1000000 ; no
 _=[97,98,99]  ==> [97,98,99] ; no
 _=ab  ==> ab ; no
 _=[97,65,98]  ==> [97,65,98] ; no
@@ -602,4 +602,4 @@ tab(a)  ==> err type_error(evaluable,(a)/0)
 aggregate_all(count,member(_,[a,b]),_)  ==> 2 ; no
 aggregate_all(sum(_),member(_,[1,2]),_)  ==> A 3 ; no
 aggregate_all(max(_),member(_,[1,3,2]),_)  ==> A 3 ; no
-aggregate_all(max(_-_),member(_-_,[1-(a),3-(b)]),_)  ==> err type_error(evaluable,(b)/0)
+aggregate_all(max(_-_),member(_-_,[1-(a),3-(b)]),_)  ==> err type_error(evaluable,(a)/0)

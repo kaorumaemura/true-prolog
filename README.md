@@ -5,3 +5,5 @@ ISO/IEC 13211-1 をめざす、C で書いた Prolog 処理系（作っている
 
     make
     ./tpl
+
+ライセンス: MIT（`LICENSE`）

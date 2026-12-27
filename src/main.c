@@ -3,9 +3,6 @@
 #include <sys/mman.h>
 #include <sys/resource.h>
 extern const char boot_pl[];
-#ifndef CSTACK
-#define CSTACK (1L << 30)
-#endif
 static int gargc; static char **gargv;
 static void boot(void)
 {
@@ -25,7 +22,7 @@ static void boot(void)
 static void *start(void *a)
 {
     M.climit = (char *)a + (1 << 20);
-    init_terms(); init_engine(); init_arith(); init_streams(); init_ops(); init_builtins(); boot();
+    init_terms(); init_engine(); init_arith(); init_streams(); init_ops(); init_builtins(); init_table(); init_sys(); boot();
     Word l = NIL; for (int i = gargc; --i > 0;) l = mkcons(atom_s(gargv[i]), l);
     int r = solve(mkstr(functor(atom_s("$main"), 1), l)); fflush(NULL); exit(r == 1 ? 0 : 2);
 }

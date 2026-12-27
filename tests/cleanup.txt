@@ -1,0 +1,34 @@
+setup_call_cleanup(S=1,G=2,C=3).
+setup_call_cleanup(true,member(X,[1,2]),(write(c),write(X))).
+(setup_call_cleanup(true,member(X,[1,2]),(write(c),write(X))),!).
+(setup_call_cleanup(true,member(X,[1,2,3]),Z=X),!,true).
+catch(setup_call_cleanup(true,(X=1,throw(a)),(write(c),write(X))),E,true).
+catch((setup_call_cleanup(true,(member(X,[1,2])),(write(c),write(X))),throw(b)),E,true).
+setup_call_cleanup(true,fail,(write(c))).
+setup_call_cleanup(true,(X=1,fail),(write(X))).
+setup_call_cleanup(true,true,throw(x)).
+setup_call_cleanup(true,fail,throw(x)).
+setup_call_cleanup(true,throw(y),throw(x)).
+(setup_call_cleanup(true,(true;true),throw(x)),!).
+(setup_call_cleanup(true,(true;true),throw(x)),!,write(after)).
+\+ setup_call_cleanup(true,(true;true),write(c)).
+(setup_call_cleanup(true,(true;true),write(c)) -> write(d) ; true).
+setup_call_cleanup(true,true,fail).
+setup_call_cleanup(true,true,_).
+setup_call_cleanup(_,true,true).
+setup_call_cleanup(true,_,true).
+setup_call_cleanup(fail,true,write(c)).
+setup_call_cleanup(true,true,1).
+setup_call_cleanup(member(X,[1,2]),true,true).
+(setup_call_cleanup(true,(setup_call_cleanup(true,(true;true),write(i));true),write(o)),!).
+(setup_call_cleanup(true,(G=1;G=2),write(a+G)),setup_call_cleanup(true,(H=1;H=2),write(b+H)),!).
+catch(setup_call_cleanup(true,(true;throw(e)),write(c)),E,(write(E))).
+catch((setup_call_cleanup(true,(true;true),write(c)),!,X is foo+1),error(E,_),true).
+(setup_call_cleanup(true,(true;true),write(c)),!,fail).
+(setup_call_cleanup(true,(true;true),write(c)),!,fail;write(z)).
+setup_call_cleanup(true,(write(g),(true;write(h),fail)),write(c)).
+call_cleanup(true,write(c)).
+call_cleanup(fail,write(c)).
+once(call_cleanup((true;true),write(c))).
+findall(X,call_cleanup(member(X,[1,2]),write(c)),L).
+forall(call_cleanup(member(X,[1,2]),write(c)),X<2).

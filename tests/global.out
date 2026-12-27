@@ -1,0 +1,15 @@
+b_setval(gg,f(1,2)),b_getval(gg,_)  ==> f(1,2) ; no
+nb_setval(gg,f(a,b)),b_getval(gg,_),b_setarg(1,_,c),b_getval(gg,_)  ==> err existence_error(procedure,b_setarg/3)
+nb_setval(gg,f(a,b)),b_getval(gg,_),setarg(1,_,c),b_getval(gg,_)  ==> f(c,b) f(c,b) ; no
+nb_setval(gg,f(a,b)),nb_getval(gg,_),nb_setarg(1,_,c),nb_getval(gg,_)  ==> f(c,b) f(c,b) ; no
+nb_setval(gg,f(a,_)),nb_getval(gg,_),_=f(_,z),nb_getval(gg,_)  ==> f(a,z) f(a,z) ; no
+nb_setval(gg,f(a,_)),(nb_getval(gg,_),_=f(_,z),fail;nb_getval(gg,_))  ==> A f(a,B) ; no
+nb_setval(gg,f(a,b)),(b_getval(gg,_),setarg(1,_,q),fail;b_getval(gg,_))  ==> A f(a,b) ; no
+b_setval(g2,1),(b_setval(g2,2),fail;b_getval(g2,_))  ==> 1 ; no
+nb_setval(gg,fast([])),b_getval(gg,_),arg(1,_,_),setarg(1,_,[1|_]),b_getval(gg,_),arg(1,_,_),setarg(1,_,[2|_]),nb_getval(gg,_)  ==> fast([2,1]) [] fast([2,1]) [1] fast([2,1]) ; no
+nb_setval(gg,f(a)),(nb_getval(gg,_),nb_setval(gg,f(b)),fail;nb_getval(gg,_))  ==> A f(b) ; no
+nb_setval(gg,f(a)),nb_getval(gg,_),nb_setval(gg,f(b)),nb_getval(gg,_)  ==> f(a) f(b) ; no
+nb_setval(gg,f(a)),nb_setval(g3,0),nb_getval(gg,_),setarg(1,_,q),nb_setval(g3,1),nb_getval(gg,_)  ==> f(q) f(q) ; no
+nb_setval(gg,f(a)),b_setval(gg,f(c)),nb_getval(gg,_)  ==> f(c) ; no
+nb_setval(cn,c(0)),(between(1,5,_),nb_getval(cn,_),arg(1,_,_),_ is _+1,nb_setval(cn,c(_)),fail;nb_getval(cn,_))  ==> A B C c(5) ; no
+nb_setval(cn,c(0)),(between(1,5,_),nb_getval(cn,_),arg(1,_,_),_ is _+1,nb_setarg(1,_,_),fail;nb_getval(cn,_))  ==> A B C c(5) ; no

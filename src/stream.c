@@ -101,7 +101,7 @@ void init_ops(void)
 	{1200,XFX,":- -->"},{1200,FX,":- ?-"},{1100,XFY,"; |"},{1105,XFY,"|"},{1050,XFY,"-> *->"},{1000,XFY,","},{900,FY,"\\+"},
 	{700,XFX,"= \\= == \\== @< @> @=< @>= =.. is =:= =\\= < > =< >= >:< :< as =@= \\=@="},{600,XFY,":"},{500,YFX,"+ - /\\ \\/"},
 	{400,YFX,"* / // mod rem << >> xor div rdiv"},{200,XFX,"**"},{200,XFY,"^"},{200,FY,"- + \\"},
-	{1150,FX,"dynamic discontiguous initialization meta_predicate module_transparent multifile public table"} };
+	{1150,FX,"dynamic discontiguous initialization meta_predicate module_transparent multifile public table thread_initialization thread_local volatile"},{1200,XFX,"=>"},{800,XFX,":="},{1,FX,"$"} };
     for (size_t i = 0; i < sizeof d / sizeof *d; i++) {
 	char b[256]; strcpy(b, d[i].n);
 	for (char *s = strtok(b, " "); s; s = strtok(NULL, " ")) setop(d[i].p, d[i].t, atom_s(s));

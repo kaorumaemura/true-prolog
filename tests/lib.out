@@ -1,0 +1,291 @@
+list_to_assoc([a-1],_)  ==> t(a,1,-,t,t) ; no
+list_to_assoc([a-1,b-2],_)  ==> t(b,2,<,t(a,1,-,t,t),t) ; no
+list_to_assoc([a-1,b-2,c-3],_)  ==> t(b,2,-,t(a,1,-,t,t),t(c,3,-,t,t)) ; no
+list_to_assoc([a-1,b-2,c-3,d-4],_)  ==> t(c,3,<,t(b,2,<,t(a,1,-,t,t),t),t(d,4,-,t,t)) ; no
+list_to_assoc([a-1,a-2],_)  ==> err domain_error(unique_key_pairs,[a-1,a-2])
+list_to_assoc([a],_)  ==> err type_error(pair,a)
+list_to_assoc([d-1,c-2,b-3,a-4],_),put_assoc(e,_,5,_)  ==> t(c,2,<,t(b,3,<,t(a,4,-,t,t),t),t(d,1,-,t,t)) t(c,2,-,t(b,3,<,t(a,4,-,t,t),t),t(d,1,>,t,t(e,5,-,t,t))) ; no
+ord_list_to_assoc([a-1,b-2,c-3,d-4,e-5],_)  ==> t(c,3,-,t(b,2,<,t(a,1,-,t,t),t),t(e,5,<,t(d,4,-,t,t),t)) ; no
+ord_list_to_assoc([b-1,a-2],_)  ==> err domain_error(key_ordered_pairs,[b-1,a-2])
+list_to_assoc([a-1,b-2],_),get_assoc(_,_,_)  ==> no
+list_to_assoc([a-1,b-2],_),gen_assoc(_,_,_)  ==> t(b,2,<,t(a,1,-,t,t),t) a 1 ; t(b,2,<,t(a,1,-,t,t),t) b 2 ; no
+list_to_assoc([a-1,b-2,c-3],_),del_assoc(b,_,_,_)  ==> t(b,2,-,t(a,1,-,t,t),t(c,3,-,t,t)) 2 t(a,1,>,t,t(c,3,-,t,t)) ; no
+list_to_assoc([a-1,b-2,c-3,d-4,e-5],_),del_min_assoc(_,_,_,_)  ==> t(c,3,-,t(b,2,<,t(a,1,-,t,t),t),t(e,5,<,t(d,4,-,t,t),t)) a 1 t(c,3,>,t(b,2,-,t,t),t(e,5,<,t(d,4,-,t,t),t)) ; no
+list_to_assoc([a-1,b-2,c-3,d-4,e-5],_),del_max_assoc(_,_,_,_),is_assoc(_)  ==> t(c,3,-,t(b,2,<,t(a,1,-,t,t),t),t(e,5,<,t(d,4,-,t,t),t)) e 5 t(c,3,<,t(b,2,<,t(a,1,-,t,t),t),t(d,4,-,t,t)) ; no
+list_to_assoc([a-1,b-2],_),max_assoc(_,_,_),min_assoc(_,_,_)  ==> t(b,2,<,t(a,1,-,t,t),t) b 2 a 1 ; no
+list_to_assoc([a-1,b-2],_),get_assoc(a,_,_,_,9),assoc_to_list(_,_)  ==> t(b,2,<,t(a,1,-,t,t),t) 1 t(b,2,<,t(a,9,-,t,t),t) [a-9,b-2] ; no
+list_to_assoc([a-1,b-2],_),map_assoc(succ,_,_)  ==> t(b,2,<,t(a,1,-,t,t),t) t(b,3,<,t(a,2,-,t,t),t) ; no
+list_to_assoc([a-1,b-2],_),assoc_to_keys(_,_),assoc_to_values(_,_)  ==> t(b,2,<,t(a,1,-,t,t),t) [a,b] [1,2] ; no
+empty_assoc(_),get_assoc(a,_,_)  ==> no
+get_assoc(a,foo,_)  ==> err type_error(btree,foo)
+maplist([_,_]>>(_ is _*2),[1,2,3],_)  ==> A B [2,4,6] ; no
+_=5,maplist({_}/[_,_]>>(_ is _*_),[1,2,3],_)  ==> 5 A B [5,10,15] ; no
+maplist([_,_]>>(_ is _*_),[1,2,3],_)  ==> err instantiation_error
+maplist([_]>>(_=_),[1,2]),var(_)  ==> A B ; no
+maplist(\_^(_=1),[_,_])  ==> err existence_error(procedure,(\)/2)
+foldl([_,_,_]>>(_ is _+_),[1,2,3],0,_)  ==> A B C 6 ; no
+_=[_]>>(write(_),nl),call(_,a),call(_,b)  ==> a
+b
+[A]>>(write(A),nl) A ; no
+maplist(_/([_]>>(_=_)),[1,1])  ==> A B ; no
+call([_]>>foo(_)=_,1)  ==> err existence_error(procedure,(=)/3)
+call([_,_]>>atom_concat(_,_),a,b,_)  ==> A B ab ; no
+call([_]>>([_]>>(_=_)),1,2)  ==> no
+call([]>>true)  ==> yes; no
+call([_|_]>>write(_-_),1,2)  ==> 1-[2]A B ; no
+is_lambda([_]>>true)  ==> A ; no
+aggregate_all(r(count,max(_),min(_),sum(_),bag(_)),member(_,[3,1,2]),_)  ==> A r(3,3,1,6,[3,1,2]) ; no
+aggregate_all(max(_),member(_,[]),_)  ==> no
+aggregate_all(max(_),member(_,[a,b]),_)  ==> err type_error(evaluable,a/0)
+aggregate_all(max(_-_),member(_-_,[1-2,3-4]),_)  ==> A B -1 ; no
+aggregate_all(max(_,_),member(_-_,[1-a,3-b,3-c]),_)  ==> A B max(3,b) ; no
+aggregate_all(count,fail,_)  ==> 0 ; no
+aggregate_all(count,member(_,[a]),2)  ==> no
+aggregate_all(sum(_),member(_,[1,2.0]),_)  ==> A 3.0 ; no
+aggregate_all(count,_,member(_,[a,b,a]),_)  ==> A 2 ; no
+aggregate_all(max(_),_,member(_,[1,3,1]),_)  ==> A 3 ; no
+aggregate(count,member(_,[a,b]),_)  ==> a 1 ; b 1 ; no
+aggregate(count,_^member(_,[a,b]),_)  ==> A 2 ; no
+aggregate(max(_),_^member(_-_,[1-a,2-b]),_)  ==> A B 2 ; no
+aggregate(sum(_),member(_-_,[1-a,2-b,3-a]),_)  ==> A a 4 ; A b 2 ; no
+aggregate(foo(_),member(_,[1]),_)  ==> err instantiation_error
+aggregate(r(min(_),max(_)),_^member(_,[2,1]),_)  ==> A r(1,2) ; no
+aggregate(count,fail,_)  ==> no
+foreach(member(_,[1,2]),dif(_,_))  ==> A B ; no
+foreach(between(1,4,_),dif(_,_)),_=5  ==> A 5 ; no
+foreach(between(1,4,_),dif(_,_)),_=3  ==> no
+convlist([_,_]>>(_>1,_ is _*_),[1,2,3],_)  ==> A B [4,9] ; no
+partition([_,_]>>compare(_,_,2),[1,2,3],_,_,_)  ==> A [3] [1] [2] ; no
+foldl([_,_,_,_]>>(_ is _+_*_),[1,2],[3,4],0,_)  ==> A B C D 11 ; no
+scanl([_,_,_]>>(_ is _+_),[1,2,3],0,_)  ==> A B C [0,1,3,6] ; no
+nextto(_,_,[1,2,3])  ==> 1 2 ; 2 3 ; no
+prefix(_,[1,2])  ==> [] ; [1] ; [1,2] ; no
+prefix([1|_],[1,2])  ==> [] ; [2] ; no
+proper_length([a,b],_)  ==> 2 ; no
+proper_length([a|_],_)  ==> no
+same_length([a,b],_)  ==> [A,B] ; no
+subseq([1,2],_,_)  ==> [] [1,2] ; [2] [1] ; [1] [2] ; [1,2] [] ; no
+subset([a],[a,b])  ==> yes; no
+subset([c],[a,b])  ==> no
+is_set([a,b])  ==> yes; no
+is_set([a,a])  ==> no
+is_set([a|_])  ==> no
+is_set([_,_])  ==> A B ; no
+clumped([a-1,a-2,b-3],_)  ==> [a-1-1,a-2-1,b-3-1] ; no
+clumped([a,a,b],_)  ==> [a-2,b-1] ; no
+max_member(@=<,_,[1,3,2])  ==> 3 ; no
+min_member(@=<,_,[1,3,2])  ==> 1 ; no
+selectchk(a,[b,a,c],x,_)  ==> [b,x,c] ; no
+pairs_keys_values(_,[a,b],[1,2])  ==> [a-1,b-2] ; no
+transpose_pairs([a-1,b-1,c-0],_)  ==> [0-c,1-a,1-b] ; no
+map_list_to_pairs(atom_length,[aa,b],_)  ==> [2-aa,1-b] ; no
+group_pairs_by_key([a-1,a-2,b-3,a-4],_)  ==> [a-[1,2],b-[3],a-[4]] ; no
+list_to_ord_set([c,a,b,a],_)  ==> [a,b,c] ; no
+ord_union([a,c],[b,c,d],_)  ==> [a,b,c,d] ; no
+ord_union([[a],[b,c],[a,d]],_)  ==> [a,b,c,d] ; no
+ord_union([a,c],[b,c,d],_,_)  ==> [a,b,c,d] [b,d] ; no
+ord_subtract([a,b,c],[b],_)  ==> [a,c] ; no
+ord_intersection([a,b,c],[b,c,d],_)  ==> [b,c] ; no
+ord_intersection([[a,b],[b,c],[b]],_)  ==> [b] ; no
+ord_intersection([],_)  ==> [] ; no
+ord_memberchk(b,[a,b,c])  ==> yes; no
+ord_memberchk(aa,[a,b,c])  ==> no
+ord_insert([a],b,_)  ==> [a,b] ; no
+ord_add_element([a,c],b,_)  ==> [a,b,c] ; no
+ord_del_element([a,b,c],b,_)  ==> [a,c] ; no
+ord_del_element([a,b,c],d,_)  ==> [a,b,c] ; no
+ord_symdiff([a,b],[b,c],_)  ==> [a,c] ; no
+ord_seteq([a],[a])  ==> yes; no
+ord_disjoint([a],[b])  ==> yes; no
+ord_intersect([a],[a,b])  ==> yes; no
+ord_subset([a],[a,b])  ==> yes; no
+ord_subset([a,c],[a,b])  ==> no
+ord_selectchk(b,[a,b,c],_)  ==> [a,c] ; no
+is_ordset([a,b])  ==> yes; no
+is_ordset([b,a])  ==> no
+is_ordset(a)  ==> no
+ord_empty(_)  ==> [] ; no
+ord_max(_,[a,b])  ==> err existence_error(procedure,ord_max/2)
+option(a(_),[a(1),b(2)])  ==> 1 ; no
+option(a(_),[a=1])  ==> 1 ; no
+option(a(_),[b(1)],d)  ==> d ; no
+option(a(_),[b(1)])  ==> no
+option(a(_),[a(1),a(2)])  ==> 1 ; no
+select_option(a(_),[b(2),a(1)],_)  ==> 1 [b(2)] ; no
+select_option(a(_),[b(2)],_,z)  ==> z [b(2)] ; no
+select_option(a(_),[b(2)],_)  ==> no
+merge_options([a(1)],[a(2),b(3)],_)  ==> [a(1),b(3)] ; no
+merge_options([a=1],[c(2),b(3)],_)  ==> [a(1),b(3),c(2)] ; no
+option(a,[a(1)])  ==> no
+option(a(_),[a])  ==> no
+sub_term(_,f(a,g(b)))  ==> f(a,g(b)) ; a ; g(b) ; b ; no
+sub_var(_,f(_))  ==> A ; no
+contains_var(_,f(_))  ==> no
+contains_term(g(_),f(a,g(b)))  ==> yes; no
+occurrences_of_var(_,f(_,g(_)),_)  ==> A 2 ; no
+occurrences_of_term(a,f(a,g(a)),_)  ==> 2 ; no
+free_of_var(_,f(_))  ==> A B ; no
+limit(2,member(_,[a,b,c]))  ==> a ; b ; no
+offset(1,member(_,[a,b,c]))  ==> b ; c ; no
+call_nth(member(_,[a,b,c]),2)  ==> b ; no
+call_nth(member(_,[a,b,c]),_)  ==> a 1 ; b 2 ; c 3 ; no
+order_by([desc(_)],member(_,[2,3,1]))  ==> 3 ; 2 ; 1 ; no
+order_by([asc(_)],member(_,[2,3,1]))  ==> 1 ; 2 ; 3 ; no
+order_by([asc(_),desc(_)],member(_-_,[2-1,1-1,2-3]))  ==> 1 1 ; 2 3 ; 2 1 ; no
+distinct(_,member(_,[a,b,a,c]))  ==> a ; b ; c ; no
+distinct(member(_,[a,b,a,c]))  ==> a ; b ; c ; no
+limit(0,true)  ==> no
+limit(-1,true)  ==> no
+limit(a,true)  ==> err type_error(evaluable,a/0)
+list_to_rbtree([a-1,b-2],_),rb_lookup(a,_,_)  ==> rb(t(a,1,>,t,t(b,2,-,t,t))) 1 ; no
+rb_new(_),rb_insert(_,a,1,_),rb_insert(_,b,2,_),rb_keys(_,_)  ==> rb(t) rb(t(a,1,-,t,t)) rb(t(a,1,>,t,t(b,2,-,t,t))) [a,b] ; no
+rb_new(_),rb_insert_new(_,a,1,_),rb_insert_new(_,a,2,_)  ==> no
+list_to_rbtree([a-1,b-2,c-3],_),rb_delete(_,b,_),rb_visit(_,_)  ==> rb(t(b,2,-,t(a,1,-,t,t),t(c,3,-,t,t))) rb(t(a,1,>,t,t(c,3,-,t,t))) [a-1,c-3] ; no
+list_to_rbtree([a-1,b-2,c-3],_),findall(_-_,rb_in(_,_,_),_)  ==> rb(t(b,2,-,t(a,1,-,t,t),t(c,3,-,t,t))) A B [a-1,b-2,c-3] ; no
+list_to_rbtree([a-1,b-2,c-3],_),rb_next(_,a,_,_),rb_previous(_,c,_,_)  ==> rb(t(b,2,-,t(a,1,-,t,t),t(c,3,-,t,t))) b 2 b 2 ; no
+list_to_rbtree([a-1,b-2,c-3],_),rb_update(_,b,9,_),rb_visit(_,_)  ==> rb(t(b,2,-,t(a,1,-,t,t),t(c,3,-,t,t))) rb(t(b,9,-,t(a,1,-,t,t),t(c,3,-,t,t))) [a-1,b-9,c-3] ; no
+list_to_rbtree([a-1,b-2,c-3],_),rb_min(_,_,_),rb_max(_,_,_),rb_size(_,_)  ==> rb(t(b,2,-,t(a,1,-,t,t),t(c,3,-,t,t))) a 1 c 3 3 ; no
+list_to_heap([3-c,1-a,2-b],_),get_from_heap(_,_,_,_),heap_size(_,_),heap_to_list(_,_)  ==> heap(t(a,1,[t(b,2,[]),t(c,3,[])]),3) 1 a heap(t(b,2,[t(c,3,[])]),2) 2 [2-b,3-c] ; no
+empty_heap(_),add_to_heap(_,1,a,_),min_of_heap(_,_,_)  ==> heap(nil,0) heap(t(a,1,[]),1) 1 a ; no
+empty_nb_set(_),add_nb_set(b,_),add_nb_set(a,_),add_nb_set(b,_,_),nb_set_to_list(_,_)  ==> nb_set(0) false [a,b] ; no
+vertices_edges_to_ugraph([a],[b-c,c-d],_)  ==> [a-[],b-[c],c-[d],d-[]] ; no
+vertices_edges_to_ugraph([],[a-b,b-c],_),top_sort(_,_)  ==> [a-[b],b-[c],c-[]] [a,b,c] ; no
+vertices_edges_to_ugraph([],[a-b,b-a],_),top_sort(_,_)  ==> no
+vertices_edges_to_ugraph([],[a-b,b-c],_),transitive_closure(_,_)  ==> [a-[b],b-[c],c-[]] [a-[b,c],b-[c],c-[]] ; no
+vertices_edges_to_ugraph([],[a-b,b-c],_),reachable(a,_,_)  ==> [a-[b],b-[c],c-[]] [a,b,c] ; no
+vertices_edges_to_ugraph([],[a-b,b-c],_),transpose_ugraph(_,_)  ==> [a-[b],b-[c],c-[]] [a-[],b-[a],c-[b]] ; no
+vertices_edges_to_ugraph([],[a-b,b-c],_),neighbours(a,_,_)  ==> [a-[b],b-[c],c-[]] [b] ; no
+vertices_edges_to_ugraph([],[a-b,b-c],_),edges(_,_),vertices(_,_)  ==> [a-[b],b-[c],c-[]] [a-b,b-c] [a,b,c] ; no
+vertices_edges_to_ugraph([],[a-b,b-c],_),del_vertices(_,[b],_)  ==> [a-[b],b-[c],c-[]] [a-[],c-[]] ; no
+vertices_edges_to_ugraph([],[a-b,b-c],_),del_edges(_,[a-b],_)  ==> [a-[b],b-[c],c-[]] [a-[],b-[c],c-[]] ; no
+vertices_edges_to_ugraph([],[a-b,b-c],_),add_edges(_,[c-a],_)  ==> [a-[b],b-[c],c-[]] [a-[b],b-[c],c-[a]] ; no
+vertices_edges_to_ugraph([],[a-b,b-c],_),complement(_,_)  ==> [a-[b],b-[c],c-[]] [a-[c],b-[a],c-[a,b]] ; no
+vertices_edges_to_ugraph([],[a-b,b-c],_),compose(_,_,_)  ==> [a-[b],b-[c],c-[]] [a-[c],b-[],c-[]] ; no
+vertices_edges_to_ugraph([],[a-b,b-c],_),ugraph_union(_,[a-[z],z-[]],_)  ==> [a-[b],b-[c],c-[]] [a-[b,z],b-[c],c-[],z-[]] ; no
+vertices_edges_to_ugraph([],[a-b,b-c,a-c],_),ugraph_layers(_,_)  ==> [a-[b,c],b-[c],c-[]] [[a],[b],[c]] ; no
+varnumbers(f(A,B,A),_)  ==> f(A,B,A) ; no
+max_var_number(f(D),0,_)  ==> 3 ; no
+term_size(f(a,b),_)  ==> 3 ; no
+subsumes_chk(f(_),f(a))  ==> yes; no
+term_subsumer(f(a,b),f(c,b),_)  ==> f(A,b) ; no
+term_factorized(f(g(a),g(a)),_,_)  ==> f(A,A) [A=g(a)] ; no
+mapargs([_,_]>>(_=x(_)),f(a,b),_)  ==> A B f(x(a),x(b)) ; no
+mapsubterms([a,b]>>true,f(a,g(a)),_)  ==> f(b,g(b)) ; no
+foldsubterms([_,_,_]>>(integer(_),_ is _+_),f(1,g(2)),0,_)  ==> A B 3 ; no
+same_functor(f(a),f(b))  ==> yes; no
+same_functor(f(a),_)  ==> f(A) ; no
+set_prolog_flag(double_quotes,codes)  ==> yes; no
+phrase(integer(_),[52,50])  ==> err existence_error(procedure,integer/3)
+phrase(integer(42),_)  ==> err existence_error(procedure,integer/3)
+phrase(integer(_),[45,52,50])  ==> err existence_error(procedure,integer/3)
+phrase(integer(_),[43,52,50])  ==> err existence_error(procedure,integer/3)
+phrase(number(_),[52,46,53,101,51])  ==> err existence_error(procedure,number/3)
+phrase(number(_),[52])  ==> err existence_error(procedure,number/3)
+phrase(float(_),[52,46,53])  ==> err existence_error(procedure,float/3)
+phrase((whites,integer(_),blanks),[32,32,55,32])  ==> err existence_error(procedure,whites/2)
+phrase((string(_),[44],remainder(_)),[97,98,44,99,100,44,101])  ==> err existence_error(procedure,string/3)
+phrase((string_without([44],_),remainder(_)),[97,98,44,99,100])  ==> err existence_error(procedure,string_without/4)
+phrase(digits(_),[49,50,51])  ==> err existence_error(procedure,digits/3)
+phrase((digits(_),remainder(_)),[49,50,97])  ==> err existence_error(procedure,digits/3)
+phrase(xinteger(_),[102,102])  ==> err existence_error(procedure,xinteger/3)
+phrase(xinteger(255),_)  ==> err existence_error(procedure,xinteger/3)
+phrase((nonblanks(_),blank,remainder(_)),[97,98,32,99,100])  ==> err existence_error(procedure,nonblanks/3)
+phrase(atom(abc),_)  ==> err existence_error(procedure,atom/3)
+phrase((blanks_to_nl,remainder(_)),[32,32,10,97,98])  ==> err existence_error(procedure,blanks_to_nl/2)
+phrase(eos,[])  ==> err existence_error(procedure,eos/2)
+phrase(eol,[10])  ==> err existence_error(procedure,eol/2)
+phrase(csym(_),[97])  ==> err existence_error(procedure,csym/3)
+phrase(prolog_var_name(_),[65,98,99])  ==> err existence_error(procedure,prolog_var_name/3)
+phrase(sequence(digit,_),[49,50,51])  ==> err existence_error(procedure,sequence/4)
+phrase(sequence(integer,[44],_),[49,44,50,44,51])  ==> err existence_error(procedure,sequence/5)
+phrase(sequence([91],integer,[44],[93],_),[91,49,44,50,44,51,93])  ==> err existence_error(procedure,sequence/7)
+phrase(sequence(integer,[44],[1,2]),_)  ==> err existence_error(procedure,sequence/5)
+phrase(optional([97],[]),[])  ==> err existence_error(procedure,optional/4)
+phrase(foreach(member(_,[1,2,3]),integer(_),[44]),_)  ==> err existence_error(procedure,foreach/5)
+gensym(a,_)  ==> a1 ; no
+reset_gensym(a),gensym(a,_)  ==> a1 ; no
+random_member(_,[a]),true  ==> a ; no
+length(_,3),maplist(random_between(1,1),_)  ==> [1,1,1] ; no
+random_between(3,1,_)  ==> no
+comma_list((a,b,c),_)  ==> [a,b,c] ; no
+comma_list(_,[a,b,c])  ==> a,b,c ; no
+semicolon_list((a;b),_)  ==> [a,b] ; no
+pi_head(_,foo(_,_))  ==> foo/2 ; no
+pi_head(foo/2,_)  ==> foo(A,B) ; no
+pi_head(m:foo//2,_)  ==> m:foo(A,B,C,D) ; no
+mkconj(true,a,_)  ==> a ; no
+mkconj(a,b,_)  ==> a,b ; no
+mkdisj(a,b,_)  ==> a;b ; no
+head_name_arity(_,foo,2)  ==> foo(A,B) ; no
+most_general_goal(foo(a,b),_)  ==> foo(A,B) ; no
+extend_goal(foo(a),[b],_)  ==> foo(a,b) ; no
+is_control_goal((a,b))  ==> yes; no
+base64([104,101,108,108,111],_)  ==> 'aGVsbG8=' ; no
+base64(_,'aGVsbG8=')  ==> hello ; no
+read_term_from_atom('foo(X,Y)',_,[])  ==> foo(A,B) ; no
+sformat(_,[97,126,119],[b])  ==> "ab" ; no
+is_digit(49)  ==> yes; no
+is_alpha(97)  ==> yes; no
+upper_lower(65,_)  ==> 97 ; no
+compound_name_arity(foo(a,b),_,_)  ==> foo 2 ; no
+compound_name_arity(_,foo,2)  ==> foo(A,B) ; no
+compound_name_arguments(foo(a,b),_,_)  ==> foo [a,b] ; no
+compound_name_arguments(_,foo,[a])  ==> foo(a) ; no
+nb_current(nokey,_)  ==> no
+nb_setval(kk,1),nb_current(kk,_)  ==> 1 ; no
+recordz(k1,a,_),recordz(k1,b),recorda(k1,c),findall(_,recorded(k1,_),_),_\==[]->write(_)  ==> [c,a,b]'$clause'(1) A [c,a,b] ; no
+recorded(k1,a,_),erase(_),findall(_,recorded(k1,_),_)->write(_)  ==> [c,b]'$clause'(1) A [c,b] ; no
+flag(ff,_,_+1),flag(ff,_,_)  ==> 0 1 ; no
+tab(2)  ==>   yes; no
+term_singletons(f(_,_,_,1,0),_)  ==> A B [B] ; no
+nonground(f(a,_),_)  ==> A A ; no
+nonground(f(a),_)  ==> no
+is_most_general_term(f(_,_))  ==> yes; no
+is_most_general_term(f(a))  ==> no
+is_most_general_term([_,_])  ==> yes; no
+name(_,[49,50])  ==> 12 ; no
+name(ab,_)  ==> [97,98] ; no
+normalize_space(atom(_),[32,32,97,32,32,98,32])  ==> 'a b' ; no
+wildcard_match([42,46,112,108],[97,46,112,108])  ==> err type_error(atomic,[42,46,112,108])
+wildcard_match([91,97,45,99,93,63],[98,122])  ==> err type_error(atomic,[91,97,45,99,93,63])
+wildcard_match([123,97,44,98,125,99],[98,99])  ==> err type_error(atomic,[123,97,44,98,125,99])
+wildcard_match([97],[98])  ==> err type_error(atomic,[97])
+sub_atom_icasechk('Hello World',_,world)  ==> 6 ; no
+file_name_extension(_,_,'a/b.pl')  ==> 'a/b' pl ; no
+file_name_extension(foo,pl,_)  ==> 'foo.pl' ; no
+file_name_extension('foo.pl',pl,_)  ==> 'foo.pl' ; no
+file_name_extension(_,pl,'foo.pl')  ==> foo ; no
+file_base_name('/a/b.c',_)  ==> 'b.c' ; no
+file_directory_name('/a/b.c',_)  ==> '/a' ; no
+is_absolute_file_name('/a')  ==> yes; no
+atomic_concat(a,1,_)  ==> a1 ; no
+concat_atom([a,b],_)  ==> ab ; no
+concat_atom([a,b],-,_)  ==> 'a-b' ; no
+prolog_flag(bounded,_)  ==> false ; no
+unify_with_occurs_check(_,_)  ==> A A ; no
+call_cleanup(true,write(c))  ==> cyes; no
+setup_call_catcher_cleanup(true,member(_,[1,2]),_,write(_))  ==> 1 A ; exit2 exit ; no
+setup_call_catcher_cleanup(true,member(_,[1,2]),_,write(_)),!  ==> !1 ! ; no
+setup_call_catcher_cleanup(true,fail,_,write(_))  ==> failno
+catch(setup_call_catcher_cleanup(true,throw(x),_,write(_)),_,true)  ==> exception(x)A ; no
+ignore(fail)  ==> yes; no
+once(member(_,[a,b]))  ==> a ; no
+open_string([97,98,10,99,100],_),read_line_to_string(_,_),read_line_to_codes(_,_),read_line_to_string(_,_),close(_)  ==> S "ab" [99,100] end_of_file ; no
+open_string([97,98,10,99,100],_),read_line_to_codes(_,_,[]),read_stream_to_codes(_,_),close(_)  ==> S [97,98,10] [99,100] ; no
+open_string([97,40,88,41,46,32,98,46],_),read_term(_,_,[]),read(_,_),read(_,_),close(_)  ==> S a(A) b end_of_file ; no
+open_string([104,101,108,108,111,32,119,111,114,108,100],_),read_string(_,5,_),read_string(_,[32],[],_,_),close(_)  ==> S "hello" 32 "" ; no
+open_string([97,98,99],_),read_string(_,_,_),close(_)  ==> S 3 "abc" ; no
+string_lines(_,[[97],[98]])  ==> err type_error(atomic,[97])
+string_lines([97,10,98,10],_)  ==> ["a","b"] ; no
+split_lines([97],_)  ==> err existence_error(procedure,split_lines/2)
+date_time_stamp(date(2020,1,2,3,4,5,0,-,-),_)  ==> 1577934245.0 ; no
+stamp_date_time(0,_,'UTC')  ==> date(1970,1,1,0,0,0.0,0,'UTC',-) ; no
+format_time(atom(_),'%Y-%m-%d %H:%M:%S',0)  ==> '1970-01-01 09:00:00' ; no
+day_of_the_week(date(2026,12,28),_)  ==> 1 ; no
+parse_time('2020-01-02',_)  ==> 1577923200.0 ; no
+parse_time('2020-01-02T03:04:05Z',_)  ==> 1577934245.0 ; no
+apply(format,[[126,119],[x]])  ==> xyes; no
+string_predicate(x)  ==> err existence_error(procedure,string_predicate/1)
+tnot(fail)  ==> err permission_error(tnot,non_tabled_procedure,fail/0)
+last([1,2,3],_)  ==> 3 ; no
+sumlist([1,2],_)  ==> 3 ; no

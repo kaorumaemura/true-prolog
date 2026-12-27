@@ -308,10 +308,10 @@ X #< Y :- X+1 #=< Y.
 X #> Y :- Y+1 #=< X.
 X in D :- dom_parse(D,D1), D1 = [_|_], fd_check(X), in_dom(X,D1), do_queue.
 fd_check(X) :- ( var(X) -> true ; integer(X) -> true ; throw(error(type_error(integer,X),_)) ).
-Xs ins D :- must_be(list,Xs), dom_parse(D,D1), ins_(Xs,D1), do_queue.
+Xs ins D :- '$must'(list,Xs), dom_parse(D,D1), ins_(Xs,D1), do_queue.
 ins_([],_).
 ins_([X|T],D) :- D = [_|_], fd_check(X), in_dom(X,D), ins_(T,D).
-fd_list(L) :- must_be(list,L), fd_checks(L).
+fd_list(L) :- '$must'(list,L), fd_checks(L).
 fd_checks([]).
 fd_checks([X|T]) :- fd_check(X), fd_checks(T).
 all_different(L) :- fd_list(L), post(alldiff(L),L,g).
@@ -319,7 +319,7 @@ all_distinct(L) :- fd_list(L), post(alldiff(L),L,g), post(distinct(L),L,o).
 sum(Vs,Op,E) :- fd_list(Vs), ones(Vs,Ts), op_lin(Op,Ts,E).
 ones([],[]).
 ones([X|T],[1*X|R]) :- ones(T,R).
-scalar_product(Cs,Vs,Op,E) :- must_be(list,Cs), fd_list(Vs), products(Cs,Vs,Ts), op_lin(Op,Ts,E).
+scalar_product(Cs,Vs,Op,E) :- '$must'(list,Cs), fd_list(Vs), products(Cs,Vs,Ts), op_lin(Op,Ts,E).
 products([],[],[]).
 products([C|Cs],[V|Vs],[C*V|T]) :- must_be(integer,C), products(Cs,Vs,T).
 op_lin(Op,_,_) :- var(Op), !, throw(error(instantiation_error,_)).
@@ -330,7 +330,7 @@ op_lin(#<,Ts,E) :- !, op_lin(#=<,Ts,E-1).
 op_lin(#>=,Ts,E) :- !, lin(E,-1,Ts,T,0,C), neg_terms(T,N), post_lin(=<,N,C).
 op_lin(#>,Ts,E) :- !, op_lin(#>=,Ts,E+1).
 op_lin(Op,_,_) :- throw(error(domain_error(scalar_product_relation,Op),_)).
-tuples_in(Tss,Rel) :- must_be(list,Tss), must_be(list,Rel), tuples_(Tss,Rel).
+tuples_in(Tss,Rel) :- '$must'(list,Tss), '$must'(list,Rel), tuples_(Tss,Rel).
 tuples_([],_).
 tuples_([T|Ts],Rel) :- fd_list(T), post(table(T,Rel),T,o), tuples_(Ts,Rel).
 element(I,L,V) :- fd_list(L), length(L,N), I in 1..N, ( ground(L) -> index(L,1,Ps), post(table([I,V],Ps),[I,V],o) ; elem(L,1,I,V) ).
@@ -339,7 +339,7 @@ index([X|T],N,[[N,X]|R]) :- N1 is N+1, index(T,N1,R).
 elem([],_,_,_).
 elem([X|T],N,I,V) :- I #= N #==> V #= X, N1 is N+1, elem(T,N1,I,V).
 global_cardinality(Vs,Ps) :- global_cardinality(Vs,Ps,[]).
-global_cardinality(Vs,Ps,_) :- fd_list(Vs), must_be(list,Ps), pairs_keys_values(Ps,Ks,Cs), sort(Ks,S), list_dom(S,D), ins_(Vs,D), do_queue, length(Vs,N), Cs ins 0..N, gcc(Ps,Vs), sum(Cs,#=,N).
+global_cardinality(Vs,Ps,_) :- fd_list(Vs), '$must'(list,Ps), pairs_keys_values(Ps,Ks,Cs), sort(Ks,S), list_dom(S,D), ins_(Vs,D), do_queue, length(Vs,N), Cs ins 0..N, gcc(Ps,Vs), sum(Cs,#=,N).
 gcc([],_).
 gcc([K-C|T],Vs) :- counts(Vs,K,Bs), sum(Bs,#=,C), gcc(T,Vs).
 counts([],_,[]).
@@ -350,7 +350,7 @@ no_self([V|T],I) :- V #\= I, I1 is I+1, no_self(T,I1).
 circ_check(I,N,T) :- ( I > N -> true ; arg(I,T,V), ( integer(V) -> walk(V,I,T,1,N) ; true ), I1 is I+1, circ_check(I1,N,T) ).	% no cycle shorter than N
 walk(V,S,T,K,N) :- ( V =:= S -> K =:= N ; K >= N -> true ; arg(V,T,W), ( integer(W) -> K1 is K+1, walk(W,S,T,K1,N) ; K1 is K+1, ( K1 < N -> neq(W,S) ; true ) ) ).
 cumulative(Ts) :- cumulative(Ts,[limit(1)]).
-cumulative(Ts,Os) :- must_be(list,Ts), ( memberchk(limit(L),Os) -> true ; L = 1 ), tasks(Ts), term_variables(Ts-L,Vs), post(cumul(Ts,L),Vs,b).
+cumulative(Ts,Os) :- '$must'(list,Ts), ( memberchk(limit(L),Os) -> true ; L = 1 ), tasks(Ts), term_variables(Ts-L,Vs), post(cumul(Ts,L),Vs,b).
 tasks([]).
 tasks([task(S,D,E,C,_)|T]) :- D #>= 0, C #>= 0, S+D #= E, tasks(T).
 cumul(Ts,L) :- bounds(L,_,M), parts(Ts,Ps), points(Ps,Qs), sort(Qs,Q1), cumul_points(Q1,Ps,M), cumul_tasks(Ts,Ps,Q1,Ps,M).
@@ -372,7 +372,7 @@ serial([]).
 serial([S-D|T]) :- D #>= 0, serial(T,S,D), serial(T).
 serial([],_,_).
 serial([S2-D2|T],S,D) :- S+D #=< S2 #\/ S2+D2 #=< S, serial(T,S,D).
-disjoint2(Rs) :- must_be(list,Rs), rects(Rs).
+disjoint2(Rs) :- '$must'(list,Rs), rects(Rs).
 rects([]).
 rects([R|T]) :- rects(T,R), rects(T).
 rects([],_).
@@ -443,7 +443,7 @@ all_defined([D|T],B0,B) :- bool([D,B0,B1],[[0,0,0],[0,1,0],[1,0,0],[1,1,1]]), al
 % ---- labeling
 indomain(X) :- label([X]).
 label(Vs) :- labeling([],Vs).
-labeling(Os,Vs) :- must_be(list,Os), must_be(list,Vs), lab_check(Vs), lab_opts(Os,leftmost,S,up,O,step,B,[],Ms), ( Ms == [] -> lab(Vs,S,O,B) ; reverse(Ms,M1), lab_opt(M1,Vs,S,O,B) ).
+labeling(Os,Vs) :- '$must'(list,Os), '$must'(list,Vs), lab_check(Vs), lab_opts(Os,leftmost,S,up,O,step,B,[],Ms), ( Ms == [] -> lab(Vs,S,O,B) ; reverse(Ms,M1), lab_opt(M1,Vs,S,O,B) ).
 lab_check([]).
 lab_check([V|T]) :- fd_check(V), ( integer(V) -> true ; bounds(V,L,H), integer(L), integer(H) -> true ; throw(error(instantiation_error,_)) ), lab_check(T).
 lab_opts([],S,S,O,O,B,B,M,M).
