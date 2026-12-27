@@ -1,0 +1,605 @@
+_=f(_,_,_)  ==> f(A,B,A) A B ; no
+f(_,b)=f(a,_)  ==> a b ; no
+_=1,(_==1->_=a;_=b)  ==> 1 a ; no
+member(_,[1,2,3]),_>1->true;_=none  ==> 2 ; no
+member(_,[1,2,3])*->true;_=none  ==> 1 ; 2 ; 3 ; no
+fail*->true;_=none  ==> none ; no
+\+member(4,[1,2,3])  ==> yes; no
+\+member(1,[1,2,3])  ==> no
+member(_,[1,2,3]),!  ==> 1 ; no
+call((member(_,[1,2,3]),!))  ==> 1 ; no
+_=1;_=2;_=3  ==> 1 ; 2 ; 3 ; no
+_=(member(_,[1,2]),_=_),call(_)  ==> member(1,[1,2]),1=1 1 1 ; member(2,[1,2]),2=2 2 2 ; no
+call(_)  ==> err instantiation_error
+call(1)  ==> err type_error(callable,1)
+call((fail,1))  ==> err type_error(callable,(fail,1))
+call((write(a),1))  ==> err type_error(callable,(write(a),1))
+call((foo:-bar))  ==> err existence_error(procedure,(:-)/2)
+call(f(_,_))  ==> err existence_error(procedure,f/2)
+forall(member(_,[1,2]),_>0)  ==> A ; no
+once(member(_,[1,2]))  ==> 1 ; no
+catch(throw(a),_,true)  ==> a ; no
+catch(throw(f(_)),_,true)  ==> A f(B) ; no
+throw(_)  ==> err instantiation_error
+throw(my)  ==> ball my
+catch(member(_,[1,2,3]),_,true)  ==> 1 ; 2 ; 3 ; no
+catch(atom_length(_,_),error(_,_),true)  ==> A instantiation_error ; no
+findall(_-_,(member(_,[1,2]),member(_,[a,b])),_)  ==> A B [1-a,1-b,2-a,2-b] ; no
+findall(_,member(_,[]),_)  ==> A [] ; no
+findall(_,_,_)  ==> err instantiation_error
+findall(_,4,_)  ==> err type_error(callable,4)
+findall(_,member(_,[1,2]),[_|_])  ==> A 1 [2] ; no
+findall(_,member(_,[1,2]),[_|b])  ==> err type_error(list,[A|b])
+bagof(_,member(_-_,[1-a,2-b,3-a]),_)  ==> A a [1,3] ; A b [2] ; no
+bagof(_,_^member(_-_,[1-a,2-b,3-a]),_)  ==> A B [1,2,3] ; no
+bagof(_,member(_,[]),_)  ==> no
+setof(_,member(_,[c,a,b,a]),_)  ==> A [a,b,c] ; no
+setof(_-_,member(_-_,[2-a,1-b]),_)  ==> A B [1-b,2-a] ; no
+bagof(_,member(_-_,[1-_,2-_]),_)  ==> A B B C [1] ; A B C B [2] ; no
+bagof(_,_,_)  ==> err instantiation_error
+bagof(_,1,_)  ==> err type_error(callable,1)
+setof(_,member(_,[_,_,f(_),f(_)]),_)  ==> A B C [B,C,f(B),f(C)] ; no
+bagof(f(_,_),(_=a;_=b),_)  ==> A B [f(a,C),f(D,b)] ; no
+functor(foo(a,b),_,_)  ==> foo 2 ; no
+functor(_,foo,3)  ==> foo(A,B,C) ; no
+functor(_,foo,0)  ==> foo ; no
+functor(_,1.5,0)  ==> 1.5 ; no
+functor(_,1.5,1)  ==> err type_error(atom,1.5)
+functor(_,foo(a),1)  ==> err type_error(atomic,foo(a))
+functor(_,foo,-1)  ==> err domain_error(not_less_than_zero,-1)
+functor(_,_,3)  ==> err instantiation_error
+functor(_,foo,_)  ==> err instantiation_error
+functor([a],_,_)  ==> '.' 2 ; no
+functor(_,'.',2)  ==> [A|B] ; no
+functor([],_,_)  ==> [] 0 ; no
+functor(_,1.5,x)  ==> err type_error(integer,x)
+arg(1,f(a,b),_)  ==> a ; no
+arg(_,f(a,b),_)  ==> 1 a ; 2 b ; no
+arg(3,f(a,b),_)  ==> no
+arg(0,f(a,b),_)  ==> no
+arg(-1,f(a,b),_)  ==> err domain_error(not_less_than_zero,-1)
+arg(_,_,_)  ==> err instantiation_error
+arg(1,3,_)  ==> err type_error(compound,3)
+arg(a,f(a),_)  ==> err type_error(integer,a)
+arg(_,f(a,b,a),a)  ==> 1 ; 3 ; no
+f(a,b)=.._  ==> [f,a,b] ; no
+_=..[foo,1,2]  ==> foo(1,2) ; no
+_=..[foo]  ==> foo ; no
+_=..[1]  ==> 1 ; no
+_=..[1,2]  ==> err type_error(atom,1)
+_=..[f(a),2]  ==> err type_error(atomic,f(a))
+_=.._  ==> err instantiation_error
+_=..[_]  ==> err instantiation_error
+_=..[_,b]  ==> err instantiation_error
+_=..[a|b]  ==> err type_error(list,[a|b])
+_=..[]  ==> err domain_error(non_empty_list,[])
+_=..[a|_]  ==> err instantiation_error
+[a,b]=.._  ==> ['.',a,[b]] ; no
+copy_term(f(_,_,_),_)  ==> A B f(C,D,C) ; no
+copy_term(_,_)  ==> A B ; no
+copy_term(a,b)  ==> no
+_ is 1+2*3  ==> 7 ; no
+_ is 7//2  ==> 3 ; no
+_ is -7//2  ==> -3 ; no
+_ is -7 mod 3  ==> 2 ; no
+_ is -7 rem 3  ==> -1 ; no
+_ is -7 div 3  ==> -3 ; no
+_ is 7/2  ==> 3.5 ; no
+_ is 6/2  ==> 3 ; no
+_ is 7.0/2  ==> 3.5 ; no
+_ is 2**3  ==> 8 ; no
+_ is 2** -1  ==> 0.5 ; no
+_ is 2^ -1  ==> err type_error(float,2)
+_ is 1^ -1  ==> 1 ; no
+_ is 0^0  ==> 1 ; no
+_ is 0.0**0  ==> 1.0 ; no
+_ is 2**3.0  ==> 8.0 ; no
+_ is 2^100  ==> 1267650600228229401496703205376 ; no
+'$err'(syntax_error(operator_expected))  ==> syntax
+_ is foo  ==> err type_error(evaluable,foo/0)
+_ is foo+1  ==> err type_error(evaluable,foo/0)
+_ is foo(1)  ==> err type_error(evaluable,foo/1)
+_ is _+1  ==> err instantiation_error
+_ is 1/0  ==> err evaluation_error(zero_divisor)
+_ is 1.0/0  ==> err evaluation_error(zero_divisor)
+_ is 1/0.0  ==> err evaluation_error(zero_divisor)
+_ is 1 mod 0  ==> err evaluation_error(zero_divisor)
+_ is 1//0  ==> err evaluation_error(zero_divisor)
+_ is a  ==> err type_error(evaluable,a/0)
+_ is [97]  ==> 97 ; no
+_ is [1]  ==> 1 ; no
+_ is [1,2]  ==> err type_error(evaluable,[1,2])
+_ is 5 rdiv 2  ==> err type_error(evaluable,(rdiv)/2)
+_ is 5.0 mod 2  ==> err type_error(integer,5.0)
+_ is 5<<2  ==> 20 ; no
+_ is 5/\3  ==> 1 ; no
+_ is 5\/3  ==> 7 ; no
+_ is 5 xor 3  ==> 6 ; no
+_ is \5  ==> -6 ; no
+_ is max(1,2.0)  ==> 2.0 ; no
+_ is max(2,2.0)  ==> 2 ; no
+_ is min(1,2.0)  ==> 1 ; no
+_ is abs(-5)  ==> 5 ; no
+_ is sign(-5)  ==> -1 ; no
+_ is sign(-5.0)  ==> -1.0 ; no
+_ is gcd(12,18)  ==> 6 ; no
+_ is sqrt(4)  ==> 2.0 ; no
+_ is sqrt(-1)  ==> err evaluation_error(undefined)
+_ is log(0)  ==> err evaluation_error(undefined)
+_ is log(2.718281828459045)  ==> 1.0 ; no
+_ is exp(1)  ==> 2.718281828459045 ; no
+_ is sin(0)  ==> 0.0 ; no
+_ is atan2(1,1)  ==> 0.7853981633974483 ; no
+_ is atan(1,1)  ==> 0.7853981633974483 ; no
+_ is acos(2)  ==> err evaluation_error(undefined)
+_ is truncate(3.7)  ==> 3 ; no
+_ is integer(2.5)  ==> 3 ; no
+_ is integer(-2.5)  ==> -3 ; no
+_ is round(2.5)  ==> 3 ; no
+_ is ceiling(2.1)  ==> 3 ; no
+_ is floor(-2.1)  ==> -3 ; no
+_ is float(3)  ==> 3.0 ; no
+_ is float_integer_part(3.7)  ==> 3.0 ; no
+_ is float_fractional_part(-3.5)  ==> -0.5 ; no
+_ is truncate(1.0e20)  ==> 100000000000000000000 ; no
+_ is pi  ==> 3.141592653589793 ; no
+_ is e  ==> 2.718281828459045 ; no
+_ is cot(1.0)  ==> err type_error(evaluable,cot/1)
+_ is msb(1000)  ==> 9 ; no
+_ is 9223372036854775807+1  ==> 9223372036854775808 ; no
+_ is -9223372036854775808-1  ==> -9223372036854775809 ; no
+_ is 1152921504606846975+1  ==> 1152921504606846976 ; no
+_ is -1152921504606846976-1  ==> -1152921504606846977 ; no
+_ is 4611686018427387904*2  ==> 9223372036854775808 ; no
+_ is 3037000500*3037000500  ==> 9223372037000250000 ; no
+_ is 123456789012345678901234567890*987654321098765432109876543210  ==> 121932631137021795226185032733622923332237463801111263526900 ; no
+_ is 123456789012345678901234567890//987654321  ==> 124999998873437499901 ; no
+_ is 123456789012345678901234567890 mod 987654321  ==> 574845669 ; no
+_ is - -9223372036854775808  ==> 9223372036854775808 ; no
+_ is 100000000000000000000-99999999999999999999  ==> 1 ; no
+_ is 10000000000.0  ==> 10000000000.0 ; no
+_ is 1.0e15  ==> 1.0e15 ; no
+_ is 100000000000000.0  ==> 100000000000000.0 ; no
+_ is 1.0e16  ==> 1.0e16 ; no
+_ is 1.0e-5  ==> 1.0e-5 ; no
+_ is 0.0001  ==> 0.0001 ; no
+'$err'(syntax_error(end_of_clause_expected))  ==> syntax
+_ is 123456789.0*10  ==> 1234567890.0 ; no
+_ is 0.1+0.2  ==> 0.30000000000000004 ; no
+_ is 1.0e100  ==> 1.0e100 ; no
+_ is 1.5e300*1.5e300  ==> err evaluation_error(float_overflow)
+_ is -0.0  ==> -0.0 ; no
+1=:=1.0  ==> yes; no
+1==1.0  ==> no
+1=\=2  ==> yes; no
+1<a  ==> err type_error(evaluable,a/0)
+1<2  ==> yes; no
+2=<1  ==> no
+100000000000000000000>1.0e19  ==> yes; no
+9007199254740993=:=9007199254740992.0  ==> no
+9007199254740993>9007199254740992.0  ==> yes; no
+compare(_,1,1.0)  ==> > ; no
+compare(_,1.0,1)  ==> < ; no
+compare(_,1,2)  ==> < ; no
+compare(_,f(a),g)  ==> > ; no
+compare(_,a,[97])  ==> < ; no
+compare(_,f(a,b),g(a))  ==> > ; no
+compare(_,g(a),f(b))  ==> > ; no
+compare(x,1,2)  ==> err domain_error(order,x)
+compare(1,1,2)  ==> err type_error(atom,1)
+msort([b,a,1,2.0,f(x),_,[97,98,99],c,a,1.0,1],_)  ==> A [A,1.0,1,1,2.0,a,a,b,c,f(x),[97,98,99]] ; no
+sort([b,a,c,a,_],_)  ==> A [A,a,b,c] ; no
+sort(0,@>=,[1,3,2,3],_)  ==> [3,3,2,1] ; no
+sort(1,@<,[f(2,a),f(1,b),f(2,c)],_)  ==> [f(1,b),f(2,a)] ; no
+sort(1,@=<,[f(2,a),f(1,b),f(2,c)],_)  ==> [f(1,b),f(2,a),f(2,c)] ; no
+sort(a,_)  ==> err type_error(list,a)
+sort([a|_],_)  ==> err instantiation_error
+sort([b,a],[_|_])  ==> a [b] ; no
+keysort([b-1,a-2,b-0,a-1],_)  ==> [a-2,a-1,b-1,b-0] ; no
+keysort([a],_)  ==> err type_error(pair,a)
+keysort([_],_)  ==> err instantiation_error
+keysort(_,_)  ==> err instantiation_error
+predsort(compare,[c,a,b,a],_)  ==> [a,b,c] ; no
+atom_length(abc,_)  ==> 3 ; no
+atom_length(日本語,_)  ==> 3 ; no
+atom_length(123,_)  ==> 3 ; no
+atom_length(f(a),_)  ==> err type_error(atomic,f(a))
+atom_length(_,_)  ==> err instantiation_error
+atom_length(abc,foo)  ==> err type_error(integer,foo)
+atom_length(abc,-1)  ==> err domain_error(not_less_than_zero,-1)
+atom_length('',_)  ==> 0 ; no
+atom_concat(abc,def,_)  ==> abcdef ; no
+atom_concat(_,def,abcdef)  ==> abc ; no
+atom_concat(abc,_,abcdef)  ==> def ; no
+atom_concat(_,_,abc)  ==> '' abc ; a bc ; ab c ; abc '' ; no
+atom_concat(_,_,_)  ==> err instantiation_error
+atom_concat(a,_,_)  ==> err instantiation_error
+atom_concat(1,2,_)  ==> '12' ; no
+atom_concat(f(a),b,_)  ==> err type_error(atomic,f(a))
+sub_atom(abc,_,1,_,_)  ==> 0 2 a ; 1 1 b ; 2 0 c ; no
+sub_atom(abc,_,_,0,_)  ==> 0 3 abc ; 1 2 bc ; 2 1 c ; 3 0 '' ; no
+sub_atom(abcab,_,_,_,ab)  ==> 0 2 3 ; 3 2 0 ; no
+sub_atom(abc,1,_,_,_)  ==> 0 2 '' ; 1 1 b ; 2 0 bc ; no
+sub_atom(abc,1,1,_,_)  ==> 1 b ; no
+sub_atom(ab,_,_,_,_)  ==> 0 0 2 '' ; 0 1 1 a ; 0 2 0 ab ; 1 0 1 '' ; 1 1 0 b ; 2 0 0 '' ; 
+sub_atom(_,_,1,_,_)  ==> err instantiation_error
+sub_atom(abc,_,1,_,1)  ==> err type_error(atom,1)
+sub_atom(abc,a,1,_,_)  ==> err type_error(integer,a)
+sub_atom(abc,4,_,_,_)  ==> no
+sub_atom(abc,_,2,0,_)  ==> 1 bc ; no
+sub_atom(日本語,_,1,_,本)  ==> 1 1 ; no
+sub_atom(aaa,_,_,_,aa)  ==> 0 2 1 ; 1 2 0 ; no
+atom_codes(abc,_)  ==> [97,98,99] ; no
+atom_codes(_,[97,98,99])  ==> abc ; no
+atom_codes(_,[a,b])  ==> ab ; no
+atom_codes(_,_)  ==> err instantiation_error
+atom_codes(_,[a|_])  ==> err instantiation_error
+atom_codes(123,_)  ==> [49,50,51] ; no
+atom_codes([],_)  ==> [91,93] ; no
+atom_chars(abc,_)  ==> [a,b,c] ; no
+atom_chars(_,[a,b,c])  ==> abc ; no
+atom_chars(_,['1','2'])  ==> '12' ; no
+atom_chars(_,[a,f(b)])  ==> err type_error(character,f(b))
+atom_chars(_,[a,_])  ==> err instantiation_error
+char_code(_,97)  ==> a ; no
+char_code(a,_)  ==> 97 ; no
+char_code(_,_)  ==> err instantiation_error
+char_code(ab,_)  ==> err type_error(character,ab)
+number_codes(_,[49,50])  ==> 12 ; no
+number_codes(_,[32,49,50])  ==> 12 ; no
+number_codes(_,[49,50,32])  ==> err syntax_error(illegal_number)
+number_codes(_,[102,111,111])  ==> err syntax_error(illegal_number)
+number_codes(_,[48,120,49,70])  ==> 31 ; no
+number_codes(_,[48,39,97])  ==> 97 ; no
+number_codes(_,[45,49,50])  ==> -12 ; no
+number_codes(_,[45,32,49,50])  ==> err syntax_error(illegal_number)
+number_codes(_,[49,46,53,101,51])  ==> 1500.0 ; no
+number_codes(123,_)  ==> [49,50,51] ; no
+number_chars(_,['1','2'])  ==> 12 ; no
+number_chars(_,['1',a])  ==> err syntax_error(illegal_number)
+number_chars(_,['1',_])  ==> err instantiation_error
+number_chars(_,_)  ==> err instantiation_error
+number_chars(a,_)  ==> err type_error(number,a)
+number_chars(12,['1','2'])  ==> yes; no
+number_chars(_,['0',b,'1','0'])  ==> 2 ; no
+atom_number('12',_)  ==> 12 ; no
+atom_number(foo,_)  ==> no
+atom_number(_,12)  ==> '12' ; no
+atom_number('0x1f',_)  ==> 31 ; no
+upcase_atom('hello world',_)  ==> 'HELLO WORLD' ; no
+atomic_list_concat([a,1,b],_)  ==> a1b ; no
+atomic_list_concat([a,b,c],-,_)  ==> 'a-b-c' ; no
+atomic_list_concat(_,-,'a-b-c')  ==> [a,b,c] ; no
+atomic_list_concat([a,_],_)  ==> err instantiation_error
+term_to_atom(f(_,y,[115]),_)  ==> A 'f(_,y,[115])' ; no
+term_to_atom(_,'foo(A,B,A)')  ==> foo(A,B,A) ; no
+length([a,b],_)  ==> 2 ; no
+length(_,2)  ==> [A,B] ; no
+length(_,_)  ==> [] 0 ; [A] 1 ; [A,B] 2 ; [A,B,C] 3 ; [A,B,C,D] 4 ; [A,B,C,D,E] 5 ; 
+length([a|_],3)  ==> [A,B] ; no
+length([a,b|_],1)  ==> no
+length(a,_)  ==> err type_error(list,a)
+length([a|b],_)  ==> err type_error(list,[a|b])
+length(_,-1)  ==> err domain_error(not_less_than_zero,-1)
+length(_,a)  ==> err type_error(integer,a)
+length([a,b],3)  ==> no
+append(_,_,[a,b])  ==> [] [a,b] ; [a] [b] ; [a,b] [] ; no
+append([a],[b],_)  ==> [a,b] ; no
+append([[a],[b,c],[]],_)  ==> [a,b,c] ; no
+reverse([a,b,c],_)  ==> [c,b,a] ; no
+nth0(1,[a,b,c],_)  ==> b ; no
+nth1(_,[a,b,c],b)  ==> 2 ; no
+nth1(_,[a,b,c],_)  ==> 1 a ; 2 b ; 3 c ; no
+last([a,b,c],_)  ==> c ; no
+sum_list([1,2.5,3],_)  ==> 6.5 ; no
+max_list([1,5,3],_)  ==> 5 ; no
+numlist(1,5,_)  ==> [1,2,3,4,5] ; no
+select(_,[a,b,c],_)  ==> a [b,c] ; b [a,c] ; c [a,b] ; no
+permutation([a,b,c],_)  ==> [a,b,c] ; [a,c,b] ; [b,a,c] ; [b,c,a] ; [c,a,b] ; [c,b,a] ; 
+delete([a,b,a,c],a,_)  ==> [b,c] ; no
+subtract([a,b,c],[b],_)  ==> [a,c] ; no
+memberchk(_,[a,b])  ==> a ; no
+between(1,3,_)  ==> 1 ; 2 ; 3 ; no
+between(1,inf,_)  ==> 1 ; 2 ; 3 ; 4 ; 5 ; 6 ; 
+between(3,1,_)  ==> no
+between(1,a,_)  ==> err type_error(integer,a)
+between(1,3,2)  ==> yes; no
+succ(_,4)  ==> 3 ; no
+succ(3,_)  ==> 4 ; no
+succ(_,0)  ==> no
+succ(_,_)  ==> err instantiation_error
+maplist(atom_length,[a,bb,ccc],_)  ==> [1,2,3] ; no
+maplist(=(_),[a,a])  ==> a ; no
+assertz(foo1(1)),assertz(foo1(2)),foo1(_)  ==> 1 ; 2 ; no
+asserta(foo1(0)),foo1(_)  ==> 0 ; 1 ; 2 ; no
+retract(foo1(1)),findall(_,foo1(_),_)  ==> A [0,2] ; no
+retract(foo1(_))  ==> 0 ; 2 ; no
+foo1(_)  ==> no
+assertz((foo2(_):-_>1,!)),clause(foo2(_),_)  ==> A B B>1,! ; no
+assertz(foo)  ==> yes; no
+assertz((foo:-4))  ==> err type_error(callable,4)
+assertz((foo:-_)),clause(foo,_)  ==> A true ; A B ; no
+assertz((4:-a))  ==> err type_error(callable,4)
+assertz(_)  ==> err instantiation_error
+assertz((atom(_):-true))  ==> err permission_error(modify,static_procedure,atom/1)
+clause(_,_)  ==> err instantiation_error
+clause(4,_)  ==> err type_error(callable,4)
+clause(atom(_),_)  ==> err permission_error(access,private_procedure,atom/1)
+clause(f(_),5)  ==> err type_error(callable,5)
+clause(nonexist(_),_)  ==> no
+retract((atom(_):-true))  ==> err permission_error(modify,static_procedure,atom/1)
+retract((x:-in_win(_)))  ==> no
+abolish(foo/a)  ==> err type_error(integer,a)
+abolish(foo/ -1)  ==> err domain_error(not_less_than_zero,-1)
+abolish(atom/1)  ==> err permission_error(modify,static_procedure,atom/1)
+abolish(_)  ==> err instantiation_error
+abolish(foo)  ==> err type_error(predicate_indicator,foo)
+retractall(foo9(_)),foo9(_)  ==> no
+undefined_pred_x(1)  ==> err existence_error(procedure,undefined_pred_x/1)
+assertz(lv(1)),assertz(lv(2)),lv(_),_ is _+10,assertz(lv(_))  ==> 1 11 ; 2 12 ; no
+_='hello world'  ==> 'hello world' ; no
+_=[]  ==> [] ; no
+_=[]  ==> [] ; no
+_={}  ==> {} ; no
+_={a,b}  ==> {a,b} ; no
+_='\n'  ==> '\n' ; no
+_='don\'t'  ==> 'don\'t' ; no
+_=[97,98,99]  ==> [97,98,99] ; no
+_=97  ==> 97 ; no
+_=32  ==> 32 ; no
+_=39  ==> 39 ; no
+_=31  ==> 31 ; no
+_=5  ==> 5 ; no
+_=15  ==> 15 ; no
+'$err'(syntax_error(operator_expected))  ==> syntax
+_=[97,98,99]  ==> [97,98,99] ; no
+_=ab  ==> ab ; no
+_=[97,65,98]  ==> [97,65,98] ; no
+_=a:b:c  ==> a:b:c ; no
+_=(a:-b,c;d->e)  ==> a:-b,c;d->e ; no
+_=[a|b]  ==> [a|b] ; no
+_= - 1  ==> - 1 ; no
+_= - 1  ==> - 1 ; no
+_= -1  ==> -1 ; no
+_= - - 1  ==> - - 1 ; no
+_= - -1  ==> - -1 ; no
+_= -a  ==> -a ; no
+_= - -a  ==> - -a ; no
+_=1- -1  ==> 1- -1 ; no
+_=1- -1  ==> 1- -1 ; no
+_=a- -b  ==> a- -b ; no
+'$err'(syntax_error(operator_expected))  ==> syntax
+'$err'(syntax_error(operator_expected))  ==> syntax
+'$err'(syntax_error(operator_expected))  ==> syntax
+_=(a,b)  ==> a,b ; no
+_=f((a,b))  ==> f((a,b)) ; no
+_=f((a:-b))  ==> f((a:-b)) ; no
+_=[(a,b)]  ==> [(a,b)] ; no
+_=[a=b,(c:-d)]  ==> [a=b,(c:-d)] ; no
+_=1+2+3  ==> 1+2+3 ; no
+_=1+(2+3)  ==> 1+(2+3) ; no
+'$err'(syntax_error(operator_expected))  ==> syntax
+'$err'(syntax_error(operator_expected))  ==> syntax
+_=2^3^4  ==> 2^3^4 ; no
+_=(2^3)^4  ==> (2^3)^4 ; no
+_=(- 2)^2  ==> (- 2)^2 ; no
+_= -2^2  ==> -2^2 ; no
+_= -2^2  ==> -2^2 ; no
+_=1.0  ==> 1.0 ; no
+_=10000000000.0  ==> 10000000000.0 ; no
+_=123456789012345678901234567890  ==> 123456789012345678901234567890 ; no
+_=f(+)  ==> f(+) ; no
+_=f(+,-)  ==> f(+,-) ; no
+_=[+]  ==> [+] ; no
+_=(+)  ==> + ; no
+_=(+)+(+)  ==> (+)+(+) ; no
+_=f(:-)  ==> f(:-) ; no
+_=(:-)  ==> :- ; no
+_=[:-]  ==> [:-] ; no
+_=(:-a)  ==> :-a ; no
+_=(a:-(:-))  ==> a:-(:-) ; no
+_=f(;)  ==> f(;) ; no
+_=(a;b)  ==> a;b ; no
+_=(a|b)  ==> a|b ; no
+_=(a|b)  ==> a|b ; no
+_=f(',')  ==> f(',') ; no
+_=(',')  ==> ',' ; no
+_=f(',','|',;,!,[],{})  ==> f(',','|',;,!,[],{}) ; no
+_=!  ==> ! ; no
+_=f(!)  ==> f(!) ; no
+_=(a:-!)  ==> a:-! ; no
+_='X'  ==> 'X' ; no
+_='_a'  ==> '_a' ; no
+_=aB1  ==> aB1 ; no
+_=é  ==> é ; no
+_=é  ==> é ; no
+_=日本  ==> 日本 ; no
+_=B  ==> B ; no
+_=B1  ==> B1 ; no
+_='$VAR'(x)  ==> '$VAR'(x) ; no
+_='$VAR'(-1)  ==> '$VAR'(-1) ; no
+_=(*)  ==> * ; no
+_=(dynamic)  ==> dynamic ; no
+_=(dynamic a)  ==> dynamic a ; no
+_=[dynamic]  ==> [dynamic] ; no
+_=f(dynamic,is)  ==> f(dynamic,is) ; no
+_=(is)  ==> is ; no
+_=(a is b)  ==> a is b ; no
+_=is(a)  ==> is(a) ; no
+_=(-)  ==> - ; no
+_=[-]  ==> [-] ; no
+_= - (-)  ==> - (-) ; no
+_= \ (-)  ==> \ (-) ; no
+_= -a  ==> -a ; no
+_= - (-)  ==> - (-) ; no
+'$err'(syntax_error(operator_expected))  ==> syntax
+'$err'(syntax_error(operator_expected))  ==> syntax
+'$err'(syntax_error(cannot_start_term))  ==> syntax
+'$err'(syntax_error(operator_expected))  ==> syntax
+'$err'(syntax_error(illegal_start_of_term))  ==> syntax
+'$err'(syntax_error(operator_expected))  ==> syntax
+'$err'(syntax_error(illegal_start_of_term))  ==> syntax
+'$err'(syntax_error(illegal_start_of_term))  ==> syntax
+'$err'(syntax_error(newline_in_quoted))  ==> syntax
+'$err'(syntax_error(undefined_char_escape))  ==> syntax
+'$err'(syntax_error(operator_expected))  ==> syntax
+'$err'(syntax_error(operator_expected))  ==> syntax
+_=p:-q  ==> err existence_error(procedure,(:-)/2)
+'$err'(syntax_error(illegal_start_of_term))  ==> syntax
+_={-}  ==> {-} ; no
+_={-a}  ==> {-a} ; no
+_= -{a}  ==> -{a} ; no
+_= -[a]  ==> -[a] ; no
+_= - 1+2  ==> - 1+2 ; no
+_=1-(2-3)  ==> 1-(2-3) ; no
+_=a*(b+c)*d  ==> a*(b+c)*d ; no
+_=a*b*(c*d)  ==> a*b*(c*d) ; no
+_= - 3*2  ==> - 3*2 ; no
+_= -a*2  ==> -a*2 ; no
+_= - (a*2)  ==> - (a*2) ; no
+_= - (a+2)  ==> - (a+2) ; no
+_= @(a)  ==> @(a) ; no
+_=f(a:b)  ==> f(a:b) ; no
+_=(a->b;c)  ==> a->b;c ; no
+_=((a->b)->c)  ==> (a->b)->c ; no
+_=((a,b),c)  ==> (a,b),c ; no
+_=((a:-b):-c)  ==> (a:-b):-c ; no
+'$err'(syntax_error(operator_expected))  ==> syntax
+_= \ \a  ==> \ \a ; no
+_='a b'(c)  ==> 'a b'(c) ; no
+_='a b'+c  ==> 'a b'+c ; no
+_=[](a)  ==> [](a) ; no
+_={a}  ==> {a} ; no
+_={}(a,b)  ==> {}(a,b) ; no
+'$err'(syntax_error(operator_expected))  ==> syntax
+'$err'(syntax_error(illegal_start_of_term))  ==> syntax
+'$err'(syntax_error(illegal_start_of_term))  ==> syntax
+'$err'(syntax_error(cannot_start_term))  ==> syntax
+'$err'(syntax_error(operator_expected))  ==> syntax
+'$err'(syntax_error(cannot_start_term))  ==> syntax
+op(1201,xfx,a)  ==> err domain_error(operator_priority,1201)
+op(_,xfx,a)  ==> err instantiation_error
+op(700,foo,a)  ==> err domain_error(operator_specifier,foo)
+op(700,xfx,_)  ==> err instantiation_error
+op(700,xfx,',')  ==> err permission_error(modify,operator,',')
+op(700,xfx,'|')  ==> err permission_error(create,operator,'|')
+op(700,xfx,[])  ==> err permission_error(create,operator,[])
+op(700,xfx,[a,b|c])  ==> err type_error(list,c)
+op(-1,xfx,a)  ==> err domain_error(operator_priority,-1)
+op(a,xfx,a)  ==> err type_error(integer,a)
+op(0,xfx,===>),_=1  ==> 1 ; no
+current_op(_,xfx,is)  ==> 700 ; no
+current_op(_,_,-)  ==> 500 yfx ; 200 fy ; no
+current_op(1201,_,_)  ==> err domain_error(operator_priority,1201)
+current_op(_,foo,_)  ==> err domain_error(operator_specifier,foo)
+current_op(_,_,1)  ==> err type_error(atom,1)
+writeq(f(_,_,_)),fail  ==> f(_,_,_)no
+print([a,'B']),fail  ==> [a,'B']no
+write('B'),fail  ==> Bno
+write_canonical([a,'B',[115]]),fail  ==> [a,'B',[115]]no
+write_term(f(_,'A',1+2),[quoted(true),ignore_ops(true)]),fail  ==> f(_,'A',+(1,2))no
+write_term([1,2],[quoted(foo)])  ==> err domain_error(write_option,quoted(foo))
+write_term(a,[foo])  ==> err domain_error(write_option,foo)
+write_term(a,_)  ==> err instantiation_error
+writeq(- 1),fail  ==> - 1no
+writeq(- 1.5),fail  ==> - 1.5no
+writeq(1- -1),fail  ==> 1- -1no
+writeq(2- - 1),fail  ==> 2- - 1no
+writeq(- - 1),fail  ==> - - 1no
+writeq([((a):-(b)),(c,d)]),fail  ==> [((a):-(b)),(c,d)]no
+writeq('/*'),fail  ==> '/*'no
+writeq(//),fail  ==> //no
+writeq(f(',',((a),(b)))),fail  ==> f(',',((a),(b)))no
+writeq('\t'),fail  ==> '\t'no
+writeq('a\\b'),fail  ==> 'a\\b'no
+writeq(''),fail  ==> ''no
+writeq({(a):-(b)}),fail  ==> {(a):-(b)}no
+writeq(- - (a)),fail  ==> - - (a)no
+writeq(\+ ((a):-(b))),fail  ==> \+ ((a):-(b))no
+writeq(1.0e-10),fail  ==> 1.0e-10no
+format([126,119,32,126,113,32,126,97,126,110],[a,'B',c]),fail  ==> a 'B' c
+no
+format([126,100,32,126,68],[1234567,1234567]),fail  ==> 1234567 1,234,567no
+format([126,50,100],[1234]),fail  ==> 12.34no
+format([126,52,102,32,126,50,101,32,126,103],[3.14159,1234.5,0.1]),fail  ==> 3.1416 1.23e+03 0.1no
+format([126,115],[[97,98,99]]),fail  ==> abcno
+format([126,97,126,116,126,50,48,124,126,119],[abc,def]),fail  ==> abcdefno
+format([126,116,126,119,126,49,48,124,126,119],[abc,def]),fail  ==> abcdefno
+format([126,116,126,100,126,54,124,126,116,126,100,126,49,50,124],[12,345]),fail  ==> 12345no
+format([126,96,45,116,126,51,48,124],[]),fail  ==> no
+format([126,99,126,99],[104,105]),fail  ==> hino
+format([126,56,124,97,98,99,126,105,126,119],[a,b]),fail  ==> abcbno
+format([126,101],[a])  ==> err type_error(evaluable,(a)/0)
+format([126,119],[])  ==> err format('not enough arguments')
+format([126,119],[a,b])  ==> err format('too many arguments')
+format([126,116,126,119,126,116,126,49,49,124],[abc]),fail  ==> abcno
+format([126,114],[10])  ==> err format('no radix')
+format([126,56,114,32,126,49,54,114,32,126,49,54,82],[10,255,255]),fail  ==> 12 ff FFno
+format([110,111,32,97,114,103,115]),fail  ==> no argsno
+format(abc,x)  ==> err format('too many arguments')
+format([126,119],x),fail  ==> xno
+format([126,112],['A']),fail  ==> 'A'no
+format(atom(_),[126,119,45,126,119],[a,b])  ==> 'a-b' ; no
+with_output_to(atom(_),write(abc))  ==> abc ; no
+phrase(([a],[b]),_)  ==> [a,b] ; no
+phrase([a],[a,b],_)  ==> [b] ; no
+phrase(_,[a])  ==> err instantiation_error
+phrase(([a];[b]),_)  ==> [a] ; [b] ; no
+phrase((\+[a],[b]),[b])  ==> yes; no
+phrase({fail},_)  ==> no
+phrase(1,[a])  ==> err type_error(callable,1)
+phrase([a],b)  ==> err type_error(list,b)
+number_vars(_)  ==> err existence_error(procedure,number_vars/1)
+numbervars(f(_,_),0,_)  ==> A B 2 ; no
+term_variables(f(_,g(_),_),_)  ==> A B [A,B] ; no
+term_variables(f(_,_),[a|_])  ==> a A [A] ; no
+ground(f(a))  ==> yes; no
+ground(f(_))  ==> no
+_@<_  ==> A B ; no
+unify_with_occurs_check(_,f(_))  ==> no
+unify_with_occurs_check(f(_,_),f(_,a))  ==> a a ; no
+f(_)\=f(a)  ==> no
+(a)\=(b)  ==> yes; no
+f(_,_)=@=f(_,_)  ==> A B C D ; no
+f(_,_)=@=f(_,_)  ==> no
+f(_,_,_)=@=f(_,_,_)  ==> A B ; no
+is_list([a|_])  ==> no
+is_list([a])  ==> yes; no
+callable(f(_))  ==> A ; no
+callable(1)  ==> no
+atomic([97])  ==> no
+current_prolog_flag(bounded,_)  ==> false ; no
+current_prolog_flag(max_arity,_)  ==> 65535 ; no
+set_prolog_flag(foo,_)  ==> err instantiation_error
+set_prolog_flag(bounded,true)  ==> err permission_error(modify,flag,bounded)
+set_prolog_flag(_,a)  ==> err instantiation_error
+current_input(foo)  ==> err domain_error(stream,foo)
+current_output(foo)  ==> err domain_error(stream,foo)
+open(nofile_x,read,_)  ==> err existence_error(source_sink,nofile_x)
+open(_,read,_)  ==> err instantiation_error
+open(f,_,_)  ==> err instantiation_error
+open(f,foo,_)  ==> err domain_error(io_mode,foo)
+open('/tmp/x',read,a)  ==> err uninstantiation_error(a)
+close(_)  ==> err instantiation_error
+close(foo)  ==> err existence_error(stream,foo)
+nl(_)  ==> err instantiation_error
+nl(foo)  ==> err existence_error(stream,foo)
+put_char(_)  ==> err instantiation_error
+put_char(1)  ==> err type_error(character,1)
+put_char(ab)  ==> err type_error(character,ab)
+get_char(foo,_)  ==> err existence_error(stream,foo)
+get_char(user_output,_)  ==> err permission_error(input,stream,user_output)
+put_char(user_input,a)  ==> err permission_error(output,stream,user_input)
+read_term(user_input,_,foo)  ==> err type_error(list,foo)
+nb_setval(k,f(a)),nb_getval(k,_)  ==> f(a) ; no
+setup_call_cleanup(_=1,member(_,[1]),true)  ==> 1 1 ; no
+setup_call_cleanup(true,fail,write(done))  ==> doneno
+setup_call_cleanup(true,throw(x),write(done))  ==> doneball x
+call_cleanup(true,write(done))  ==> doneyes; no
+tab(3),fail  ==>    no
+tab(-1)  ==> yes; no
+tab(a)  ==> err type_error(evaluable,(a)/0)
+aggregate_all(count,member(_,[a,b]),_)  ==> 2 ; no
+aggregate_all(sum(_),member(_,[1,2]),_)  ==> A 3 ; no
+aggregate_all(max(_),member(_,[1,3,2]),_)  ==> A 3 ; no
+aggregate_all(max(_-_),member(_-_,[1-(a),3-(b)]),_)  ==> err type_error(evaluable,(b)/0)

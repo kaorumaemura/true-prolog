@@ -1,0 +1,18 @@
+CC = gcc
+CFLAGS = -O2 -g -Wall -Wno-misleading-indentation -flto=auto
+SRC = src/term.c src/arith.c src/stream.c src/read.c src/write.c src/compile.c src/engine.c src/builtins.c src/main.c
+OBJ = $(SRC:src/%.c=build/%.o) build/boot.o
+
+tpl: $(OBJ)
+	$(CC) $(CFLAGS) -o $@ $(OBJ) -lgmp -lm -lpthread
+build/%.o: src/%.c src/tp.h | build
+	$(CC) $(CFLAGS) -c $< -o $@
+build/boot.c: src/boot.pl | build
+	{ echo 'const char boot_pl[] = {'; od -An -v -tu1 $< | sed 's/ *\([0-9][0-9]*\)/\1,/g'; echo '0};'; } > $@
+build/boot.o: build/boot.c
+	$(CC) $(CFLAGS) -c $< -o $@
+build:
+	mkdir -p build
+.PHONY: test
+test: tpl
+	tests/run.sh

@@ -1,0 +1,606 @@
+X = f(Y,Z,Y).
+f(X,b) = f(a,Y).
+X = 1, (X == 1 -> Y = a ; Y = b).
+(member(X,[1,2,3]), X > 1 -> true ; X = none).
+(member(X,[1,2,3]) *-> true ; X = none).
+(fail *-> true ; X = none).
+\+ member(4,[1,2,3]).
+\+ member(1,[1,2,3]).
+member(X,[1,2,3]), !.
+call((member(X,[1,2,3]), !)).
+(X = 1 ; X = 2 ; X = 3).
+G = (member(X,[1,2]), Y = X), call(G).
+call(G).
+call(1).
+call((fail,1)).
+call((write(a),1)).
+call((foo:-bar)).
+call(f(_,_)).
+forall(member(X,[1,2]), X > 0).
+once(member(X,[1,2])).
+catch(throw(a),X,true).
+catch(throw(f(Y)),X,true).
+throw(_).
+throw(my).
+catch(member(X,[1,2,3]),_,true).
+catch(atom_length(X,_),error(E,_),true).
+findall(X-Y,(member(X,[1,2]),member(Y,[a,b])),L).
+findall(X,member(X,[]),L).
+findall(X,G,L).
+findall(X,4,L).
+findall(X,member(X,[1,2]),[A|B]).
+findall(X,member(X,[1,2]),[A|b]).
+bagof(X,member(X-Y,[1-a,2-b,3-a]),L).
+bagof(X,Y^member(X-Y,[1-a,2-b,3-a]),L).
+bagof(X,member(X,[]),L).
+setof(X,member(X,[c,a,b,a]),L).
+setof(X-Y,member(X-Y,[2-a,1-b]),L).
+bagof(X,member(X-Y,[1-Z,2-W]),L).
+bagof(X,G,L).
+bagof(X,1,L).
+setof(X,member(X,[V,U,f(U),f(V)]),L).
+bagof(f(X,Y),(X=a;Y=b),L).
+functor(foo(a,b),N,A).
+functor(X,foo,3).
+functor(X,foo,0).
+functor(X,1.5,0).
+functor(X,1.5,1).
+functor(X,foo(a),1).
+functor(X,foo,-1).
+functor(X,Y,3).
+functor(X,foo,N).
+functor([a],N,A).
+functor(X,'.',2).
+functor([],N,A).
+functor(F,1.5,x).
+arg(1,f(a,b),X).
+arg(N,f(a,b),X).
+arg(3,f(a,b),X).
+arg(0,f(a,b),X).
+arg(-1,f(a,b),X).
+arg(X,Y,Z).
+arg(1,3,Z).
+arg(a,f(a),Z).
+arg(N,f(a,b,a),a).
+f(a,b) =.. L.
+X =.. [foo,1,2].
+X =.. [foo].
+X =.. [1].
+X =.. [1,2].
+X =.. [f(a),2].
+X =.. L.
+X =.. [Y].
+X =.. [Y,b].
+X =.. [a|b].
+X =.. [].
+X =.. [a|Y].
+[a,b] =.. L.
+copy_term(f(X,Y,X),Z).
+copy_term(X,Y).
+copy_term(a,b).
+X is 1+2*3.
+X is 7//2.
+X is -7//2.
+X is -7 mod 3.
+X is -7 rem 3.
+X is -7 div 3.
+X is 7/2.
+X is 6/2.
+X is 7.0/2.
+X is 2**3.
+X is 2**(-1).
+X is 2^(-1).
+X is 1^(-1).
+X is 0^0.
+X is 0.0**0.
+X is 2**3.0.
+X is 2^100.
+X is 100!.
+X is foo.
+X is foo+1.
+X is foo(1).
+X is Y+1.
+X is 1/0.
+X is 1.0/0.
+X is 1/0.0.
+X is 1 mod 0.
+X is 1//0.
+X is a.
+X is "a".
+X is [1].
+X is [1,2].
+X is 5 rdiv 2.
+X is 5.0 mod 2.
+X is 5 << 2.
+X is 5 /\ 3.
+X is 5 \/ 3.
+X is 5 xor 3.
+X is \ 5.
+X is max(1,2.0).
+X is max(2,2.0).
+X is min(1,2.0).
+X is abs(-5).
+X is sign(-5).
+X is sign(-5.0).
+X is gcd(12,18).
+X is sqrt(4).
+X is sqrt(-1).
+X is log(0).
+X is log(2.718281828459045).
+X is exp(1).
+X is sin(0).
+X is atan2(1,1).
+X is atan(1,1).
+X is acos(2).
+X is truncate(3.7).
+X is integer(2.5).
+X is integer(-2.5).
+X is round(2.5).
+X is ceiling(2.1).
+X is floor(-2.1).
+X is float(3).
+X is float_integer_part(3.7).
+X is float_fractional_part(-3.5).
+X is truncate(1.0e20).
+X is pi.
+X is e.
+X is cot(1.0).
+X is msb(1000).
+X is 9223372036854775807+1.
+X is -9223372036854775808-1.
+X is 1152921504606846975+1.
+X is -1152921504606846976-1.
+X is 4611686018427387904*2.
+X is 3037000500*3037000500.
+X is 123456789012345678901234567890*987654321098765432109876543210.
+X is 123456789012345678901234567890//987654321.
+X is 123456789012345678901234567890 mod 987654321.
+X is -(-9223372036854775808).
+X is 100000000000000000000-99999999999999999999.
+X is 1.0e10.
+X is 1.0e15.
+X is 1.0e14.
+X is 1.0e16.
+X is 1.0e-5.
+X is 0.0001.
+X is 1.0Inf.
+X is 123456789.0*10.
+X is 0.1+0.2.
+X is 1.0e100.
+X is 1.5e300*1.5e300.
+X is -0.0.
+1 =:= 1.0.
+1 == 1.0.
+1 =\= 2.
+1 < a.
+1 < 2.
+2 =< 1.
+100000000000000000000 > 1.0e19.
+9007199254740993 =:= 9007199254740992.0.
+9007199254740993 > 9007199254740992.0.
+compare(O,1,1.0).
+compare(O,1.0,1).
+compare(O,1,2).
+compare(O,f(a),g).
+compare(O,a,"a").
+compare(O,f(a,b),g(a)).
+compare(O,g(a),f(b)).
+compare(x,1,2).
+compare(1,1,2).
+msort([b,a,1,2.0,f(x),Z,"abc",c,a,1.0,1],L).
+sort([b,a,c,a,B],L).
+sort(0,@>=,[1,3,2,3],L).
+sort(1,@<,[f(2,a),f(1,b),f(2,c)],L).
+sort(1,@=<,[f(2,a),f(1,b),f(2,c)],L).
+sort(a,L).
+sort([a|_],L).
+sort([b,a],[X|Y]).
+keysort([b-1,a-2,b-0,a-1],L).
+keysort([a],L).
+keysort([X],L).
+keysort(X,L).
+predsort(compare,[c,a,b,a],L).
+atom_length(abc,X).
+atom_length('日本語',X).
+atom_length(123,X).
+atom_length(f(a),X).
+atom_length(X,Y).
+atom_length(abc,foo).
+atom_length(abc,-1).
+atom_length('',X).
+atom_concat(abc,def,X).
+atom_concat(X,def,abcdef).
+atom_concat(abc,X,abcdef).
+atom_concat(X,Y,abc).
+atom_concat(X,Y,Z).
+atom_concat(a,Y,Z).
+atom_concat(1,2,Z).
+atom_concat(f(a),b,Z).
+sub_atom(abc,B,1,A,S).
+sub_atom(abc,B,L,0,S).
+sub_atom(abcab,B,L,A,ab).
+sub_atom(abc,1,L,A,S).
+sub_atom(abc,1,1,A,S).
+sub_atom(ab,B,L,A,S).
+sub_atom(X,B,1,A,S).
+sub_atom(abc,B,1,A,1).
+sub_atom(abc,a,1,A,S).
+sub_atom(abc,4,L,A,S).
+sub_atom(abc,B,2,0,S).
+sub_atom(日本語,B,1,A,本).
+sub_atom(aaa,B,L,A,aa).
+atom_codes(abc,X).
+atom_codes(X,"abc").
+atom_codes(X,[a,b]).
+atom_codes(X,Y).
+atom_codes(X,[a|Y]).
+atom_codes(123,X).
+atom_codes([],X).
+atom_chars(abc,X).
+atom_chars(X,[a,b,c]).
+atom_chars(X,['1','2']).
+atom_chars(X,[a,f(b)]).
+atom_chars(X,[a,Y]).
+char_code(X,97).
+char_code(a,X).
+char_code(X,Y).
+char_code(ab,X).
+number_codes(X,"12").
+number_codes(X," 12").
+number_codes(X,"12 ").
+number_codes(X,"foo").
+number_codes(X,"0x1F").
+number_codes(X,"0'a").
+number_codes(X,"-12").
+number_codes(X,"- 12").
+number_codes(X,"1.5e3").
+number_codes(123,X).
+number_chars(X,['1','2']).
+number_chars(X,['1',a]).
+number_chars(X,['1',Y]).
+number_chars(X,Y).
+number_chars(a,Y).
+number_chars(12,['1','2']).
+number_chars(X,['0',b,'1','0']).
+atom_number('12',X).
+atom_number(foo,X).
+atom_number(X,12).
+atom_number('0x1f',X).
+upcase_atom('hello world',X).
+atomic_list_concat([a,1,b],X).
+atomic_list_concat([a,b,c],'-',X).
+atomic_list_concat(L,'-','a-b-c').
+atomic_list_concat([a,X],Y).
+term_to_atom(f(X,y,"s"),A).
+term_to_atom(X,'foo(A,B,A)').
+length([a,b],X).
+length(X,2).
+length(X,Y).
+length([a|X],3).
+length([a,b|X],1).
+length(a,X).
+length([a|b],X).
+length(X,-1).
+length(X,a).
+length([a,b],3).
+append(X,Y,[a,b]).
+append([a],[b],X).
+append([[a],[b,c],[]],X).
+reverse([a,b,c],X).
+nth0(1,[a,b,c],X).
+nth1(X,[a,b,c],b).
+nth1(X,[a,b,c],Y).
+last([a,b,c],X).
+sum_list([1,2.5,3],X).
+max_list([1,5,3],X).
+numlist(1,5,X).
+select(X,[a,b,c],Y).
+permutation([a,b,c],L).
+delete([a,b,a,c],a,X).
+subtract([a,b,c],[b],X).
+memberchk(X,[a,b]).
+between(1,3,X).
+between(1,inf,X).
+between(3,1,X).
+between(1,a,X).
+between(1,3,2).
+succ(X,4).
+succ(3,X).
+succ(X,0).
+succ(X,Y).
+maplist(atom_length,[a,bb,ccc],L).
+maplist(=(X),[a,a]).
+assertz(foo1(1)), assertz(foo1(2)), foo1(X).
+asserta(foo1(0)), foo1(X).
+retract(foo1(1)), findall(X,foo1(X),L).
+retract(foo1(X)).
+foo1(X).
+assertz((foo2(X):-X>1,!)), clause(foo2(A),B).
+assertz(foo).
+assertz((foo:-4)).
+assertz((foo:-X)), clause(foo,B).
+assertz((4:-a)).
+assertz(_).
+assertz((atom(_):-true)).
+clause(X,B).
+clause(4,B).
+clause(atom(_),B).
+clause(f(_),5).
+clause(nonexist(_),B).
+retract((atom(_):-true)).
+retract((x:-in_win(X))).
+abolish(foo/a).
+abolish(foo/(-1)).
+abolish(atom/1).
+abolish(X).
+abolish(foo).
+retractall(foo9(_)), foo9(X).
+undefined_pred_x(1).
+assertz(lv(1)),assertz(lv(2)),lv(X),Y is X+10,assertz(lv(Y)).
+X = 'hello world'.
+X = [].
+X = '[]'.
+X = {}.
+X = {a,b}.
+X = '\n'.
+X = 'don''t'.
+X = "abc".
+X = 0'a.
+X = 0' .
+X = 0'''.
+X = 0x1F.
+X = 0b101.
+X = 0o17.
+X = 1_000_000.
+X = `abc`.
+X = 'a\
+b'.
+X = "a\x41\b".
+X = a:b:c.
+X = (a:-b,c;d->e).
+X = [a|b].
+X = -(1).
+X = - 1.
+X = -1.
+X = -(-(1)).
+X = -(-1).
+X = -a.
+X = -(-(a)).
+X = 1-(-1).
+X = 1 - -1.
+X = a- - b.
+X = \+a.
+X = \+ (a,b).
+X = \+ [a].
+X = (a,b).
+X = f((a,b)).
+X = f((a:-b)).
+X = [(a,b)].
+X = [a=b,(c:-d)].
+X = 1+2+3.
+X = 1+(2+3).
+X = (a=b)=c.
+X = 2**3**4.
+X = 2^3^4.
+X = (2^3)^4.
+X = -(2)^2.
+X = -2^2.
+X = (-2)^2.
+X = 1.0.
+X = 1.0e10.
+X = 123456789012345678901234567890.
+X = f(+).
+X = f(+,-).
+X = [+].
+X = + .
+X = (+)+(+).
+X = f(:-).
+X = (:-).
+X = [:-].
+X = (:- a).
+X = (a:- :-).
+X = f(;).
+X = (a;b).
+X = (a|b).
+X = '|'(a,b).
+X = f(',').
+X = ','.
+X = f(',','|',';','!',[],{}).
+X = !.
+X = f(!).
+X = (a:-!).
+X = 'X'.
+X = '_a'.
+X = aB1.
+X = 'é'.
+X = é.
+X = '日本'.
+X = '$VAR'(1).
+X = '$VAR'(27).
+X = '$VAR'(x).
+X = '$VAR'(-1).
+X = * .
+X = (dynamic).
+X = (dynamic a).
+X = [dynamic].
+X = f(dynamic, is).
+X = (is).
+X = (a is b).
+X = is(a).
+X = - .
+X = [-].
+X = -(-).
+X = \ (-).
+X = -(a).
+X = -(-).
+X = 1 = 2.
+X = a = b.
+X = f(a.
+X = f(a)).
+X = [a.
+X = foo bar.
+X = (a,).
+X = f(,a).
+X = 'abc
+def'.
+X = "\q".
+X = 1.e.
+X = "a" "b".
+X = p:-q.
+X = [a,b|c,d].
+X = {-}.
+X = {- a}.
+X = -{a}.
+X = -[a].
+X = -(1)+2.
+X = 1 - (2 - 3).
+X = a*(b+c)*d.
+X = (a*b)*(c*d).
+X = -(3)*2.
+X = -a*2.
+X = -(a*2).
+X = -(a+2).
+X = @(a).
+X = f(a:b).
+X = (a->b;c).
+X = ((a->b)->c).
+X = ((a,b),c).
+X = ((a:-b):-c).
+X = \\a.
+X = \ \a.
+X = 'a b'(c).
+X = 'a b'+c.
+X = [](a).
+X = {}(a).
+X = '{}'(a,b).
+X = a.b.
+op(700,xfx,===>), X = (a===>b).
+op(200,xfy,&), X = (a&b&c).
+op(700,yf,!!), X = !!(a).
+op(300,fy,~), X = ~ ~a.
+op(300,fx,~), X = ~(~a).
+op(1201,xfx,a).
+op(X,xfx,a).
+op(700,foo,a).
+op(700,xfx,X).
+op(700,xfx,',').
+op(700,xfx,'|').
+op(700,xfx,[]).
+op(700,xfx,[a,b|c]).
+op(-1,xfx,a).
+op(a,xfx,a).
+op(0,xfx,===>), X = 1.
+current_op(P,xfx,is).
+current_op(P,T,-).
+current_op(1201,T,A).
+current_op(P,foo,A).
+current_op(P,T,1).
+writeq(f(A,B,A)), fail.
+print([a,'B']), fail.
+write('B'), fail.
+write_canonical([a,'B',"s"]), fail.
+write_term(f(X,'A',1+2),[quoted(true),ignore_ops(true)]), fail.
+write_term([1,2],[quoted(foo)]).
+write_term(a,[foo]).
+write_term(a,X).
+writeq(- (1)), fail.
+writeq(-(1.5)), fail.
+writeq(1 - (-1)), fail.
+writeq(2- (-(1))), fail.
+writeq(-(-(1))), fail.
+writeq([(a:-b),(c,d)]), fail.
+writeq('/*'), fail.
+writeq(//), fail.
+writeq(f(',',(a,b))), fail.
+writeq('\t'), fail.
+writeq('a\\b'), fail.
+writeq(''), fail.
+writeq({a:-b}), fail.
+writeq(- - a), fail.
+writeq(\+ (a:-b)), fail.
+writeq(1.0e-10), fail.
+format("~w ~q ~a~n",[a,'B',c]), fail.
+format("~d ~D",[1234567,1234567]), fail.
+format("~2d",[1234]), fail.
+format("~4f ~2e ~g",[3.14159,1234.5,0.1]), fail.
+format("~s",["abc"]), fail.
+format("~a~t~20|~w",[abc,def]), fail.
+format("~t~w~10|~w",[abc,def]), fail.
+format("~t~d~6|~t~d~12|",[12,345]), fail.
+format("~`-t~30|",[]), fail.
+format("~c~c",[104,105]), fail.
+format("~8|abc~i~w",[a,b]), fail.
+format("~e",[a]).
+format("~w",[]).
+format("~w",[a,b]).
+format("~t~w~t~11|",[abc]), fail.
+format("~r",[10]).
+format("~8r ~16r ~16R",[10,255,255]), fail.
+format("no args"), fail.
+format(abc,x).
+format("~w",x), fail.
+format("~p",['A']), fail.
+format(atom(X),"~w-~w",[a,b]).
+with_output_to(atom(X),write(abc)).
+phrase(([a],[b]),L).
+phrase([a],[a,b],R).
+phrase(X,[a]).
+phrase(([a];[b]),L).
+phrase((\+[a],[b]),[b]).
+phrase({fail},L).
+phrase(1,[a]).
+phrase([a],b).
+number_vars(X).
+numbervars(f(X,Y),0,E).
+term_variables(f(X,g(Y),X),L).
+term_variables(f(X,Y),[a|T]).
+ground(f(a)).
+ground(f(X)).
+X @< Y.
+unify_with_occurs_check(X,f(X)).
+unify_with_occurs_check(f(X,Y),f(Y,a)).
+f(X) \= f(a).
+a \= b.
+f(X,Y) =@= f(A,B).
+f(X,X) =@= f(A,B).
+f(X,Y,X) =@= f(Y,X,Y).
+is_list([a|X]).
+is_list([a]).
+callable(f(X)).
+callable(1).
+atomic("a").
+current_prolog_flag(bounded,X).
+current_prolog_flag(max_arity,X).
+set_prolog_flag(foo,X).
+set_prolog_flag(bounded,true).
+set_prolog_flag(X,a).
+current_input(foo).
+current_output(foo).
+open(nofile_x,read,S).
+open(X,read,S).
+open(f,X,S).
+open(f,foo,S).
+open('/tmp/x',read,a).
+close(X).
+close(foo).
+nl(X).
+nl(foo).
+put_char(X).
+put_char(1).
+put_char(ab).
+get_char(foo,X).
+get_char(user_output,X).
+put_char(user_input,a).
+read_term(user_input,X,foo).
+nb_setval(k,f(a)), nb_getval(k,X).
+setup_call_cleanup(X=1,member(Y,[1]),true).
+setup_call_cleanup(true,fail,write(done)).
+setup_call_cleanup(true,throw(x),write(done)).
+call_cleanup(true,write(done)).
+tab(3), fail.
+tab(-1).
+tab(a).
+aggregate_all(count,member(_,[a,b]),N).
+aggregate_all(sum(X),member(X,[1,2]),N).
+aggregate_all(max(X),member(X,[1,3,2]),N).
+aggregate_all(max(X-Y),member(X-Y,[1-a,3-b]),N).

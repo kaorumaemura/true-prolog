@@ -1,0 +1,26 @@
+deep_ok
+1000000
+resource_error(stack)
+world
+123-[]
+cyc
+300000
+50000
+1
+2
+yesyes
+2
+446616
+14285714285714285714
+existence_error(procedure,call_undefined/1)-context(call_undefined/1,_)
+:- dynamic cnt/1.
+
+cnt(2).
+
+a(A,B) :-
+    b(A),
+    (   c
+    ->  d
+    ;   e
+    ),
+    \+f(B).

@@ -1,0 +1,441 @@
+/* clause -> WAM code.
+   Variable that lives over a call or a branch is permanent (Y), others are in X register. */
+#include "tp.h"
+typedef struct { Word *cell; int chunk, y, reg, left, total, prefer, init; bool perm, seen; } Var;
+static Var *vs; static int nv, capv;
+static Word *cb; static size_t nc, capc;
+static int chunk, depth, construct, nlev, lev0, ny; static bool called, needlev, env, anycall, anylast;
+static int *regs, nregs, maxreg, lim;
+enum { FREE = -1, RES = -2 };
+
+static void out(Word w) { if (nc == capc) cb = realloc(cb, (capc = capc ? capc * 2 : 1024) * 8); cb[nc++] = w; }
+static void unmark(void) { for (int i = 0; i < nv; i++) *vs[i].cell = MK(vs[i].cell, REF); nv = 0; }
+#define V(w) (&vs[(w) >> 3])
+
+/* ---- analysis ---- */
+static void scan(Word t)
+{
+    for (;;) {
+	DEREF(t); Word *p = PTR(t); int n;
+	switch (TAG(t)) {
+	case REF: {
+	    if (nv == capv) vs = realloc(vs, (capv = capv ? capv * 2 : 256) * sizeof *vs);
+	    vs[nv] = (Var){ p, chunk, -1, -1, 1, 1, -1, depth ? construct : 0, false, false };
+	    *p = (Word)nv++ << 3 | MRK; return; }
+	case MRK: { Var *v = V(t); v->left++; v->total++; if (v->chunk != chunk) v->perm = true; return; }
+	case LST: n = 2; break;
+	case STR: n = FARITY(*p++); break;
+	default: return;
+	}
+	for (; n > 1; n--) scan(*p++);
+	t = *p;
+    }
+}
+enum { G_CONJ, G_DISJ, G_ITE, G_SOFT, G_NOT, G_TRUE, G_CUT, G_FAIL, G_UNIFY, G_TEST, G_CMP, G_IS, G_BUILTIN, G_CALL, G_CALLV };
+static struct { const char *n; int ar, op; Word f; } tests[] = {
+    {"var",1,T_VAR,0},{"nonvar",1,T_NONVAR,0},{"atom",1,T_ATOM,0},{"integer",1,T_INTEGER,0},{"atomic",1,T_ATOMIC,0},{"compound",1,T_COMPOUND,0},
+    {"number",1,T_NUMBER,0},{"callable",1,T_CALLABLE,0},{"float",1,T_FLOAT,0},{"==",2,T_EQ,0},{"\\==",2,T_NEQ,0},
+    {"<",2,C_LT,0},{">",2,C_GT,0},{"=<",2,C_LE,0},{">=",2,C_GE,0},{"=:=",2,C_EQ,0},{"=\\=",2,C_NE,0} };
+static bool arith_ok(Word t)
+{
+    for (;;) {
+	DEREF(t);
+	switch (TAG(t)) {
+	case MRK: case REF: case INT: return true;
+	case BOX: return HKIND(*PTR(t)) != K_STG;
+	case STR: { Word *p = PTR(t); int n = FARITY(*p); if (n > 2 || arith_op(FNAME(*p), n) < 0) return false; if (n == 2 && !arith_ok(p[1])) return false; t = p[n]; break; }
+	default: return false;
+	}
+    }
+}
+static int classify(Word g, int *op)
+{
+    if (TAG(g) == REF || TAG(g) == MRK) return G_CALLV;
+    if (TAG(g) == ATM) {
+	if (g == ATOM(true)) return G_TRUE;
+	if (g == ATOM(cut)) return G_CUT;
+	if (g == ATOM(fail) || g == ATOM(false)) return G_FAIL;
+    }
+    Word f = TAG(g) == ATM ? functor(g, 0) : TAG(g) == LST ? F_dot : *PTR(g);
+    if (TAG(g) == STR) {
+	Word *p = PTR(g);
+	if (f == F_comma) return G_CONJ;
+	if (f == F_arrow) return G_ITE;
+	if (f == F_soft) return G_SOFT;
+	if (f == F_not) return G_NOT;
+	if (f == F_semi) {
+	    Word c = deref(p[1]);
+	    if (TAG(c) == STR && *PTR(c) == F_arrow) return G_ITE;
+	    if (TAG(c) == STR && *PTR(c) == F_soft) return G_SOFT;
+	    return G_DISJ;
+	}
+	if (f == F_eq) return G_UNIFY;
+	if (f == F_is && arith_ok(p[2])) return G_IS;
+	for (size_t i = 0; i < sizeof tests / sizeof *tests; i++) {
+	    if (!tests[i].f) tests[i].f = functor(atom_s(tests[i].n), tests[i].ar);
+	    if (tests[i].f == f) {
+		*op = tests[i].op; if (tests[i].op < C_LT) return G_TEST;
+		if (arith_ok(p[1]) && arith_ok(p[2])) return G_CMP;
+		break;
+	    }
+	}
+    }
+    Pred *q = get_pred(f);
+    return q->builtin && q->kind == P_CDET ? G_BUILTIN : G_CALL;
+}
+static void ite_parts(Word g, Word *c, Word *t, Word *e)
+{
+    Word *p = PTR(g);
+    if (*p == F_semi) { *e = deref(p[2]); p = PTR(deref(p[1])); } else *e = ATOM(fail);
+    *c = deref(p[1]); *t = deref(p[2]);
+}
+static bool simple(Word c)	/* only tests: no choice point is needed */
+{
+    DEREF(c); int op, k = classify(c, &op);
+    if (k == G_CONJ) return simple(PTR(c)[1]) && simple(PTR(c)[2]);
+    return k == G_TEST || k == G_CMP || k == G_TRUE;
+}
+static void ana(Word g, bool last, bool local);
+static void branch(Word g, bool last, bool local) { chunk++; ana(g, last, local); chunk++; }
+static void ana(Word g, bool last, bool local)	/* local: inside of condition, cut is local */
+{
+    int op;
+    for (;;) {
+	DEREF(g); int k = classify(g, &op); Word *p = PTR(g), c, t, e;
+	switch (k) {
+	case G_CONJ: ana(p[1], false, local); g = p[2]; continue;
+	case G_TRUE: case G_FAIL: return;
+	case G_CUT: if (!local && called) needlev = true; return;
+	case G_DISJ: case G_ITE: case G_SOFT: case G_NOT:
+	    if (!depth) construct++;
+	    depth++;
+	    if (k == G_DISJ) { nlev++; branch(p[1], last, local); branch(p[2], last, local); }
+	    else if (k == G_NOT) { if (!simple(p[1])) nlev++; branch(p[1], false, true); }
+	    else { ite_parts(g, &c, &t, &e); if (k == G_SOFT || !simple(c)) nlev++; branch(c, false, true); branch(t, last, local); branch(e, last, local); }
+	    depth--; return;
+	case G_CALL: case G_CALLV: {
+	    if (k == G_CALLV) scan(g);
+	    else if (TAG(g) != ATM) {
+		int n = TAG(g) == LST ? 2 : FARITY(*p); if (TAG(g) == STR) p++;
+		if (n > lim) lim = n;
+		for (int i = 0; i < n; i++) { scan(p[i]); Word a = deref(p[i]); if (TAG(a) == MRK && V(a)->prefer < 0) V(a)->prefer = i; }
+	    }
+	    if (!last) anycall = true; else anylast = true;
+	    called = true; chunk++; return; }
+	case G_BUILTIN: if (TAG(g) == STR && (int)FARITY(*p) > lim) lim = FARITY(*p); /* fall through */
+	default: if (TAG(g) != ATM) scan(g); return;
+	}
+    }
+}
+/* ---- registers ---- */
+static int newreg(int prefer)
+{
+    if (prefer >= 0 && prefer < nregs && regs[prefer] == FREE) { regs[prefer] = RES; if (prefer >= maxreg) maxreg = prefer + 1; return prefer; }
+    for (int r = lim;; r++) {
+	if (r >= nregs) { int n = r * 2 + 256; regs = realloc(regs, n * sizeof(int)); while (nregs < n) regs[nregs++] = FREE; }
+	if (r > 65000) { unmark(); rep_err("max_clause_registers"); }
+	if (regs[r] == FREE) { regs[r] = RES; if (r >= maxreg) maxreg = r + 1; return r; }
+    }
+}
+static void done(int r) { if (regs[r] == RES || (regs[r] >= 0 && vs[regs[r]].left <= 0)) regs[r] = FREE; }
+static void clear_regs(void) { for (int i = 0; i < maxreg; i++) regs[i] = FREE; }
+static void own(Var *v, int r) { v->reg = r; regs[r] = v->left > 0 ? (int)(v - vs) : FREE; }
+static void outbox(Word w) { Word *p = PTR(w); for (unsigned i = 0; i <= HSIZE(*p); i++) out(p[i]); }
+static int valreg(Var *v)	/* value of seen variable in register */
+{ v->left--; if (!v->perm) return v->reg; int r = newreg(-1); out(OP(PUT_YVAL, v->y, r, 0)); return r; }
+
+/* ---- build ---- */
+static void build(int r, Word t);
+static void load_into(int r, Word a)
+{
+    DEREF(a);
+    switch (TAG(a)) {
+    case MRK: { Var *v = V(a);
+	if (v->seen) {
+	    v->left--;
+	    if (v->perm) out(OP(PUT_YVAL, v->y, r, 0)); else { if (v->reg != r) out(OP(MOVE, v->reg, r, 0)); if (v->reg != r) done(v->reg); }
+	} else {
+	    v->seen = true; v->left--;
+	    if (v->perm) out(OP(PUT_YVAR, v->y, r, 0)); else { out(OP(PUT_XVAR, r, 0, 0)); if (v->left) own(v, r); }
+	}
+	return; }
+    case ATM: case INT: out(OP(PUT_CONST, r, 0, 0)); out(a); return;
+    case BOX: out(OP(PUT_BOX, r, 0, 0)); outbox(a); return;
+    default: build(r, a);
+    }
+}
+static int load(Word a, int prefer)
+{ DEREF(a); if (TAG(a) == MRK && V(a)->seen) return valreg(V(a)); int r = newreg(prefer); load_into(r, a); return r; }
+static bool nested(Word a) { return TAG(a) == LST || TAG(a) == STR || TAG(a) == BOX; }
+static void setarg(Word a, int tmp, int *nvoid)
+{
+    if (*nvoid && !(TAG(a) == MRK && V(a)->total == 1)) { out(OP(S_VOID, *nvoid, 0, 0)); *nvoid = 0; }
+    if (tmp >= 0) { out(OP(S_XVAL, tmp, 0, 0)); done(tmp); return; }
+    if (TAG(a) != MRK) { out(OP(S_CONST, 0, 0, 0)); out(a); return; }
+    Var *v = V(a);
+    if (v->total == 1) { ++*nvoid; v->seen = true; v->left = 0; return; }
+    v->left--;
+    if (v->seen) { if (v->perm) out(OP(S_YVAL, v->y, 0, 0)); else { out(OP(S_XVAL, v->reg, 0, 0)); done(v->reg); } return; }
+    v->seen = true;
+    if (v->perm) out(OP(S_YVAR, v->y, 0, 0)); else { int r = newreg(v->prefer); out(OP(S_XVAR, r, 0, 0)); own(v, r); }
+}
+#define SEG 16
+static void build(int r, Word t)
+{
+    int nvoid = 0;
+    if (TAG(t) == STR) {
+	Word *p = PTR(t); int n = FARITY(*p), sm[16], *tmp = n > 16 ? malloc(n * sizeof(int)) : sm;
+	for (int i = 0; i < n; i++) { Word a = deref(p[i + 1]); tmp[i] = nested(a) ? load(a, -1) : -1; }
+	out(OP(PUT_STRUCT, r, 0, 0)); out(*p);
+	for (int i = 0; i < n; i++) setarg(deref(p[i + 1]), tmp[i], &nvoid);
+	if (nvoid) out(OP(S_VOID, nvoid, 0, 0));
+	if (tmp != sm) free(tmp);
+	return;
+    }
+    /* list: from the end, SEG elements at once */
+    Word *el = NULL; int n = 0, cap = 0;
+    while (TAG(t) == LST) { if (n == cap) el = realloc(el, (cap = cap * 2 + 16) * 8); el[n++] = PTR(t)[0]; t = deref(PTR(t)[1]); }
+    int tail = nested(t) ? load(t, -1) : -1, tmp[SEG];
+    for (int s = (n - 1) / SEG * SEG; s >= 0; s -= SEG) {
+	int e = s + SEG < n ? s + SEG : n;
+	for (int i = s; i < e; i++) { Word a = deref(el[i]); tmp[i - s] = nested(a) ? load(a, -1) : -1; }
+	int d = s ? newreg(-1) : r;
+	out(OP(PUT_LIST, d, 0, 0));
+	for (int i = s; i < e; i++) {
+	    setarg(deref(el[i]), tmp[i - s], &nvoid);
+	    if (i + 1 < e) { if (nvoid) out(OP(S_VOID, nvoid, 0, 0)); nvoid = 0; out(OP(S_LIST, 0, 0, 0)); }
+	}
+	setarg(t, tail, &nvoid); if (nvoid) out(OP(S_VOID, nvoid, 0, 0)); nvoid = 0;
+	tail = d;
+    }
+    free(el);
+}
+/* ---- unify register with term ---- */
+static void get(int r, Word t)
+{
+    for (;;) {
+	DEREF(t);
+	switch (TAG(t)) {
+	case MRK: { Var *v = V(t); v->left--;
+	    if (v->seen) {
+		if (v->perm) out(OP(GET_YVAL, v->y, r, 0)); else { out(OP(GET_XVAL, v->reg, r, 0)); done(v->reg); }
+		done(r); return;
+	    }
+	    v->seen = true;
+	    if (v->perm) { out(OP(GET_YVAR, v->y, r, 0)); done(r); }
+	    else if (v->left <= 0) done(r);
+	    else if (regs[r] == RES) own(v, r);
+	    else { int q = newreg(v->prefer); out(OP(MOVE, r, q, 0)); own(v, q); done(r); }
+	    return; }
+	case ATM: case INT: out(OP(GET_CONST, r, 0, 0)); out(t); done(r); return;
+	case BOX: out(OP(GET_BOX, r, 0, 0)); outbox(t); done(r); return;
+	}
+	Word *p = PTR(t); int n, nq = 0, nvoid = 0;
+	if (TAG(t) == LST) { out(OP(GET_LIST, r, 0, 0)); n = 2; } else { out(OP(GET_STRUCT, r, 0, 0)); out(*p); n = FARITY(*p++); }
+	done(r);
+	int sm[8], *q = n > 8 ? malloc(n * sizeof(int)) : sm; Word sw[8], *w = n > 8 ? malloc(n * 8) : sw;
+	for (int i = 0; i < n; i++) {
+	    Word a = deref(p[i]); Var *v = V(a);
+	    if (nvoid && !(TAG(a) == MRK && v->total == 1)) { out(OP(U_VOID, nvoid, 0, 0)); nvoid = 0; }
+	    if (TAG(a) == MRK) {
+		if (v->total == 1) { nvoid++; v->left = 0; v->seen = true; continue; }
+		v->left--;
+		if (v->seen) { if (v->perm) out(OP(U_YVAL, v->y, 0, 0)); else { out(OP(U_XVAL, v->reg, 0, 0)); done(v->reg); } }
+		else { v->seen = true; if (v->perm) out(OP(U_YVAR, v->y, 0, 0)); else { int x = newreg(v->prefer); out(OP(U_XVAR, x, 0, 0)); own(v, x); } }
+	    } else if (TAG(a) == ATM || TAG(a) == INT) { out(OP(U_CONST, 0, 0, 0)); out(a); }
+	    else { int x = newreg(-1); out(OP(U_XVAR, x, 0, 0)); q[nq] = x; w[nq++] = a; }
+	}
+	if (nvoid) out(OP(U_VOID, nvoid, 0, 0));
+	int lastr = -1; Word lastt = 0;
+	if (nq) { lastr = q[nq - 1]; lastt = w[nq - 1]; }
+	for (int i = 0; i + 1 < nq; i++) get(q[i], w[i]);
+	if (q != sm) { free(q); free(w); }
+	if (!nq) return;
+	r = lastr; t = lastt;
+    }
+}
+/* ---- arithmetic ---- */
+static int arith(Word t, int prefer)
+{
+    DEREF(t);
+    if (TAG(t) != STR) return load(t, prefer);
+    Word *p = PTR(t); int n = FARITY(*p), op = arith_op(FNAME(*p), n);
+    if (n == 1) { int a = arith(p[1], -1); done(a); int d = newreg(prefer); out(OP(A_OP1, a, d, op)); return d; }
+    Word y = deref(p[2]);
+    if (TAG(y) == INT && op <= AR_SUB && IVAL(y) > -(1L << 40) && IVAL(y) < 1L << 40) {
+	int a = arith(p[1], -1); done(a); int d = newreg(prefer);
+	out(OP(A_ADDI, a, d, 0)); out(MKINT(op == AR_ADD ? IVAL(y) : -IVAL(y))); return d;
+    }
+    int a = arith(p[1], -1), b = arith(y, -1); done(a); done(b); int d = newreg(prefer);
+    if (op <= AR_MUL) out(OP(A_ADD + op, a, b, d)); else { out(OP(A_OP2, a, b, d)); out(op); }
+    return d;
+}
+/* ---- goals ---- */
+static size_t label(void) { out(0); return nc - 1; }
+static void patch(size_t l) { cb[l] = nc - l; }
+typedef struct { size_t l[256]; int n; } Labels;
+static void test(Word g, int k, int op, Labels *ls)
+{
+    Word *p = PTR(g);
+    if (k == G_TEST) {
+	if (op < T_EQ) { int a = load(p[1], -1); out(OP(op, a, 0, 0)); done(a); }
+	else { int a = load(p[1], -1), b = load(p[2], -1); out(OP(op, a, b, 0)); done(a); done(b); }
+    } else {
+	Word y = deref(p[2]);
+	if (TAG(y) == INT) {
+	    int a = arith(p[1], -1); out(OP(op - C_LT + CI_LT, a, 0, 0)); done(a);
+	    size_t l = label(); out(y); if (ls) ls->l[ls->n++] = l; return;
+	}
+	int a = arith(p[1], -1), b = arith(y, -1); out(OP(op, a, b, 0)); done(a); done(b);
+    }
+    size_t l = label(); if (ls) ls->l[ls->n++] = l;
+}
+static int count_tests(Word c)
+{ int op; DEREF(c); return classify(c, &op) == G_CONJ ? count_tests(PTR(c)[1]) + count_tests(PTR(c)[2]) : 1; }
+static void cond(Word c, Labels *ls)
+{
+    int op; DEREF(c); int k = classify(c, &op);
+    if (k == G_CONJ) { cond(PTR(c)[1], ls); cond(PTR(c)[2], ls); } else if (k != G_TRUE) test(c, k, op, ls);
+}
+static void finish(void) { out(OP(env ? D_PROCEED : PROCEED, 0, 0, 0)); }
+static void assign(Var *v, int r)	/* first occurrence of v = value in r */
+{
+    v->seen = true;
+    if (v->perm) { out(OP(GET_YVAR, v->y, r, 0)); done(r); }
+    else if (v->left <= 0) done(r);
+    else if (regs[r] == RES) own(v, r);
+    else { int q = newreg(v->prefer); out(OP(MOVE, r, q, 0)); own(v, q); done(r); }
+}
+static void put_args(Word *p, int n)
+{
+    for (int i = 0; i < n; i++) {
+	Word a = deref(p[i]);
+	if (TAG(a) == MRK && V(a)->seen && !V(a)->perm && V(a)->reg == i) { V(a)->left--; continue; }
+	int o = regs[i];
+	if (o >= 0 && vs[o].left > 0) { regs[i] = RES; int t = newreg(-1); out(OP(MOVE, i, t, 0)); own(&vs[o], t); }
+	regs[i] = RES; if (i >= maxreg) maxreg = i + 1;
+	load_into(i, a);
+    }
+}
+static void body(Word g, bool last, int cuty)
+{
+    int op;
+    for (;;) {
+	DEREF(g); int k = classify(g, &op); Word *p = PTR(g), c, t, e; size_t l1, l2; int y;
+	if (k >= G_DISJ && k <= G_NOT && !depth) {
+	    construct++;
+	    for (int i = 0; i < nv; i++) if (vs[i].perm && vs[i].init == construct && !vs[i].seen) { vs[i].seen = true; out(OP(INIT_Y, vs[i].y, 0, 0)); }
+	    clear_regs();
+	}
+	switch (k) {
+	case G_CONJ: body(p[1], false, cuty); g = p[2]; continue;
+	case G_TRUE: break;
+	case G_FAIL: out(OP(FAIL_, 0, 0, 0)); return;
+	case G_CUT:
+	    if (cuty >= 0) out(OP(CUT_Y, cuty, 0, 0)); else if (called) out(OP(CUT_Y, lev0, 0, 0)); else out(OP(CUT_NECK, 0, 0, 0));
+	    break;
+	case G_DISJ:
+	    depth++; y = nlev++; out(OP(TRY_ELSE, y, 0, 0)); l1 = label();
+	    body(p[1], last, cuty); clear_regs(); l2 = 0; if (!last) { out(OP(JUMP, 0, 0, 0)); l2 = label(); }
+	    patch(l1); body(p[2], last, cuty); clear_regs(); if (l2) patch(l2);
+	    depth--; return;
+	case G_ITE: case G_SOFT:
+	    depth++; ite_parts(g, &c, &t, &e);
+	    if (k == G_ITE && simple(c) && count_tests(c) < 256) {
+		Labels ls = { .n = 0 }; cond(c, &ls); clear_regs();
+		body(t, last, cuty); clear_regs(); l2 = 0; if (!last) { out(OP(JUMP, 0, 0, 0)); l2 = label(); }
+		while (ls.n) patch(ls.l[--ls.n]);
+	    } else {
+		y = nlev++; out(OP(TRY_ELSE, y, 0, 0)); l1 = label();
+		body(c, false, y); out(OP(k == G_SOFT ? SOFTCUT : CUT_Y, y, 0, 0)); clear_regs();
+		body(t, last, cuty); clear_regs(); l2 = 0; if (!last) { out(OP(JUMP, 0, 0, 0)); l2 = label(); }
+		patch(l1);
+	    }
+	    body(e, last, cuty); clear_regs(); if (l2) patch(l2);
+	    depth--; return;
+	case G_NOT:
+	    depth++; c = deref(p[1]);
+	    if (simple(c) && count_tests(c) < 256) { Labels ls = { .n = 0 }; cond(c, &ls); out(OP(FAIL_, 0, 0, 0)); while (ls.n) patch(ls.l[--ls.n]); }
+	    else { y = nlev++; out(OP(TRY_ELSE, y, 0, 0)); l1 = label(); body(c, false, y); out(OP(CUT_Y, y, 0, 0)); out(OP(FAIL_, 0, 0, 0)); patch(l1); }
+	    clear_regs(); depth--; break;
+	case G_UNIFY: {
+	    Word a = deref(p[1]), b = deref(p[2]);
+	    if (TAG(a) != MRK || (V(a)->seen && TAG(b) == MRK && !V(b)->seen)) { Word x = a; a = b; b = x; }
+	    if (TAG(a) == MRK && !V(a)->seen) {
+		Var *v = V(a);
+		if (a == b) { v->left -= 2; if (v->left > 0 || v->perm) { int r = newreg(v->prefer); out(OP(PUT_XVAR, r, 0, 0)); assign(v, r); } break; }
+		int r = load(b, v->prefer); v->left--;
+		if (!v->seen) assign(v, r);
+		else if (v->perm) { out(OP(GET_YVAL, v->y, r, 0)); done(r); }
+		else { out(OP(GET_XVAL, v->reg, r, 0)); done(v->reg); done(r); }
+	    } else { int r = load(a, -1); get(r, b); }
+	    break; }
+	case G_TEST: case G_CMP: test(g, k, op, NULL); break;
+	case G_IS: {
+	    Word a = deref(p[1]), x = deref(p[2]); int pr = TAG(a) == MRK && !V(a)->seen ? V(a)->prefer : -1, r;
+	    if (TAG(x) == STR) r = arith(x, pr);
+	    else { int q = load(x, -1); done(q); r = newreg(pr); out(OP(A_OP1, q, r, AR1_EVAL - 1)); }
+	    get(r, a); break; }
+	case G_BUILTIN: {
+	    int n = 0; Word f = TAG(g) == ATM ? functor(g, 0) : TAG(g) == LST ? F_dot : *p;
+	    if (TAG(g) == STR) put_args(p + 1, n = FARITY(f)); else if (TAG(g) == LST) put_args(p, n = 2);
+	    out(OP(BCALL, 0, 0, 0)); out((Word)get_pred(f));
+	    for (int i = 0; i < n; i++) done(i);
+	    break; }
+	case G_CALL: case G_CALLV: {
+	    Word f;
+	    if (k == G_CALLV) { put_args(&g, 1); f = F_call1; }
+	    else if (TAG(g) == ATM) f = functor(g, 0);
+	    else if (TAG(g) == LST) { put_args(p, 2); f = F_dot; }
+	    else { f = *p; put_args(p + 1, FARITY(f)); }
+	    called = true;
+	    out(OP(last ? env ? D_EXEC : EXEC : CALL, 0, 0, 0)); out((Word)get_pred(f));
+	    clear_regs(); if (last) return; break; }
+	}
+	if (last) finish();
+	return;
+    }
+}
+void check_body(Word b, Word whole)
+{
+    for (;;) {
+	DEREF(b);
+	if (is_var(b)) return;
+	if (!is_callable(b)) type_err("callable", whole);
+	Word *p = PTR(b);
+	if (TAG(b) == STR && (*p == F_comma || *p == F_semi || *p == F_arrow || *p == F_soft)) { check_body(p[1], whole); b = p[2]; }
+	else if (TAG(b) == STR && *p == F_not && 0) b = p[1];
+	else return;
+    }
+}
+Clause *compile_clause(Word head, Word bd, bool dyn)
+{
+    DEREF(head); DEREF(bd);
+    int ar = is_atom(head) ? 0 : TAG(head) == LST ? 2 : FARITY(*PTR(head)); Word *ha = PTR(head) + (TAG(head) == STR);
+    check_body(bd, bd);
+    Record *src = NULL;
+    if (dyn) { Word *h = M.H; src = record(mkstr(F_neck, head, bd)); M.H = h; }
+    nv = 0; nc = 0; chunk = 0; depth = 0; construct = 0; nlev = 0; lim = ar; maxreg = 0;
+    called = needlev = anycall = anylast = false;
+    Word key = 0;
+    if (ar) { Word a = deref(ha[0]); key = TAG(a) == STR ? *PTR(a) : TAG(a) == LST ? F_dot : TAG(a) == ATM || TAG(a) == INT ? a : 0; }
+    if (ar) for (int i = 0; i < ar; i++) scan(ha[i]);
+    ana(bd, true, false);
+    if (lim < 1) lim = 1;
+    ny = 0; for (int i = 0; i < nv; i++) if (vs[i].perm) vs[i].y = EH + ny++;
+    lev0 = EH + ny; if (needlev) ny++;
+    int ltotal = nlev; nlev = EH + ny; ny += ltotal;
+    env = ny > 0 || anycall;
+    chunk = construct = 0; called = false; clear_regs(); newreg(-1); for (int i = 0; i < nregs; i++) regs[i] = FREE;
+    for (int i = 0; i < ar; i++) regs[i] = RES;
+    maxreg = ar;
+    if (env) out(OP(ALLOC, ny, 0, 0));
+    if (needlev) out(OP(GET_LEVEL, lev0, 0, 0));
+    for (int i = 0; i < ar; i++) { Word a = deref(ha[i]); if (TAG(a) == MRK && !V(a)->seen) get(i, a); }
+    for (int i = 0; i < ar; i++) { Word a = deref(ha[i]); if (regs[i] == RES) get(i, a); }
+    body(bd, true, -1);
+    unmark();
+    Clause *c = calloc(1, sizeof(Clause) + nc * 8);
+    memcpy(c->code, cb, nc * 8); c->ncode = nc; c->key = key; c->src = src; c->died = ~0UL;
+    return c;
+}

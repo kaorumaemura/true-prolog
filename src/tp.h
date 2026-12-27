@@ -1,0 +1,265 @@
+/* true-prolog: common definitions */
+#ifndef TP_H
+#define TP_H
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <stdbool.h>
+#include <setjmp.h>
+#include <gmp.h>
+
+/* ---- term: 64 bit word, low 3 bits are tag ----
+   REF pointer to cell. unbound variable points to itself. always on heap
+   STR pointer to functor cell, arguments follow
+   LST pointer to 2 cells (head, tail)
+   BOX pointer to header cell, payload follows (float, big integer, string)
+   HDR functor cell or header of box */
+typedef uint64_t Word;
+typedef int64_t Int;
+enum { REF, STR, LST, ATM, INT, BOX, MRK, HDR };
+#define TAG(w)   ((unsigned)((w) & 7))
+#define PTR(w)   ((Word *)((w) & ~(Word)7))
+#define MK(p, t) ((Word)(p) | (t))
+
+#define IMAX (((Int)1 << 60) - 1)
+#define IMIN (-((Int)1 << 60))
+#define FITS(i)   ((i) >= IMIN && (i) <= IMAX)
+#define MKINT(i)  (((Word)(Int)(i) << 3) | INT)
+#define IVAL(w)   ((Int)(w) >> 3)
+#define MKATM(i)  (((Word)(i) << 3) | ATM)
+#define AIDX(w)   ((w) >> 3)
+
+/* header: index<<32 | size<<8 | kind<<3 | HDR */
+enum { K_FUN, K_FLT, K_BIGP, K_BIGN, K_STG };
+#define MKHDR(i, n, k) (((Word)(i) << 32) | ((Word)(n) << 8) | ((Word)(k) << 3) | HDR)
+#define HSIZE(h) ((unsigned)(((h) >> 8) & 0xffffff))
+#define HKIND(h) ((unsigned)(((h) >> 3) & 31))
+#define FIDX(h)  ((unsigned)((h) >> 32))
+#define MAXARITY 0xffff
+
+#define DEREF(w) do { while (TAG(w) == REF) { Word v_ = *(Word *)(w); if (v_ == (w)) break; (w) = v_; } } while (0)
+static inline Word deref(Word w) { DEREF(w); return w; }
+
+typedef struct { char *s; uint32_t len, hash; Word next; } Atom;
+typedef struct Pred Pred;
+typedef struct { Word name; int arity; uint32_t next; Pred *pred; } Functor;
+extern Atom *atoms; extern Functor *functors;
+extern size_t natoms, nfunctors;
+
+/* ---- code ---- */
+typedef struct Clause {
+    struct Clause *next, *prev;
+    Word key;			/* first argument, 0 = variable */
+    uint64_t born, died;
+    Pred *pred;
+    struct Record *src;		/* source term of dynamic clause */
+    int ncode;
+    Word code[];
+} Clause;
+
+enum { P_UNDEF, P_USER, P_DYN, P_CDET, P_CND, P_CODE, P_BODY, P_CALLN };
+typedef bool (*CFun)(Word *A);
+/* nondeterministic: *st is state, first 0. 0 = fail, 1 = last, 2 = more */
+typedef int (*NFun)(Word *A, Word *st);
+struct Pred {
+    int kind, arity;
+    Word fun;
+    Clause *first, *last;
+    int nclauses;
+    CFun c; NFun nd; Word *code;
+    bool builtin, dynamic, discontiguous, defined;
+    int file;			/* load id, to replace when consulted again */
+    int hinst;
+};
+
+typedef struct Record { size_t n; Word root; int nvars; Word w[]; } Record;
+
+typedef struct Choice {
+    struct Choice *prev;
+    Word *h, *e, *etop, *cp;
+    Word **tr;
+    void *alt;
+    Pred *pred;
+    uint64_t gen;
+    int kind, n;
+    Word a[];
+} Choice;
+enum { C_CLAUSE, C_CODE, C_ND, C_CATCH, C_BARRIER };
+
+/* environment: e[0]=previous e[1]=continuation e[2]=size e[3..]=Y */
+#define EH 3
+
+typedef struct {
+    Word *H, *HB, *E, *CP;
+    Word **TR;
+    Choice *B, *B0;
+    Word *heap, *hmax, *hlim, *stack, *smax;
+    Word **trail, **tmax;
+    char *cstack, *cmax;
+    uint64_t gen, inf;
+    Pred *cur;			/* for context of error */
+    jmp_buf *jb;
+    Record *ball;
+    volatile int sig;
+    char *climit;		/* limit of C stack */
+} Machine;
+extern Machine M;
+extern Word X[];
+#define NX 70000
+
+/* atoms used in C */
+#define ATOMS \
+ A(nil,"[]") A(dot,".") A(curly,"{}") A(minus,"-") A(plus,"+") A(comma,",") A(semi,";") A(arrow,"->") \
+ A(softarrow,"*->") A(not,"\\+") A(cut,"!") A(neck,":-") A(query,"?-") A(true,"true") A(fail,"fail") A(false,"false") \
+ A(eq,"=") A(star,"*") A(bar,"|") A(error,"error") A(var,"$VAR") A(eof,"end_of_file") A(call,"call") A(slash,"/") \
+ A(caret,"^") A(user,"user") A(empty,"") A(lt,"<") A(gt,">") A(context,"context") A(is,"is") A(colon,":") A(lbrace,"{") \
+ A(codes,"codes") A(chars,"chars") A(atom,"atom") A(on,"on") A(off,"off") A(system,"system")
+enum {
+#define A(n, s) I_##n,
+    ATOMS
+#undef A
+    I_LAST
+};
+#define ATOM(n) MKATM(I_##n)
+#define NIL ATOM(nil)
+
+/* term.c */
+Word atom_n(const char *s, size_t n);
+Word atom_s(const char *s);
+#define ANAME(w) (atoms[AIDX(w)].s)
+#define ALEN(w)  (atoms[AIDX(w)].len)
+Word functor(Word name, int arity);
+#define FNAME(h) (functors[FIDX(h)].name)
+#define FARITY(h) HSIZE(h)
+Pred *get_pred(Word fun);
+void init_terms(void);
+void need(size_t n);
+bool unify(Word a, Word b);
+bool unify_oc(Word a, Word b);
+int  compare(Word a, Word b);
+void undo(Word **to);
+static inline void bind(Word *a, Word v)
+{ *a = v; if (a < M.HB) *M.TR++ = a; }
+Word mkvar(void);
+Word mkcons(Word h, Word t);
+Word mkstr(Word fun, ...);
+Word mkint(Int i);
+Word mkflt(double d);
+Word mkbig(mpz_t z);
+Word mklist(Word *w, size_t n, Word tail);
+Word mkcodes(const char *s, size_t n, Word tail);
+Word mkchars(const char *s, size_t n, Word tail);
+Record *record(Word t);
+Word instantiate(Record *r);
+Word copy_term(Word t);
+void check_c(void);
+Word term_vars(Word t, Word tail);
+bool ground(Word t);
+Int list_len(Word l);		/* -1 partial, -2 not list */
+static inline bool is_flt(Word w) { return TAG(w) == BOX && HKIND(*PTR(w)) == K_FLT; }
+static inline bool is_big(Word w) { return TAG(w) == BOX && (HKIND(*PTR(w)) == K_BIGP || HKIND(*PTR(w)) == K_BIGN); }
+static inline bool is_int(Word w) { return TAG(w) == INT || is_big(w); }
+static inline bool is_num(Word w) { return TAG(w) == INT || (TAG(w) == BOX && HKIND(*PTR(w)) != K_STG); }
+static inline bool is_var(Word w) { return TAG(w) == REF; }
+static inline bool is_atom(Word w) { return TAG(w) == ATM; }
+static inline bool is_atomic(Word w) { return TAG(w) == ATM || TAG(w) == INT || TAG(w) == BOX; }
+static inline bool is_cmp(Word w) { return TAG(w) == STR || TAG(w) == LST; }
+static inline bool is_callable(Word w) { return is_atom(w) || is_cmp(w); }
+static inline double fval(Word w) { double d; memcpy(&d, PTR(w) + 1, 8); return d; }
+static inline Word funof(Word w) { return TAG(w) == STR ? *PTR(w) : MKHDR(0, 0, 0); }
+extern Word F_dot, F_comma, F_semi, F_arrow, F_soft, F_not, F_neck, F_neck1, F_query1, F_eq, F_minus2, F_minus1,
+    F_curly, F_var, F_slash, F_caret, F_error, F_call1, F_is, F_colon;
+/* errors */
+_Noreturn void throw_term(Word t);
+_Noreturn void err(Word formal);
+_Noreturn void type_err(const char *t, Word c);
+_Noreturn void dom_err(const char *t, Word c);
+_Noreturn void inst_err(void);
+_Noreturn void eval_err(const char *s);
+_Noreturn void res_err(const char *s);
+_Noreturn void perm_err(const char *a, const char *t, Word c);
+_Noreturn void exist_err(const char *t, Word c);
+_Noreturn void rep_err(const char *t);
+_Noreturn void syntax_err(const char *s);
+Word pi_of(Word fun);
+/* utf8 */
+int u8_get(const char *s, int *c);
+int u8_put(char *s, int c);
+size_t u8_len(const char *s, size_t n);
+
+/* buffer */
+typedef struct { char *s; size_t n, cap; } Buf;
+void bput(Buf *b, const char *s, size_t n);
+void bputs(Buf *b, const char *s);
+void bputc(Buf *b, int c);	/* code point */
+
+/* arith.c */
+void init_arith(void);
+Word eval(Word t);
+Word ar2(int op, Word a, Word b);
+Word ar1(int op, Word a);
+int  num_cmp(Word a, Word b);
+int  arith_op(Word name, int arity);	/* -1 = none */
+Word parse_num(const char *s, size_t n, int base);
+void num_str(Buf *b, Word w);
+enum { AR_ADD, AR_SUB, AR_MUL };
+enum { AR1_EVAL };
+
+/* stream.c read.c write.c */
+typedef struct {
+    FILE *f; Word name, alias, mode; int pb[4], npb;
+    long line, pos, col; bool used, tty, eof, binary; int past;
+    int eofact;
+    char *mem; size_t mlen, mpos; Buf *out;
+} Stream;
+extern Stream streams[]; extern int cur_in, cur_out;
+int  sgetc(Stream *s);
+void sungetc(Stream *s, int c);
+int  speekc(Stream *s);
+void sput(Stream *s, const char *p, size_t n);
+int  new_stream(void);
+void init_streams(void);
+Stream *out_stream(Word w); Stream *in_stream(Word w);
+typedef struct { short pre, inf, post; unsigned char tpre, tinf, tpost; } OpDef;
+enum { XFX, XFY, YFX, FY, FX, XF, YF };
+OpDef *get_op(Word a);
+void init_ops(void);
+Word ops_list(void);
+bool add_op(int p, Word type, Word name);
+extern Word read_names, read_vars, read_single; extern long read_line;
+Word read_term(Stream *s);	/* sets read_names etc. */
+Word parse_string(const char *p, size_t n);
+extern int fl_dq, fl_unknown, fl_occurs;
+enum { W_QUOTE = 1, W_IGNORE = 2, W_NUMVAR = 4, W_SPACE = 8 };
+void write_term(Buf *b, Word t, int flags, int prec);
+void write_atom(Buf *b, Word a, int flags);
+
+/* compile.c */
+Clause *compile_clause(Word head, Word body, bool dyn);
+Pred *add_clause(Word t, bool atend, int file);
+void check_body(Word b, Word whole);
+void erase_clause(Clause *c);
+
+/* engine.c */
+int  solve(Word goal);		/* 1 yes 0 no -1 exception in M.ball */
+void init_engine(void);
+/* builtins.c */
+void init_builtins(void);
+void defdet(const char *name, int ar, CFun f);
+void defnd(const char *name, int ar, NFun f);
+bool text_of(Word w, Buf *b);
+
+enum op {
+    HALT_, GET_XVAL, GET_YVAR, GET_YVAL, GET_CONST, GET_LIST, GET_STRUCT, GET_BOX,
+    U_XVAR, U_XVAL, U_YVAR, U_YVAL, U_CONST, U_VOID, U_BOX, MOVE,
+    PUT_XVAR, PUT_YVAR, PUT_YVAL, PUT_CONST, PUT_LIST, PUT_STRUCT, PUT_BOX,
+    S_XVAR, S_XVAL, S_YVAR, S_YVAL, S_CONST, S_VOID, S_LIST,
+    INIT_Y, ALLOC, DEALLOC, CALL, EXEC, D_EXEC, PROCEED, D_PROCEED,
+    CUT_NECK, GET_LEVEL, CUT_Y, TRY_ELSE, TRUST, JUMP, SOFTCUT, FAIL_, BCALL,
+    T_VAR, T_NONVAR, T_ATOM, T_INTEGER, T_ATOMIC, T_COMPOUND, T_NUMBER, T_CALLABLE, T_FLOAT,
+    T_EQ, T_NEQ, C_LT, C_GT, C_LE, C_GE, C_EQ, C_NE, CI_LT, CI_GT, CI_LE, CI_GE, CI_EQ, CI_NE,
+    A_ADD, A_SUB, A_MUL, A_ADDI, A_OP2, A_OP1, CATCH_, POPCATCH, NOP_
+};
+#define OP(o, a, b, c) ((Word)(o) | (Word)(a) << 16 | (Word)(b) << 32 | (Word)(c) << 48)
+#endif
