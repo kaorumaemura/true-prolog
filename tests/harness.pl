@@ -6,7 +6,7 @@ step(G,N,S) :- writeq(G), write('  ==> '), one(G,N), nl, loop(S).
 one('$err'(_),_) :- !, write(syntax).
 one(G,N) :- nb_setval(cnt,0), catch(sols(G,N),E,err(E)), !.
 one(_,_) :- write(no).
-sols(G,N) :- call(G), \+ \+ (numbervars(N,0,_), show(N)), nb_getval(cnt,C), C1 is C+1, nb_setval(cnt,C1), C1 >= 6, !.
+sols(G,N) :- call(G), \+ \+ (copy_term_nat(N,N1), numbervars(N1,0,_), show(N1)), nb_getval(cnt,C), C1 is C+1, nb_setval(cnt,C1), C1 >= 6, !.
 sols(_,_) :- write(no).
 show([]) :- write('yes; ').
 show([_=V|T]) :- shv(V), write(' '), show1(T).

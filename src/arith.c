@@ -6,15 +6,15 @@
 static mpz_t za, zb, zr, zq;
 static gmp_randstate_t rs;
 enum { O_ADD, O_SUB, O_MUL, O_DIV, O_IDIV, O_MOD, O_REM, O_FDIV, O_MIN, O_MAX, O_POW, O_CARET, O_SHR, O_SHL, O_AND, O_OR,
-    O_XOR, O_ATAN2, O_GCD, O_COPYSIGN, O_TRUNCATE2, O_LOG2_, O_CMPFLAGS, O_RANDOM_, O_DIVMOD_ };
+    O_XOR, O_ATAN2, O_GCD, O_COPYSIGN, O_TRUNCATE2, O_LOG2_, O_CMPFLAGS, O_NEXT, O_LCM, O_GETBIT, O_IADD, O_ISUB, O_IMUL };
 enum { U_EVAL, U_NEG, U_ABS, U_SIGN, U_FLOAT, U_INTEGER, U_FIP, U_FFP, U_TRUNC, U_ROUND, U_CEIL, U_FLOOR, U_SIN, U_COS, U_TAN,
     U_ASIN, U_ACOS, U_ATAN, U_EXP, U_LOG, U_LOG2, U_SQRT, U_NOT, U_MSB, U_SUCC, U_RANDOM, U_RANDF, U_SINH, U_COSH, U_TANH,
-    U_ASINH, U_ACOSH, U_ATANH };
+    U_ASINH, U_ACOSH, U_ATANH, U_ERF, U_ERFC, U_LGAMMA, U_POPCOUNT };
 enum { C_PI, C_E, C_INF, C_NAN, C_EPS, C_MAXTAG, C_MINTAG, C_CPU, C_REAL, C_RANDOM, C_RANDF, C_MAXI, C_MINI };
 static struct { const char *n; int ar, op; } fns[] = {
     {"+",2,O_ADD},{"-",2,O_SUB},{"*",2,O_MUL},{"/",2,O_DIV},{"//",2,O_IDIV},{"mod",2,O_MOD},{"rem",2,O_REM},{"div",2,O_FDIV},
     {"min",2,O_MIN},{"max",2,O_MAX},{"**",2,O_POW},{"^",2,O_CARET},{">>",2,O_SHR},{"<<",2,O_SHL},{"/\\",2,O_AND},{"\\/",2,O_OR},
-    {"xor",2,O_XOR},{"atan2",2,O_ATAN2},{"atan",2,O_ATAN2},{"gcd",2,O_GCD},{"copysign",2,O_COPYSIGN},{"truncate",1,U_TRUNC},
+    {"xor",2,O_XOR},{"atan2",2,O_ATAN2},{"atan",2,O_ATAN2},{"gcd",2,O_GCD},{"lcm",2,O_LCM},{"$add",2,O_IADD},{"$sub",2,O_ISUB},{"$mul",2,O_IMUL},{"getbit",2,O_GETBIT},{"nexttoward",2,O_NEXT},{"erf",1,U_ERF},{"erfc",1,U_ERFC},{"lgamma",1,U_LGAMMA},{"popcount",1,U_POPCOUNT},{"copysign",2,O_COPYSIGN},{"truncate",1,U_TRUNC},
     {"+",1,U_EVAL},{"-",1,U_NEG},{"abs",1,U_ABS},{"sign",1,U_SIGN},{"float",1,U_FLOAT},{"integer",1,U_INTEGER},
     {"float_integer_part",1,U_FIP},{"float_fractional_part",1,U_FFP},{"round",1,U_ROUND},{"ceiling",1,U_CEIL},{"floor",1,U_FLOOR},
     {"sin",1,U_SIN},{"cos",1,U_COS},{"tan",1,U_TAN},{"asin",1,U_ASIN},{"acos",1,U_ACOS},{"atan",1,U_ATAN},{"exp",1,U_EXP},
@@ -71,13 +71,14 @@ static double tod(Word w)
     return d;
 }
 static Word need_int(Word w) { if (!is_int(w)) type_err("integer", w); return w; }
-int num_cmp(Word a, Word b)
+int num_cmp(Word a, Word b)	/* 2 = not ordered (nan) */
 {
     if (TAG(a) == INT && TAG(b) == INT) return IVAL(a) < IVAL(b) ? -1 : IVAL(a) > IVAL(b);
     bool fa = is_flt(a), fb = is_flt(b);
-    if (fa && fb) { double x = fval(a), y = fval(b); return x < y ? -1 : x > y; }
+    if (fa && fb) { double x = fval(a), y = fval(b); return x < y ? -1 : x > y ? 1 : x == y ? 0 : 2; }
     if (fa || fb) {
-	double d = fval(fa ? a : b); toz(za, fa ? b : a);
+	double d = fval(fa ? a : b); if (isnan(d)) return 2;
+	toz(za, fa ? b : a);
 	int c = isinf(d) ? (d > 0 ? -1 : 1) : mpz_cmp_d(za, d);	/* exact */
 	c = c < 0 ? -1 : c > 0; return fa ? -c : c;
     }
@@ -142,6 +143,9 @@ Word ar2(int op, Word a, Word b)
     }
     bool f = is_flt(a) || is_flt(b);
     switch (op) {
+    case O_IADD: case O_ISUB: case O_IMUL:	/* for clpfd: infinite bounds */
+	if (!f) return ar2(op == O_IADD ? O_ADD : op == O_ISUB ? O_SUB : O_MUL, a, b);
+	{ double x = tod(a), y = tod(b); return op == O_IADD ? mkflt(x + y) : op == O_ISUB ? mkflt(x - y) : x == 0 || y == 0 ? MKINT(0) : mkflt(x * y); }
     case O_ADD: if (f) return flt(tod(a) + tod(b)); toz(za, a); toz(zb, b); mpz_add(zr, za, zb); return mkbig(zr);
     case O_SUB: if (f) return flt(tod(a) - tod(b)); toz(za, a); toz(zb, b); mpz_sub(zr, za, zb); return mkbig(zr);
     case O_MUL: if (f) return flt(tod(a) * tod(b)); toz(za, a); toz(zb, b); mul_limit(mpz_sizeinbase(za, 2) + mpz_sizeinbase(zb, 2)); mpz_mul(zr, za, zb); return mkbig(zr);
@@ -150,8 +154,9 @@ Word ar2(int op, Word a, Word b)
 	toz(za, a); toz(zb, b); if (!mpz_sgn(zb)) eval_err("zero_divisor");
 	if (mpz_divisible_p(za, zb)) { mpz_divexact(zr, za, zb); return mkbig(zr); }
 	{ mpq_t q; mpq_init(q); mpz_set(mpq_numref(q), za); mpz_set(mpq_denref(q), zb); mpq_canonicalize(q); double d = mpq_get_d(q); mpq_clear(q); return flt(d); }
-    case O_MIN: return num_cmp(a, b) <= 0 ? a : b;
-    case O_MAX: return num_cmp(a, b) >= 0 ? a : b;
+    case O_MIN: case O_MAX: { int c = num_cmp(a, b); if (c == 2) return is_flt(a) && isnan(fval(a)) ? a : b;
+	if (!c) return is_flt(a) ? a : b; return (c < 0) == (op == O_MIN) ? a : b; }
+    case O_NEXT: return flt(nexttoward(tod(a), tod(b)));
     case O_POW: case O_CARET:
 	if (f) return fpow(tod(a), tod(b));
 	{ Word r = ipow(a, b); if (r) return r; if (a == MKINT(0)) eval_err("zero_divisor");
@@ -174,6 +179,8 @@ Word ar2(int op, Word a, Word b)
     case O_OR: mpz_ior(zr, za, zb); break;
     case O_XOR: mpz_xor(zr, za, zb); break;
     case O_GCD: mpz_gcd(zr, za, zb); break;
+    case O_LCM: mpz_lcm(zr, za, zb); break;
+    case O_GETBIT: if (mpz_sgn(za) < 0) type_err("not_less_than_zero", a); if (mpz_sgn(zb) < 0) type_err("not_less_than_zero", b); return MKINT(mpz_fits_ulong_p(zb) ? mpz_tstbit(za, mpz_get_ui(zb)) : 0);
     }
     return mkbig(zr);
 }
@@ -199,6 +206,7 @@ Word ar1(int op, Word a)
     case U_SUCC: need_int(a); return ar2(O_ADD, a, MKINT(1));
     case U_NOT: need_int(a); if (TAG(a) == INT) return MKINT(~IVAL(a)); toz(za, a); mpz_com(zr, za); return mkbig(zr);
     case U_MSB: need_int(a); toz(za, a); if (mpz_sgn(za) <= 0) type_err("not_less_than_one", a); return MKINT(mpz_sizeinbase(za, 2) - 1);
+    case U_POPCOUNT: need_int(a); toz(za, a); if (mpz_sgn(za) < 0) type_err("not_less_than_zero", a); return MKINT(mpz_popcount(za));
     case U_RANDOM: need_int(a); toz(za, a); if (mpz_sgn(za) <= 0) type_err("not_less_than_one", a); mpz_urandomm(zr, rs, za); return mkbig(zr);
     }
     d = tod(a);
@@ -212,7 +220,7 @@ Word ar1(int op, Word a)
 	return flt(op == U_LOG ? log(d) : log2(d));
     case U_SQRT: if (d < 0) eval_err("undefined"); return flt(sqrt(d));
     case U_SINH: return flt(sinh(d)); case U_COSH: return flt(cosh(d)); case U_TANH: return flt(tanh(d));
-    case U_ASINH: return flt(asinh(d));
+    case U_ASINH: return flt(asinh(d)); case U_ERF: return flt(erf(d)); case U_ERFC: return flt(erfc(d)); case U_LGAMMA: return flt(lgamma(d));
     case U_ACOSH: if (d < 1) eval_err("undefined"); return flt(acosh(d));
     case U_ATANH: if (d <= -1 || d >= 1) eval_err("undefined"); return flt(atanh(d));
     }
@@ -239,6 +247,7 @@ Word eval(Word t)
     }
     check_c();
     Word *p = PTR(t); int n = FARITY(*p), op = n > 2 ? -1 : arith_op(FNAME(*p), n);
+    if (n == 3 && FNAME(*p) == atom_s("powm")) { Word a = need_int(eval(p[1])), b = need_int(eval(p[2])), c = need_int(eval(p[3])); toz(za, a); toz(zb, b); toz(zq, c); if (mpz_sgn(zb) < 0 || mpz_sgn(zq) <= 0) eval_err("undefined"); mpz_powm(zr, za, zb, zq); return mkbig(zr); }
     if (op < 0) type_err("evaluable", pi_of(*p));
     if (n == 1) return ar1(op, eval(p[1]));
     Word a = eval(p[1]); return ar2(op, a, eval(p[2]));
@@ -260,7 +269,7 @@ void num_str(Buf *b, Word w)
     if (TAG(w) == INT) { snprintf(t, 64, "%ld", (long)IVAL(w)); bputs(b, t); }
     else if (is_flt(w)) {
 	double d = fval(w);
-	if (isinf(d) || isnan(d)) { bputs(b, isnan(d) ? "nan" : d > 0 ? "inf" : "-inf"); return; }
+	if (isinf(d) || isnan(d)) { bputs(b, isnan(d) ? "1.5NaN" : d > 0 ? "1.0Inf" : "-1.0Inf"); return; }
 	for (int p = fabs(d) < 2.3e-308 ? 1 : 15; p <= 17; p++) { snprintf(t, 64, "%.*g", p, d); if (strtod(t, NULL) == d) break; }
 	if (!strpbrk(t, ".")) {
 	    char *e = strchr(t, 'e');
@@ -269,4 +278,11 @@ void num_str(Buf *b, Word w)
 	char *e = strchr(t, 'e'); if (e) { e++; if (*e == '+') memmove(e, e + 1, strlen(e)); else if (*e == '-') e++; while (*e == '0' && e[1]) memmove(e, e + 1, strlen(e)); }
 	bputs(b, t);
     } else { toz(za, w); char *s = mpz_get_str(NULL, 10, za); bputs(b, s); free(s); }
+}
+/* largest R whose N-th power is not above |I|, for nth_integer_root_and_remainder/4 */
+Word int_root(Word n, Word i, Word *rem)
+{
+    if (TAG(need_int(n)) != INT || IVAL(n) < 1) type_err("not_less_than_one", n);
+    toz(za, need_int(i)); if (mpz_sgn(za) < 0 && !(IVAL(n) & 1)) eval_err("undefined");
+    mpz_t r; mpz_init(r); mpz_rootrem(zq, r, za, IVAL(n)); Word w = mkbig(zq); *rem = mkbig(r); mpz_clear(r); return w;
 }

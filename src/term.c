@@ -229,7 +229,7 @@ int compare(Word a, Word b)
 	case 0: return a < b ? -1 : 1;
 	case 1: {
 	    if (TAG(a) == INT && TAG(b) == INT) return IVAL(a) < IVAL(b) ? -1 : 1;
-	    int c = num_cmp(a, b); if (c) return c;
+	    int c = num_cmp(a, b); if (c == 2) { bool x = is_flt(a) && fval(a) != fval(a), y = is_flt(b) && fval(b) != fval(b); return x && y ? 0 : x ? -1 : 1; } if (c) return c;
 	    return is_flt(a) == is_flt(b) ? 0 : is_flt(a) ? -1 : 1; }
 	case 3: return cmp_atom(a, b);
 	case 2: { size_t x = SLEN(a), y = SLEN(b); int c = memcmp(SPTR(a), SPTR(b), x < y ? x : y); return c ? c : x < y ? -1 : x > y; }

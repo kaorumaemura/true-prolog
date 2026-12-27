@@ -69,7 +69,8 @@ TT(t_number, is_num(v)) TT(t_callable, is_callable(v)) TT(t_float, is_flt(v)) TT
 #define CP(n, e) B(n) { int c = compare(A[0], A[1]); return e; }
 CP(c_eq, !c) CP(c_ne, c) CP(c_lt, c < 0) CP(c_gt, c > 0) CP(c_le, c <= 0) CP(c_ge, c >= 0)
 #define NC(n, e) B(n) { Word a = eval(A[0]), b = eval(A[1]); int c = num_cmp(a, b); return e; }
-NC(n_eq, !c) NC(n_ne, c) NC(n_lt, c < 0) NC(n_gt, c > 0) NC(n_le, c <= 0) NC(n_ge, c >= 0)
+NC(n_eq, TESTC(c, ==)) NC(n_ne, TESTC(c, !=)) NC(n_lt, TESTC(c, <)) NC(n_gt, TESTC(c, >)) NC(n_le, TESTC(c, <=)) NC(n_ge, TESTC(c, >=))
+B(b_root) { Word r, w = int_root(ARG(0), ARG(1), &r); return RET(2, w) && RET(3, r); }
 B(b_is) { return RET(0, eval(A[1])); }
 B(b_compare)
 {
@@ -151,6 +152,7 @@ static int unifiable(Word a, Word b, Word *l)	/* list of Var=Value. no goal is r
     undo(M.trail + n); Word t = NIL; if (r && l) { if (M.H + 6 * k + 4096 > M.hmax) { free(v); res_err("memory"); } for (size_t i = 0; i < k; i++) t = mkcons(mkstr(F_eq, v[2*i], v[2*i+1]), t); *l = t; }
     free(v); return r ? k ? 1 : 2 : 0;
 }
+B(b_alldistinct) { Word r; return all_distinct(ARG(0), &r) && RET(1, r); }
 B(b_unifiable) { Word l; return unifiable(A[0], A[1], &l) && RET(2, l); }
 B(b_decided) { return unifiable(A[0], A[1], NULL) != 1; }
 static bool setarg(Word *A, bool nb)
@@ -673,8 +675,8 @@ void init_builtins(void)
 	{"=",2,b_unify},{"unify_with_occurs_check",2,b_unify_oc},{"\\=",2,b_nunify},{"var",1,t_var},{"nonvar",1,t_nonvar},{"atom",1,t_atom},
 	{"integer",1,t_integer},{"atomic",1,t_atomic},{"compound",1,t_compound},{"number",1,t_number},{"callable",1,t_callable},{"float",1,t_float},
 	{"ground",1,t_ground},{"is_list",1,t_list},{"==",2,c_eq},{"\\==",2,c_ne},{"@<",2,c_lt},{"@>",2,c_gt},{"@=<",2,c_le},{"@>=",2,c_ge},
-	{"=:=",2,n_eq},{"=\\=",2,n_ne},{"<",2,n_lt},{">",2,n_gt},{"=<",2,n_le},{">=",2,n_ge},{"is",2,b_is},{"compare",3,b_compare},
-	{"functor",3,b_functor},{"=..",2,b_univ},{"copy_term",2,b_copy},{"copy_term_nat",2,b_copy_nat},{"attvar",1,b_attvar},{"term_attvars",2,b_attvars},{"get_attrs",2,b_get_attrs},{"$put_attrs",2,b_put_attrs},{"$gvar",1,b_gvar},{"unifiable",3,b_unifiable},{"?=",2,b_decided},{"setarg",3,b_setarg},{"nb_setarg",3,b_nb_setarg},{"term_variables",2,b_tvars},{"msort",2,b_msort},{"sort",2,b_sort},
+	{"=:=",2,n_eq},{"=\\=",2,n_ne},{"<",2,n_lt},{">",2,n_gt},{"=<",2,n_le},{">=",2,n_ge},{"is",2,b_is},{"nth_integer_root_and_remainder",4,b_root},{"compare",3,b_compare},
+	{"functor",3,b_functor},{"=..",2,b_univ},{"copy_term",2,b_copy},{"copy_term_nat",2,b_copy_nat},{"attvar",1,b_attvar},{"term_attvars",2,b_attvars},{"get_attrs",2,b_get_attrs},{"$put_attrs",2,b_put_attrs},{"$gvar",1,b_gvar},{"$alldistinct",2,b_alldistinct},{"unifiable",3,b_unifiable},{"?=",2,b_decided},{"setarg",3,b_setarg},{"nb_setarg",3,b_nb_setarg},{"term_variables",2,b_tvars},{"msort",2,b_msort},{"sort",2,b_sort},
 	{"keysort",2,b_keysort},{"sort",4,b_sort4},{"$len",3,b_length0},{"$mklist",2,b_mklist},{"atom_length",2,b_atom_length},
 	{"atom_codes",2,b_atom_codes},{"atom_chars",2,b_atom_chars},{"char_code",2,b_char_code},{"number_codes",2,b_number_codes},
 	{"number_chars",2,b_number_chars},{"atom_number",2,b_atom_number},{"$concat",3,b_concat},{"upcase_atom",2,b_upcase},{"downcase_atom",2,b_downcase},

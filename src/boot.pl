@@ -202,6 +202,7 @@ between(L,H,X) :- '$must'(integer,L), ( H == inf -> true ; H == infinite -> true
 '$from'(L,X) :- L1 is L+1, '$from'(L1,X).
 succ(X,Y) :- var(X), !, '$must'(integer,Y), ( Y < 0 -> '$type_error'(not_less_than_zero,Y) ; Y > 0, X is Y-1 ).
 succ(X,Y) :- '$must'(integer,X), ( X < 0 -> '$type_error'(not_less_than_zero,X) ; true ), ( var(Y) -> true ; '$must'(integer,Y) ), Y is X+1.
+divmod(X,Y,Q,R) :- Q is X div Y, R is X mod Y.
 plus(X,Y,Z) :- var(Z), !, Z is X+Y.
 plus(X,Y,Z) :- var(Y), !, Y is Z-X.
 plus(X,Y,Z) :- X is Z-Y.

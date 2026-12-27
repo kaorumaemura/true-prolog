@@ -338,11 +338,11 @@ TEST(T_ATOMIC, is_atomic(v)) TEST(T_COMPOUND, is_cmp(v)) TEST(T_NUMBER, is_num(v
 T_EQ: { Word a = X[A_], b = X[B_]; DEREF(a); DEREF(b); if (a == b || (TAG(a) == TAG(b) && TAG(a) != REF && !compare(a, b))) { P++; NEXT; } FAILTO; }
 T_NEQ: { Word a = X[A_], b = X[B_]; DEREF(a); DEREF(b); if (!(a == b || (TAG(a) == TAG(b) && TAG(a) != REF && !compare(a, b)))) { P++; NEXT; } FAILTO; }
 #define CMP(l, op) l: { Word a = X[A_], b = X[B_]; DEREF(a); DEREF(b); bool r; \
-    if (TAG(a) == INT && TAG(b) == INT) r = (Int)a op (Int)b; else { SAVE; M.cur = NULL; a = eval(a); b = eval(b); H = M.H; r = num_cmp(a, b) op 0; } \
+    if (TAG(a) == INT && TAG(b) == INT) r = (Int)a op (Int)b; else { SAVE; M.cur = NULL; a = eval(a); b = eval(b); H = M.H; int q = num_cmp(a, b); r = TESTC(q, op); } \
     if (r) { P++; NEXT; } FAILTO; }
 CMP(C_LT, <) CMP(C_GT, >) CMP(C_LE, <=) CMP(C_GE, >=) CMP(C_EQ, ==) CMP(C_NE, !=)
 #define CMPI(l, op) l: { Word a = X[A_]; DEREF(a); bool r; \
-    if (TAG(a) == INT) r = (Int)a op (Int)P[1]; else { SAVE; M.cur = NULL; a = eval(a); H = M.H; r = num_cmp(a, P[1]) op 0; } \
+    if (TAG(a) == INT) r = (Int)a op (Int)P[1]; else { SAVE; M.cur = NULL; a = eval(a); H = M.H; int q = num_cmp(a, P[1]); r = TESTC(q, op); } \
     if (r) { P += 2; NEXT; } FAILTO; }
 CMPI(CI_LT, <) CMPI(CI_GT, >) CMPI(CI_LE, <=) CMPI(CI_GE, >=) CMPI(CI_EQ, ==) CMPI(CI_NE, !=)
 /* ---- arithmetic ---- */

@@ -94,6 +94,11 @@ dec:
 		    if (hexv(speekc(s)) < 10) { bputc(&b, 'e'); bputc(&b, x); digits(s, 10, &b); } else { sungetc(s, x); sungetc(s, d); }
 		} else { sungetc(s, x); sungetc(s, d); }
 	    } else sungetc(s, d);
+	    if (!fl_iso && (speekc(s) == 'I' || speekc(s) == 'N')) {	/* 1.0Inf 1.5NaN */
+		int x[3]; for (int i = 0; i < 3; i++) x[i] = sgetc(s); bool in = x[0] == 'I' && x[1] == 'n' && x[2] == 'f', na = x[0] == 'N' && x[1] == 'a' && x[2] == 'N';
+		if ((in || na) && !alnum(speekc(s))) { add(T_NUM, mkflt(in ? __builtin_inf() : __builtin_nan(""))); return true; }
+		for (int i = 3; i-- > 0;) sungetc(s, x[i]);
+	    }
 	    Word w = parse_num(b.s, b.n, 0); if (!w) { serr = "illegal_number"; return false; }
 	    add(T_NUM, w); return true;
 	}

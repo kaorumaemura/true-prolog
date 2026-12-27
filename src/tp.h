@@ -168,6 +168,7 @@ static inline void bind(Word *a, Word v)
 { if (__builtin_expect(*a != MK(a, REF), 0)) { attbind(a, v); return; } *a = v; if (a < M.HB) *M.TR++ = a; }
 Word mkvar(void);
 Word mkcons(Word h, Word t);
+bool all_distinct(Word ds, Word *out);
 Word mkstr(Word fun, ...);
 Word mkint(Int i);
 Word mkflt(double d);
@@ -231,6 +232,8 @@ Word eval(Word t);
 Word ar2(int op, Word a, Word b);
 Word ar1(int op, Word a);
 int  num_cmp(Word a, Word b);
+#define TESTC(c, op) ((c) == 2 ? (0 op 1) && (1 op 0) : (c) op 0)	/* result of num_cmp. nan: only =\= is true */
+Word int_root(Word n, Word i, Word *rem);
 int  arith_op(Word name, int arity);	/* -1 = none */
 Word parse_num(const char *s, size_t n, int base);
 void num_str(Buf *b, Word w);
