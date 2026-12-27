@@ -1,0 +1,111 @@
+set_prolog_flag(double_quotes,string)  ==> yes; no
+string_concat("ab",cd,_)  ==> "abcd" ; no
+string_concat(_,_,"ab")  ==> "" "ab" ; "a" "b" ; "ab" "" ; no
+string_concat(_,b,"ab")  ==> "a" ; no
+string_length("héllo",_)  ==> 5 ; no
+string_length(12,_)  ==> 2 ; no
+string_chars(_,[a,b])  ==> "ab" ; no
+string_chars("ab",_)  ==> [a,b] ; no
+string_codes(_,[97,98])  ==> "ab" ; no
+string_codes(ab,_)  ==> [97,98] ; no
+string_to_atom("ab",_)  ==> ab ; no
+string_to_atom(_,ab)  ==> "ab" ; no
+string_code(1,"abc",_)  ==> 97 ; no
+string_code(0,"abc",_)  ==> no
+string_code(9,"abc",_)  ==> no
+sub_string("abcde",1,2,_,_)  ==> 2 "bc" ; no
+sub_string("aXbXc",_,1,_,"X")  ==> 1 ; 3 ; no
+sub_atom("abc",0,1,_,_)  ==> a ; no
+sub_atom(abc,_,2,0,_)  ==> 1 bc ; no
+number_string(_," 42 ")  ==> no
+number_string(_,"4x")  ==> no
+number_string(42,_)  ==> "42" ; no
+term_string(_,"foo(X,Y,X)")  ==> foo(A,B,A) ; no
+term_string(_,f(_,'A',"s"))  ==> err type_error(text,f(A,'A',"s"))
+split_string("a.b.c",".","",_)  ==> ["a","b","c"] ; no
+split_string("  a b ",""," ",_)  ==> ["a b"] ; no
+split_string("/home//jan///nice/path","/","",_)  ==> ["","home","","jan","","","nice","path"] ; no
+split_string("//a//b//","/","/",_)  ==> ["a","b"] ; no
+split_string("a, b ,c",","," ",_)  ==> ["a","b","c"] ; no
+split_string("",",","",_)  ==> [""] ; no
+string_lower("ABC é",_)  ==> "abc é" ; no
+string_upper("abc é",_)  ==> "ABC É" ; no
+upcase_atom('abc é',_)  ==> 'ABC É' ; no
+text_concat(abc,"d",_)  ==> err existence_error(procedure,text_concat/3)
+text_concat(_,_,ab)  ==> err existence_error(procedure,text_concat/3)
+text_concat("a",b,_)  ==> err existence_error(procedure,text_concat/3)
+atom_string(_,"abc")  ==> abc ; no
+atom_string(12,_)  ==> "12" ; no
+atom_string(_,12)  ==> '12' ; no
+text_to_string(abc,_)  ==> "abc" ; no
+text_to_string([a,b],_)  ==> "ab" ; no
+text_to_string(_,_)  ==> err instantiation_error
+string("abc")  ==> yes; no
+string(abc)  ==> no
+atomic("abc")  ==> yes; no
+atom("abc")  ==> no
+is_list("abc")  ==> no
+"abc"="abc"  ==> yes; no
+"abc"==abc  ==> no
+"abc"@<abc  ==> yes; no
+compare(_,"abc",abc)  ==> < ; no
+compare(_,"abc",1)  ==> > ; no
+compare(_,"abc","abd")  ==> < ; no
+compare(_,"abc",f(x))  ==> < ; no
+_="a\nb\"c\\"  ==> "a\nb\"c\\" ; no
+_='a\nb'  ==> 'a\nb' ; no
+_=f("a b",'a b')  ==> f("a b",'a b') ; no
+print("abc")  ==> "abc"yes; no
+write("abc")  ==> abcyes; no
+write_canonical("a\nb")  ==> "a\nb"yes; no
+write_term("abc",[quoted(true)])  ==> "abc"yes; no
+atom_length("abc",_)  ==> 3 ; no
+atom_codes("abc",_)  ==> [97,98,99] ; no
+atom_codes(_,"abc")  ==> abc ; no
+atom_chars(_,"abc")  ==> abc ; no
+atom_to_term('foo(X,bar,Y,X)',_,_)  ==> foo(A,bar,B,A) ['X'=A,'Y'=B] ; no
+atom_to_term("p(X)",_,_)  ==> p(A) ['X'=A] ; no
+atomic_list_concat([a,"b",1],_)  ==> ab1 ; no
+atomic_list_concat(_,",","a,b")  ==> [a,b] ; no
+atomic_list_concat([a,b],"-",_)  ==> 'a-b' ; no
+format("~w ~q ~a ~s~n",["a","b","c","d"])  ==> a "b" c d
+yes; no
+format(atom(_),"abc~w",[d])  ==> abcd ; no
+format(string(_),"abc~w",[d])  ==> "abcd" ; no
+with_output_to(string(_),write(abc))  ==> "abc" ; no
+_ is "a"+0  ==> 97 ; no
+_ is "ab"+0  ==> err type_error(character,"ab")
+number_codes(_,"12")  ==> 12 ; no
+atom_number("12",_)  ==> 12 ; no
+atom_number('0x1A',_)  ==> 26 ; no
+char_code(_,97)  ==> a ; no
+sformat(_,"a",[])  ==> "a" ; no
+char_type(a,alpha)  ==> yes; no
+char_type(_,digit(5))  ==> '5' ; no
+char_type('A',upper(_))  ==> a ; no
+char_type(a,lower(_))  ==> 'A' ; no
+code_type(97,alnum)  ==> yes; no
+code_type(32,space)  ==> yes; no
+code_type(95,csym)  ==> yes; no
+code_type(49,csymf)  ==> no
+atomics_to_string([a,1,"b"],_)  ==> "a1b" ; no
+read_term_from_atom('foo(X)',_,[])  ==> foo(A) ; no
+sformat("a")  ==> err existence_error(procedure,sformat/1)
+functor("abc",_,_)  ==> "abc" 0 ; no
+"abc"=.._  ==> ["abc"] ; no
+copy_term("abc",_)  ==> "abc" ; no
+length("abc",_)  ==> err type_error(list,"abc")
+string_code(-1,"abc",_)  ==> err domain_error(not_less_than_zero,-1)
+sort(["b",a,1,"a",f(x),b],_)  ==> [1,"a","b",a,b,f(x)] ; no
+term_to_atom(f("a",'B c',_,_,_),_)  ==> A B 'f("a",\'B c\',_,_,_)' ; no
+term_to_atom(_,"g(A,B,A)")  ==> g(A,B,A) ; no
+nb_setval(k,"str"),nb_getval(k,_)  ==> "str" ; no
+findall(_,member(_,["a","b"]),_)  ==> A ["a","b"] ; no
+atom_concat("a",b,_)  ==> ab ; no
+atom_concat(_,"b",ab)  ==> a ; no
+string_chars(_,_)  ==> err instantiation_error
+string_length(_,_)  ==> err instantiation_error
+term_string(_,"foo(")  ==> err syntax_error(unexpected_end_of_clause)
+string_predicate(1)  ==> err existence_error(procedure,string_predicate/1)
+tab(2),write(x)  ==>   xyes; no
+char_code("a",_)  ==> err type_error(character,"a")

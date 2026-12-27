@@ -17,7 +17,7 @@ static inline bool setbit(Word *p) { size_t i = p - M.heap; uint64_t m = (uint64
 static inline bool marked(Word *p) { size_t i = p - M.heap; return bits[i >> 6] >> (i & 63) & 1; }
 /* new address of cell, or of the first marked cell after it */
 static inline Word *fwd(Word *p) { size_t i = p - M.heap; return M.heap + rank[i >> 6] + __builtin_popcountll(bits[i >> 6] & (((uint64_t)1 << (i & 63)) - 1)); }
-static inline Word move(Word w) { return TAG(w) <= LST || TAG(w) == BOX ? MK(fwd(PTR(w)), TAG(w)) : w; }
+static inline Word move(Word w) { return TAG(w) <= LST || TAG(w) == BOX || TAG(w) == MRK ? MK(fwd(PTR(w)), TAG(w)) : w; }
 
 static void mark(Word w)
 {
@@ -26,7 +26,7 @@ static void mark(Word w)
 	Word *p = PTR(w); int n;
 	switch (TAG(w)) {
 	case REF: if (setbit(p)) { w = *p; continue; } break;
-	case STR: if (!setbit(p)) break; n = FARITY(*p); p++; goto cells;
+	case STR: case MRK: if (!setbit(p)) break; n = FARITY(*p); p++; goto cells;
 	case LST: n = 2;
 	cells: for (int i = n; i-- > 0;) if (setbit(p + i) && TAG(p[i]) != ATM && TAG(p[i]) != INT) PUSH(ms, nms, cms, p[i]);
 	    break;
@@ -72,7 +72,7 @@ static void env(Word *e, Word *cp)
 {
     for (;;) {
 	if (!e[0]) return;
-	if (ndead) use_code(cp);
+	if (ndead) { use_code(cp); if ((*cp & 0xffff) == RESUME_) use_code((void *)IVAL(e[EH])); }
 	unsigned k = cp[-1]; Word *bm = cp - 1 - k;
 	for (unsigned i = 0; i < k; i++) for (Word m = bm[i]; m; m &= m - 1) root(&e[EH + i * 64 + __builtin_ctzll(m)]);
 	if (e[2] >> 63) return;
@@ -99,18 +99,27 @@ void gc(int arity)
 	int n = b->n; if (b->kind == C_ND) { n--; if (ndead) use_code((void *)b->a[n]); } else if (b->kind == C_CLAUSE && ndead) use_code(b->alt);
 	for (int i = 0; i < n; i++) root(&b->a[i]);
     }
+    mark(MK(M.heap + 8, REF));
+    for (size_t i = nchs; i-- > 0;) {	/* old values */
+	Choice *b = chs[i]; Word **p = b->tr, **q = i ? chs[i - 1]->tr : M.TR;
+	for (; p < q; p++) if ((Word)*p & 1) { Old *o = &olds[(Word)*p >> 3]; if (o->a < b->h) root(&o->old); }
+    }
     /* new addresses */
     size_t sum = 8;	/* first cells are not used */
     for (size_t i = 0; i < nb; i++) { rank[i] = sum; sum += __builtin_popcountll(bits[i]); }
+    for (size_t i = 0; i < nroots; i++) *roots[i].slot = move(roots[i].val);
+    size_t no = 0;
     /* trail: keep only cells that are alive and older than the choice point */
     Word **to = nchs ? chs[nchs - 1]->tr : M.TR;
     for (size_t i = nchs; i-- > 0;) {
 	Choice *b = chs[i]; Word **p = b->tr, **q = i ? chs[i - 1]->tr : M.TR; b->tr = to;
-	for (; p < q; p++) if (*p < b->h && marked(*p)) *to++ = fwd(*p);
+	for (; p < q; p++) {
+	    if ((Word)*p & 1) { Old o = olds[(Word)*p >> 3]; if (o.a < b->h && marked(o.a)) { o.a = fwd(o.a); olds[no] = o; *to++ = (Word *)((Word)no++ << 3 | 1); } }
+	    else if (*p < b->h && marked(*p)) *to++ = fwd(*p);
+	}
     }
-    M.TR = to;
+    M.TR = to; nolds = no;
     for (size_t i = 0; i < nchs; i++) chs[i]->h = fwd(chs[i]->h);
-    for (size_t i = 0; i < nroots; i++) *roots[i].slot = move(roots[i].val);
     for (size_t i = 0; i < nenvs; i++) envs[i][2] &= ~((Word)1 << 63);
     /* slide */
     Word *d = M.heap + 8; unsigned raw = 0;
@@ -129,7 +138,7 @@ void gc(int arity)
     }
     /* next time: work of gc must be small compared with allocation */
     size_t live = d - M.heap, work = live + (M.E - M.stack) + ((char *)M.B - M.cstack) / 8 + (M.TR - M.trail), more = work * 2 > GCMIN ? work * 2 : GCMIN, top = M.hmax - 65536 - M.heap;
-    M.hlim = M.heap + (live + more < top ? live + more : top);
+    M.hlim = M.hreal = M.heap + (live + more < top ? live + more : top);
     if (used > (size_t)1 << 23 && live * 4 < used) {	/* give memory back */
 	size_t a = ((size_t)(M.hlim + 512) + 4095) & ~(size_t)4095, z = (size_t)old & ~(size_t)4095; if (a < z) madvise((void *)a, z - a, MADV_DONTNEED); }
     gc_ms += (clock() - t0) * 1000000 / CLOCKS_PER_SEC;

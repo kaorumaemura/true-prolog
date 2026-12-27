@@ -31,14 +31,17 @@ enum { REF, STR, LST, ATM, INT, BOX, MRK, HDR };
 #define AIDX(w)   ((w) >> 3)
 
 /* header: index<<32 | size<<8 | kind<<3 | HDR */
-enum { K_FUN, K_FLT, K_BIGP, K_BIGN, K_STG };
+enum { K_FUN, K_FLT, K_BIGP, K_BIGN, K_STG };	/* string: first word is number of bytes, then UTF-8 filled with 0 */
 #define MKHDR(i, n, k) (((Word)(i) << 32) | ((Word)(n) << 8) | ((Word)(k) << 3) | HDR)
 #define HSIZE(h) ((unsigned)(((h) >> 8) & 0xffffff))
 #define HKIND(h) ((unsigned)(((h) >> 3) & 31))
 #define FIDX(h)  ((unsigned)((h) >> 32))
 #define MAXARITY 0xffff
 
-#define DEREF(w) do { while (TAG(w) == REF) { Word v_ = *(Word *)(w); if (v_ == (w)) break; (w) = v_; } } while (0)
+/* attributed variable: cell which has pointer of tag MRK to att(Module,Value,More). it is alone on heap (never an argument
+   of a structure), so REF is the only way to it. DEREF stops at the cell: result is REF, same as plain variable */
+#define DEREF(w) do { while (TAG(w) == REF) { Word v_ = *(Word *)(w); if (v_ == (w) || TAG(v_) == MRK) break; (w) = v_; } } while (0)
+#define IS_ATT(v) (TAG(v) == MRK && (v) >> 40)	/* v: content of cell. small numbers are temporary marks */
 static inline Word deref(Word w) { DEREF(w); return w; }
 
 typedef struct { char *s; uint32_t len, hash; Word next; } Atom;
@@ -60,7 +63,7 @@ typedef struct Clause {
     Word code[];
 } Clause;
 
-enum { P_UNDEF, P_USER, P_DYN, P_CDET, P_CND, P_CODE, P_BODY, P_CALLN };
+enum { P_UNDEF, P_USER, P_DYN, P_CDET, P_CND, P_CODE, P_BODY, P_CALLN, P_GOAL, P_ALIAS	/* code is Pred */ };
 typedef struct { Word key; Clause *c, *n; } Look;
 #define LOOKS 16
 typedef bool (*CFun)(Word *A);
@@ -78,6 +81,10 @@ struct Pred {
     Clause *alive;		/* hint for first_alive */
     Clause *dead; int ndead, dlimit;
     int nvar;			/* number of clauses whose key is 0 */
+    Word mod;			/* module, 0 = user or system */
+    Pred *base;			/* predicate of module: the one of same name in user */
+    Pred *lib;			/* original library predicate which user replaced */
+    char *meta;			/* meta_predicate, one character for one argument */
     struct Index *index;	/* hash table of keys. only when nvar = 0 */
 };
 
@@ -102,7 +109,9 @@ typedef struct {
     Word *H, *HB, *E, *CP;
     Word **TR;
     Choice *B, *B0;
-    Word *heap, *hmax, *hlim, *stack, *smax;
+    Word *heap, *hmax, *hlim, *hreal, *stack, *smax;	/* hlim: heap = force gc, heap+1 = wake up, else same as hreal */
+    int nwk;			/* number of bindings of attributed variables which are not told yet */
+    bool anyatt;
     Word **trail, **tmax;
     char *cstack, *cmax;
     uint64_t gen, inf;
@@ -148,21 +157,32 @@ bool unify(Word a, Word b);
 bool unify_oc(Word a, Word b);
 int  compare(Word a, Word b);
 void undo(Word **to);
+void attbind(Word *a, Word v);
+void set_cell(Word *a, Word v);	/* destructive, undone by backtracking */
+void undo_cell(Word *e);
+Word wake_list(void);
+/* old values of cells. entry of trail is index<<3|1 */
+typedef struct { Word *a; Word old; bool att; } Old;
+extern Old *olds; extern size_t nolds;
 static inline void bind(Word *a, Word v)
-{ *a = v; if (a < M.HB) *M.TR++ = a; }
+{ if (__builtin_expect(*a != MK(a, REF), 0)) { attbind(a, v); return; } *a = v; if (a < M.HB) *M.TR++ = a; }
 Word mkvar(void);
 Word mkcons(Word h, Word t);
 Word mkstr(Word fun, ...);
 Word mkint(Int i);
 Word mkflt(double d);
 Word mkbig(mpz_t z);
+Word mkstg(const char *s, size_t n);
+#define SLEN(w) (PTR(w)[1])
+#define SPTR(w) ((char *)(PTR(w) + 2))
 Word mklist(Word *w, size_t n, Word tail);
 Word mkcodes(const char *s, size_t n, Word tail);
 Word mkchars(const char *s, size_t n, Word tail);
-Record *record(Word t);
-Record *record_tmp(Word t);
+Record *record(Word t, bool att);
+Record *record_tmp(Word t, bool att);	/* att: with attributes */
 Word instantiate(Record *r);
-Word copy_term(Word t);
+Word copy_term(Word t, bool att);
+Word att_vars(Word t);
 void check_c(void);
 Word term_vars(Word t, Word tail);
 bool ground(Word t);
@@ -173,6 +193,7 @@ static inline bool is_int(Word w) { return TAG(w) == INT || is_big(w); }
 static inline bool is_num(Word w) { return TAG(w) == INT || (TAG(w) == BOX && HKIND(*PTR(w)) != K_STG); }
 static inline bool is_var(Word w) { return TAG(w) == REF; }
 static inline bool is_atom(Word w) { return TAG(w) == ATM; }
+static inline bool is_stg(Word w) { return TAG(w) == BOX && HKIND(*PTR(w)) == K_STG; }
 static inline bool is_atomic(Word w) { return TAG(w) == ATM || TAG(w) == INT || TAG(w) == BOX; }
 static inline bool is_cmp(Word w) { return TAG(w) == STR || TAG(w) == LST; }
 static inline bool is_callable(Word w) { return is_atom(w) || is_cmp(w); }
@@ -247,13 +268,22 @@ void write_term(Buf *b, Word t, int flags, int prec);
 void write_atom(Buf *b, Word a, int flags);
 
 /* compile.c */
-Clause *compile_clause(Word head, Word body, bool dyn);
-Pred *add_clause(Word t, bool atend, int file);
+Clause *compile_clause(Word head, Word body, bool dyn, Word mod, Word src);	/* mod: module of body */
 void check_body(Word b, Word whole);
 
 /* engine.c */
 int  solve(Word goal);		/* 1 yes 0 no -1 exception in M.ball */
 void init_engine(void);
+/* module.c */
+extern Word curmod;
+bool is_ctl(Word f); bool is_sysmod(Word m); void add_sysmod(Word m);
+Word strip_mod(Word t, Word *m);
+Pred *mpred(Word mod, Word f);
+Word qualify(Word m, Word t);
+Word expand_body(Word b, Word mod);
+Pred *call_colon(Word g, int k);
+Word wrap_control(Word g, Word mod);
+void enter_alias(Pred *p, Pred *t);
 /* index.c */
 void erase_clause(Clause *c);
 void link_clause(Pred *p, Clause *c, bool end);
@@ -295,7 +325,7 @@ enum op {
     T_VAR, T_NONVAR, T_ATOM, T_INTEGER, T_ATOMIC, T_COMPOUND, T_NUMBER, T_CALLABLE, T_FLOAT,
     T_EQ, T_NEQ, C_LT, C_GT, C_LE, C_GE, C_EQ, C_NE, CI_LT, CI_GT, CI_LE, CI_GE, CI_EQ, CI_NE,
     A_ADD, A_SUB, A_MUL, A_ADDI, A_OP2, A_OP1, CATCH_, POPCATCH, NOP_,
-    TRY_, GL_XX, GL_VX, GL_YY, GL_XY, GL_YX, GL_0X, PL_VV, PL_VX, U_XVAR2, U_XVAL2, S_XVAL2, MOVE2, PUT_YVAL2, GET_YVAR2
+    TRY_, GL_XX, GL_VX, GL_YY, GL_XY, GL_YX, GL_0X, PL_VV, PL_VX, U_XVAR2, U_XVAL2, S_XVAL2, MOVE2, PUT_YVAL2, GET_YVAR2, WAKE_, RESUME_
 };
 #define OP4(o, a, b, c, d) ((Word)(o) | (Word)(a) << 16 | (Word)(b) << 28 | (Word)(c) << 40 | (Word)(d) << 52)	/* 12 bits each */
 #define OP(o, a, b, c) ((Word)(o) | (Word)(a) << 16 | (Word)(b) << 32 | (Word)(c) << 48)

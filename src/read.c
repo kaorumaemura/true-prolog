@@ -213,7 +213,7 @@ static bool prim(int max, Word *r, int *pr)
     switch (t.t) {
     case T_NUM: *r = t.v; return true;
     case T_VARN: *r = var_of(&t); return true;
-    case T_STR: *r = fl_dq == 0 ? mkcodes(tb.s + t.s, t.n, NIL) : fl_dq == 1 ? mkchars(tb.s + t.s, t.n, NIL) : atom_n(tb.n ? tb.s + t.s : "", t.n); return true;
+    case T_STR: *r = fl_dq == 0 ? mkcodes(tb.s + t.s, t.n, NIL) : fl_dq == 1 ? mkchars(tb.s + t.s, t.n, NIL) : fl_dq == 3 ? mkstg(tb.n ? tb.s + t.s : "", t.n) : atom_n(tb.n ? tb.s + t.s : "", t.n); return true;
     case T_BQ: *r = mkcodes(tb.s + t.s, t.n, NIL); return true;
     case T_PUNC: {
 	int p;

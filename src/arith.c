@@ -233,7 +233,7 @@ Word eval(Word t)
     switch (TAG(t)) {
     case INT: return t;
     case REF: inst_err();
-    case BOX: if (HKIND(*PTR(t)) == K_STG) type_err("evaluable", t); return t;
+    case BOX: if (is_stg(t)) { int c; if (!SLEN(t) || (size_t)u8_get(SPTR(t), &c) != SLEN(t)) type_err("character", t); return MKINT(c); } return t;
     case LST: { Word *p = PTR(t), n = p[1]; DEREF(n); if (n != NIL) type_err("evaluable", t); return eval(p[0]); }
     case ATM: { int op = arith_op(t, 0); if (op < 0) type_err("evaluable", pi_of(functor(t, 0))); return ar0(op); }
     }

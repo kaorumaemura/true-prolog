@@ -1,6 +1,11 @@
 /* clause -> WAM code.
    Variable that lives over a call or a branch is permanent (Y), others are in X register. */
 #include "tp.h"
+/* here variables are marked by number. there is no attributed variable (compile_clause copies the clause) */
+#undef DEREF
+#define DEREF(w) do { while (TAG(w) == REF) { Word v_ = *(Word *)(w); if (v_ == (w)) break; (w) = v_; } } while (0)
+static inline Word deref_(Word w) { DEREF(w); return w; }
+#define deref deref_
 typedef struct { Word *cell; int chunk, y, reg, left, total, prefer, init; bool perm, seen; } Var;
 static Var *vs; static int nv, capv;
 static Word *cb; static size_t nc, capc;
@@ -23,9 +28,11 @@ static bool pure(int o, int a, int b, int c)
     if (o >= A_ADD && o <= A_OP2) return c >= ar_;
     return false;
 }
+static bool dirty;	/* binding may have been done and not told to attributed variables */
 static void end_prefix(void) { if (pfx) { pfx = false; if (npfx) { out(OP(TRY_, 0, 0, 0)); run = 0; } } }
 static void ins(int o, int a, int b, int c)
 {
+    if ((o >= GET_XVAL && o <= GET_BOX && o != GET_YVAR) || o == BCALL) dirty = true;
     if (pfx) { if (pure(o, a, b, c)) npfx = true; else if (o == CUT_NECK) pfx = false; else end_prefix(); }
 #define F1(x, y) (o == y && run >= 1 && O_(1) == x)
 #define F2(x, y, z) (o == z && run >= 2 && O_(2) == x && O_(1) == y)
@@ -309,6 +316,15 @@ static int live(void)
     for (int i = 0; i < nv; i++) if (vs[i].perm && vs[i].seen && vs[i].left > 0) { int y = vs[i].y - EH; while (k <= y / 64) { out(0); k++; } cb[s + y / 64] |= (Word)1 << (y & 63); }
     out(k); return k;
 }
+/* before a goal that does not go through entry of predicate: run goals of attributed variables.
+   registers in use and Y in use follow the instruction */
+static void wake(void)
+{
+    if (!dirty) return;
+    size_t at = nc; int n = 0; out(0);
+    for (int r = 0; r < maxreg; r++) if (regs[r] >= 0 && vs[regs[r]].left > 0 && vs[regs[r]].reg == r) { out(r); n++; }
+    live(); cb[at] = OP(WAKE_, nc - at - 1, n, env); dirty = false;
+}
 static size_t label(void) { out(0); return nc - 1; }
 static void patch(size_t l) { cb[l] = nc - l; run = 0; }
 static void patch_else(size_t l) { live(); patch(l); }	/* alternative of choice point. code before it never comes here */
@@ -360,7 +376,8 @@ static void body(Word g, bool last, int cuty)
 {
     int op;
     for (;;) {
-	DEREF(g); int k = classify(g, &op); Word *p = PTR(g), c, t, e; size_t l1, l2; int y;
+	DEREF(g); int k = classify(g, &op); Word *p = PTR(g), c, t, e; size_t l1, l2; int y; bool d;
+	if (k != G_CONJ && k != G_TRUE && k != G_FAIL && k < G_CALL) wake();
 	if (k >= G_DISJ && k <= G_NOT && !depth) {
 	    end_prefix();
 	    construct++;
@@ -377,7 +394,8 @@ static void body(Word g, bool last, int cuty)
 	case G_DISJ:
 	    depth++; y = nlev++; ins(TRY_ELSE, y, 0, 0); l1 = label();
 	    body(p[1], last, cuty); clear_regs(); l2 = 0; if (!last) { ins(JUMP, 0, 0, 0); l2 = label(); }
-	    patch_else(l1); body(p[2], last, cuty); clear_regs(); if (l2) patch(l2);
+	    d = dirty; dirty = false; patch_else(l1); body(p[2], last, cuty); clear_regs(); if (l2) patch(l2);
+	    dirty |= d;
 	    depth--; return;
 	case G_ITE: case G_SOFT:
 	    depth++; ite_parts(g, &c, &t, &e);
@@ -387,16 +405,17 @@ static void body(Word g, bool last, int cuty)
 		while (ls.n) patch(ls.l[--ls.n]);
 	    } else {
 		y = nlev++; ins(TRY_ELSE, y, 0, 0); l1 = label();
-		body(c, false, y); ins(k == G_SOFT ? SOFTCUT : CUT_Y, y, 0, 0); clear_regs();
+		body(c, false, y); wake(); ins(k == G_SOFT ? SOFTCUT : CUT_Y, y, 0, 0); clear_regs();
 		body(t, last, cuty); clear_regs(); l2 = 0; if (!last) { ins(JUMP, 0, 0, 0); l2 = label(); }
 		patch_else(l1);
 	    }
-	    body(e, last, cuty); clear_regs(); if (l2) patch(l2);
+	    d = dirty; dirty = false; body(e, last, cuty); clear_regs(); if (l2) patch(l2);
+	    dirty |= d;
 	    depth--; return;
 	case G_NOT:
 	    depth++; c = deref(p[1]);
 	    if (simple(c) && count_tests(c) < 256) { Labels ls = { .n = 0 }; cond(c, &ls); ins(FAIL_, 0, 0, 0); while (ls.n) patch(ls.l[--ls.n]); }
-	    else { y = nlev++; ins(TRY_ELSE, y, 0, 0); l1 = label(); body(c, false, y); ins(CUT_Y, y, 0, 0); ins(FAIL_, 0, 0, 0); patch_else(l1); }
+	    else { y = nlev++; ins(TRY_ELSE, y, 0, 0); l1 = label(); body(c, false, y); wake(); ins(CUT_Y, y, 0, 0); ins(FAIL_, 0, 0, 0); patch_else(l1); dirty = false; }
 	    clear_regs(); depth--; break;
 	case G_UNIFY: {
 	    Word a = deref(p[1]), b = deref(p[2]);
@@ -430,7 +449,7 @@ static void body(Word g, bool last, int cuty)
 	    else { f = *p; put_args(p + 1, FARITY(f)); }
 	    called = true;
 	    { ins(last ? env ? D_EXEC : EXEC : CALL, 0, 0, 0); size_t at = nc - 1; out((Word)get_pred(f)); if (!last) { int k = live(); cb[at] |= (Word)k << 16; } }
-	    clear_regs(); if (last) return; break; }
+	    dirty = false; clear_regs(); if (last) return; break; }
 	}
 	if (last) finish();
 	return;
@@ -448,13 +467,15 @@ void check_body(Word b, Word whole)
 	else return;
     }
 }
-Clause *compile_clause(Word head, Word bd, bool dyn)
+Clause *compile_clause(Word head, Word bd, bool dyn, Word mod, Word sbody)
 {
+    bd = expand_body(bd, mod);
+    if (M.anyatt) { Word t = copy_term(mkstr(F_neck, head, bd), false); head = PTR(t)[1]; bd = PTR(t)[2]; }
     DEREF(head); DEREF(bd);
     int ar = is_atom(head) ? 0 : TAG(head) == LST ? 2 : FARITY(*PTR(head)); Word *ha = PTR(head) + (TAG(head) == STR);
     check_body(bd, bd);
     Record *src = NULL;
-    if (dyn) { Word *h = M.H; src = record(mkstr(F_neck, head, bd)); M.H = h; }
+    if (dyn) { Word *h = M.H; src = record(mkstr(F_neck, head, sbody), false); M.H = h; }
     nv = 0; nc = 0; chunk = 0; depth = 0; construct = 0; nlev = 0; lim = ar; maxreg = 0;
     called = needlev = anycall = anylast = false;
     Word key = 0;
@@ -469,7 +490,7 @@ Clause *compile_clause(Word head, Word bd, bool dyn)
     chunk = construct = 0; called = false; clear_regs(); newreg(-1); for (int i = 0; i < nregs; i++) regs[i] = FREE;
     for (int i = 0; i < ar; i++) regs[i] = RES;
     maxreg = ar;
-    pfx = true; npfx = false; run = 0; ar_ = ar;
+    dirty = false; pfx = true; npfx = false; run = 0; ar_ = ar;
     if (env) for (int i = 0; i < ar; i++) { Word a = deref(ha[i]); if (TAG(a) == ATM || TAG(a) == INT) get(i, a); }
     if (env) ins(ALLOC, ny, 0, 0);
     if (needlev) ins(GET_LEVEL, lev0, 0, 0);

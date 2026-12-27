@@ -23,23 +23,28 @@ static void tok(Buf *b, const char *s, size_t n)
     }
     bput(b, s, n);
 }
+static void quoted(Buf *b, const char *s, size_t n, int q);
 void write_atom(Buf *b, Word a, int fl)
 {
     const char *s = ANAME(a); size_t n = ALEN(a);
     if (!(fl & W_QUOTE) || solo(s, n)) { tok(b, s, n); return; }
     if (b->n && b->s[b->n - 1] == '\'') bputc(b, ' ');
-    bputc(b, '\'');
+    quoted(b, s, n, '\'');
+}
+static void quoted(Buf *b, const char *s, size_t n, int q)
+{
+    bputc(b, q);
     for (size_t i = 0; i < n;) {
 	int c, l = u8_get(s + i, &c);
 	switch (c) {
-	case '\'': bputs(b, "\\'"); break; case '\\': bputs(b, "\\\\"); break; case '\n': bputs(b, "\\n"); break;
+	case '\'': bputs(b, q == '"' ? "'" : "\\'"); break; case '"': bputs(b, q == '"' ? "\\\"" : "\""); break; case '\\': bputs(b, "\\\\"); break; case '\n': bputs(b, "\\n"); break;
 	case '\t': bputs(b, "\\t"); break; case 7: bputs(b, "\\a"); break; case 8: bputs(b, "\\b"); break;
 	case 12: bputs(b, "\\f"); break; case 11: bputs(b, "\\v"); break; case 13: bputs(b, "\\r"); break;
 	default: if (c < 32 || c == 127) { char t[16]; snprintf(t, 16, "\\%o\\", c); bputs(b, t); } else bput(b, s + i, l);
 	}
 	i += l;
     }
-    bputc(b, '\'');
+    bputc(b, q);
 }
 static void wt(Buf *b, Word t, int fl, int prec);
 static void warg(Buf *b, Word t, int fl) { wt(b, t, fl, 999); }
@@ -73,7 +78,7 @@ static void wt(Buf *b, Word t, int fl, int prec)
     char tmp[64];
     switch (TAG(t)) {
     case REF: snprintf(tmp, 64, "_G%lu", (unsigned long)((Word *)t - M.heap)); tok(b, tmp, strlen(tmp)); return;
-    case INT: case BOX: { Buf n = { 0 }; num_str(&n, t); tok(b, n.s, n.n); free(n.s); return; }
+    case INT: case BOX: if (is_stg(t)) { if (fl & W_QUOTE) quoted(b, SPTR(t), SLEN(t), '"'); else bput(b, SPTR(t), SLEN(t)); return; } { Buf n = { 0 }; num_str(&n, t); tok(b, n.s, n.n); free(n.s); return; }
     case ATM: write_atom(b, t, fl); return;
     case LST: if ((fl & W_IGNORE) && fl_iso) { bputs(b, fl & W_QUOTE ? "'.'(" : ".("); warg(b, PTR(t)[0], fl); bputc(b, ','); warg(b, PTR(t)[1], fl); bputc(b, ')'); return; } {
 	bputc(b, '[');

@@ -1,0 +1,110 @@
+set_prolog_flag(double_quotes,string).
+string_concat("ab",cd,X).
+string_concat(X,Y,"ab").
+string_concat(X,b,"ab").
+string_length("héllo",N).
+string_length(12,N).
+string_chars(S,[a,b]).
+string_chars("ab",L).
+string_codes(S,[97,98]).
+string_codes(ab,L).
+string_to_atom("ab",A).
+string_to_atom(S,ab).
+string_code(1,"abc",X).
+string_code(0,"abc",X).
+string_code(9,"abc",X).
+sub_string("abcde",1,2,A,S).
+sub_string("aXbXc",B,1,_,"X").
+sub_atom("abc",0,1,_,S).
+sub_atom(abc,B,2,0,S).
+number_string(N," 42 ").
+number_string(N,"4x").
+number_string(42,S).
+term_string(T,"foo(X,Y,X)").
+term_string(S,f(X,'A',"s")).
+split_string("a.b.c",".","",L).
+split_string("  a b ","", " ",L).
+split_string("/home//jan///nice/path","/","",L).
+split_string("//a//b//","/","/",L).
+split_string("a, b ,c",","," ",L).
+split_string("",",","",L).
+string_lower("ABC é",L).
+string_upper("abc é",L).
+upcase_atom('abc é',L).
+text_concat(abc,"d",X).
+text_concat(X,Y,ab).
+text_concat("a",b,X).
+atom_string(A,"abc").
+atom_string(12,S).
+atom_string(A,12).
+text_to_string(abc,S).
+text_to_string([a,b],S).
+text_to_string(X,S).
+string("abc").
+string(abc).
+atomic("abc").
+atom("abc").
+is_list("abc").
+"abc"="abc".
+"abc"==abc.
+"abc" @< abc.
+compare(O,"abc",abc).
+compare(O,"abc",1).
+compare(O,"abc","abd").
+compare(O,"abc",f(x)).
+X="a\nb\"c\\".
+X='a\nb'.
+X=f("a b",'a b').
+print("abc").
+write("abc").
+write_canonical("a\nb").
+write_term("abc",[quoted(true)]).
+atom_length("abc",N).
+atom_codes("abc",L).
+atom_codes(X,"abc").
+atom_chars(X,"abc").
+atom_to_term('foo(X,bar,Y,X)',T,B).
+atom_to_term("p(X)",T,B).
+atomic_list_concat([a,"b",1],X).
+atomic_list_concat(L,",","a,b").
+atomic_list_concat([a,b],"-",X).
+format("~w ~q ~a ~s~n",["a","b","c","d"]).
+format(atom(X),"abc~w",[d]).
+format(string(X),"abc~w",[d]).
+with_output_to(string(S),write(abc)).
+X is "a"+0.
+X is "ab"+0.
+number_codes(X,"12").
+atom_number("12",X).
+atom_number('0x1A',X).
+char_code(X,0'a).
+sformat(S,"a",[]).
+char_type(a,alpha).
+char_type(X,digit(5)).
+char_type('A',upper(L)).
+char_type(a,lower(U)).
+code_type(0'a,alnum).
+code_type(0' ,space).
+code_type(0'_,csym).
+code_type(0'1,csymf).
+atomics_to_string([a,1,"b"],S).
+read_term_from_atom('foo(X)',T,[]).
+sformat("a").
+functor("abc",N,A).
+"abc"=..L.
+copy_term("abc",X).
+length("abc",N).
+string_code(-1,"abc",X).
+sort(["b",a,1,"a",f(x),b],L).
+term_to_atom(f("a",'B c',X,Y,X),A).
+term_to_atom(T,"g(A,B,A)").
+nb_setval(k,"str"),nb_getval(k,V).
+findall(S,member(S,["a","b"]),L).
+atom_concat("a",b,X).
+atom_concat(X,"b",ab).
+string_chars(X,Y).
+string_length(X,Y).
+term_string(T,"foo(").
+string_predicate(1).
+tab(2),write(x).
+char_code("a",X).

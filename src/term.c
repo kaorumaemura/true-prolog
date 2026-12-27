@@ -91,6 +91,11 @@ Word mkbig(mpz_t z)
     memcpy(p + 1, mpz_limbs_read(z), n * 8);
     return MK(p, BOX);
 }
+Word mkstg(const char *s, size_t n)
+{
+    size_t k = (n + 7) / 8; if (k + 1 > 0xffffff) res_err("string_length"); need(k + 2); Word *p = M.H; M.H += k + 2;
+    p[0] = MKHDR(0, k + 1, K_STG); p[1] = n; if (k) { p[k + 1] = 0; memcpy(p + 2, s, n); } return MK(p, BOX);
+}
 Word mkint(Int i)
 { if (FITS(i)) return MKINT(i); mpz_t z; mpz_init_set_si(z, i); Word w = mkbig(z); mpz_clear(z); return w; }
 Word mklist(Word *w, size_t n, Word tail)
@@ -114,7 +119,32 @@ static Word mktext(const char *s, size_t n, Word tail, bool codes)
 Word mkcodes(const char *s, size_t n, Word t) { return mktext(s, n, t, true); }
 Word mkchars(const char *s, size_t n, Word t) { return mktext(s, n, t, false); }
 
-void undo(Word **to) { while (M.TR > to) { Word *a = *--M.TR; *a = MK(a, REF); } }
+void undo(Word **to) { while (M.TR > to) { Word *a = *--M.TR; if ((Word)a & 1) undo_cell(a); else *a = MK(a, REF); } }
+
+/* ---- attributed variables, destructive assignment ---- */
+Old *olds; size_t nolds; static size_t capolds;
+static struct { Word att, v; } *wk; static int capwk;
+void undo_cell(Word *e)
+{ size_t i = (Word)e >> 3; nolds = i; *olds[i].a = olds[i].att ? MK(PTR(olds[i].old), MRK) : olds[i].old; M.nwk = 0; }
+void set_cell(Word *a, Word v)
+{
+    if (nolds == capolds) olds = realloc(olds, (capolds = capolds * 2 + 256) * sizeof *olds);
+    Word o = *a; bool m = TAG(o) == MRK; olds[nolds] = (Old){ a, m ? MK(PTR(o), STR) : o, m };
+    *M.TR++ = (Word *)((Word)nolds++ << 3 | 1); *a = v;
+    if (M.TR > M.tmax) M.hlim = M.heap;
+}
+void attbind(Word *a, Word v)
+{
+    if (M.nwk == capwk) wk = realloc(wk, (capwk = capwk * 2 + 64) * sizeof *wk);
+    wk[M.nwk].att = MK(PTR(*a), STR); wk[M.nwk++].v = v; set_cell(a, v);
+    if (M.hlim != M.heap) M.hlim = M.heap + 1;
+}
+Word wake_list(void)	/* [wakeup(Att,Value),...] */
+{
+    int n = M.nwk; M.nwk = 0; if (M.hlim == M.heap + 1) M.hlim = M.hreal;
+    need(5 * n); Word f = functor(atom_s("wakeup"), 2), l = NIL; for (int i = n; i-- > 0;) l = mkcons(mkstr(f, wk[i].att, wk[i].v), l);
+    return l;
+}
 
 /* ---- unify ---- */
 static bool box_eq(Word a, Word b)
@@ -126,7 +156,8 @@ bool unify(Word a, Word b)
 	if (a == b) return true;
 	unsigned ta = TAG(a), tb = TAG(b);
 	if (ta == REF) {
-	    if (tb == REF && b > a) bind((Word *)b, a); else bind((Word *)a, b);
+	    if (tb == REF && *(Word *)a != a && *(Word *)b != b) { if (a < b) attbind((Word *)a, b); else attbind((Word *)b, a); }	/* both have attributes: older to younger */
+	    else if (tb == REF && (b > a ? *(Word *)b == b : *(Word *)a != a && *(Word *)b == b)) bind((Word *)b, a); else bind((Word *)a, b);
 	    return true;
 	}
 	if (tb == REF) { bind((Word *)b, a); return true; }
@@ -173,12 +204,12 @@ bool unify_oc(Word a, Word b)
     }
 }
 
-/* ---- standard order: Var < Number < Atom < String < Compound ---- */
+/* ---- standard order: Var < Number < String < Atom < Compound ---- */
 static int rank(Word w)
 {
     switch (TAG(w)) {
     case REF: return 0; case INT: return 1; case ATM: return 3;
-    case BOX: return HKIND(*PTR(w)) == K_STG ? 4 : 1; default: return 5;
+    case BOX: return HKIND(*PTR(w)) == K_STG ? 2 : 1; default: return 5;
     }
 }
 static int cmp_atom(Word a, Word b)
@@ -201,7 +232,7 @@ int compare(Word a, Word b)
 	    int c = num_cmp(a, b); if (c) return c;
 	    return is_flt(a) == is_flt(b) ? 0 : is_flt(a) ? -1 : 1; }
 	case 3: return cmp_atom(a, b);
-	case 4: return strcmp((char *)(PTR(a) + 1), (char *)(PTR(b) + 1));
+	case 2: { size_t x = SLEN(a), y = SLEN(b); int c = memcmp(SPTR(a), SPTR(b), x < y ? x : y); return c ? c : x < y ? -1 : x > y; }
 	}
 	Word fa = TAG(a) == LST ? F_dot : *PTR(a), fb = TAG(b) == LST ? F_dot : *PTR(b);
 	if (fa != fb) {
@@ -216,49 +247,57 @@ int compare(Word a, Word b)
 }
 
 /* ---- record: term outside of heap. address is relative to w[] ---- */
-static Record *R; static size_t rcap; static Word **rv; static size_t nrv, caprv;
+static Record *R; static size_t rcap; static Word **rv, *ro; static size_t nrv, caprv;
+/* cells marked during the walk and their contents */
+static void unmark(void) { while (nrv) { nrv--; *rv[nrv] = ro[nrv]; } }
+static void setmark(Word *p, Word m)
+{
+    if (nrv == caprv) { caprv = caprv ? caprv * 2 : 256; rv = realloc(rv, caprv * sizeof *rv); ro = realloc(ro, caprv * 8); }
+    ro[nrv] = *p; rv[nrv++] = p; *p = m;
+}
 static size_t ralloc(size_t n)
 {
     size_t o = R->n;
-    if (o > (size_t)1 << 29) { while (nrv) { Word *a = rv[--nrv]; *a = MK(a, REF); } free(R); R = NULL; res_err("memory"); }	/* maybe a cyclic term */
+    if (o > (size_t)1 << 29) { unmark(); free(R); R = NULL; res_err("memory"); }	/* maybe a cyclic term */
     if (o + n > rcap) { rcap = (o + n) * 2 + 64; R = realloc(R, sizeof(Record) + rcap * 8); }
     R->n += n; return o;
 }
+static bool ratt;
 static void rec(size_t slot, Word w)
 {
     for (;;) {
 	DEREF(w);
 	Word *p = PTR(w); size_t o; int n;
 	switch (TAG(w)) {
-	case REF:
-	    R->w[slot] = slot * 8 | REF;
-	    if (nrv == caprv) rv = realloc(rv, (caprv = caprv ? caprv * 2 : 256) * sizeof *rv);
-	    rv[nrv++] = p; *p = (Word)slot << 3 | MRK; return;
-	case MRK: R->w[slot] = (w >> 3) * 8 | REF; return;
+	case REF: {
+	    Word v = *p;
+	    if (v == w || (IS_ATT(v) && !ratt)) { R->w[slot] = slot * 8 | REF; setmark(p, (Word)slot << 3 | MRK); return; }
+	    if (!IS_ATT(v)) { R->w[slot] = (v >> 3) * 8 | REF; return; }
+	    o = ralloc(1); R->w[slot] = o * 8 | REF; setmark(p, (Word)o << 3 | MRK);
+	    slot = o; p = PTR(v); n = 3; o = ralloc(4); R->w[slot] = o * 8 | MRK; R->w[o++] = *p++; break; }
 	case LST: o = ralloc(2); R->w[slot] = o * 8 | LST; n = 2; break;
 	case STR: n = FARITY(*p); o = ralloc(n + 1); R->w[slot] = o * 8 | STR; R->w[o++] = *p++; break;
 	case BOX: n = HSIZE(*p) + 1; o = ralloc(n); R->w[slot] = o * 8 | BOX; memcpy(R->w + o, p, n * 8); return;
 	default: R->w[slot] = w; return;
 	}
-	char c; if (&c < M.climit) { while (nrv) { Word *a = rv[--nrv]; *a = MK(a, REF); } res_err("c_stack"); }
+	char c; if (&c < M.climit) { unmark(); res_err("c_stack"); }
 	for (; n > 1; n--) rec(o++, *p++);
 	slot = o; w = *p;
     }
 }
 /* result is in work area: valid until next call */
-Record *record_tmp(Word t)
+Record *record_tmp(Word t, bool att)
 {
     DEREF(t);
     if (!R) { rcap = 1024; R = malloc(sizeof(Record) + rcap * 8); }
-    R->n = 0; nrv = 0; R->nvars = 0;
+    R->n = 0; nrv = 0; R->nvars = 0; ratt = att;
     if (TAG(t) == ATM || TAG(t) == INT) { R->root = t; return R; }
-    ralloc(1); rec(0, t); R->root = 0; R->nvars = nrv;
-    while (nrv) { Word *a = rv[--nrv]; *a = MK(a, REF); }
+    ralloc(1); rec(0, t); R->root = 0; R->nvars = nrv; unmark();
     return R;
 }
-Record *record(Word t)
+Record *record(Word t, bool att)
 {
-    record_tmp(t); size_t n = sizeof(Record) + R->n * 8; Record *r = memcpy(malloc(n), R, n);
+    record_tmp(t, att); size_t n = sizeof(Record) + R->n * 8; Record *r = memcpy(malloc(n), R, n);
     if (rcap > 1 << 20) { free(R); R = NULL; }
     return r;
 }
@@ -270,7 +309,7 @@ Word instantiate(Record *r)
     for (size_t i = 0; i < n; i++) {
 	Word w = r->w[i];
 	switch (TAG(w)) {
-	case REF: case STR: case LST: case BOX: p[i] = w + base; break;
+	case REF: case STR: case LST: case BOX: case MRK: p[i] = w + base; break;
 	case HDR: p[i] = w;
 	    if (HKIND(w)) { size_t k = HSIZE(w); memcpy(p + i + 1, r->w + i + 1, k * 8); i += k; }
 	    break;
@@ -279,35 +318,38 @@ Word instantiate(Record *r)
     }
     return p[0];
 }
-Word copy_term(Word t)
+Word copy_term(Word t, bool att)
 {
     DEREF(t); if (is_atomic(t)) return t;
-    Record *r = record_tmp(t); need(r->n); return instantiate(r);
+    Record *r = record_tmp(t, att); need(r->n); return instantiate(r);
 }
+static bool tvatt;	/* only attributed variables, and look into attributes */
 static void tv(Word w)
 {
     for (;;) {
 	DEREF(w); Word *p = PTR(w); int n;
 	switch (TAG(w)) {
-	case REF:
-	    if (nrv == caprv) rv = realloc(rv, (caprv = caprv ? caprv * 2 : 256) * sizeof *rv);
-	    rv[nrv++] = p; *p = MRK; return;
+	case REF: {
+	    Word v = *p; if (v != w && !IS_ATT(v)) return;
+	    if (!tvatt) { setmark(p, MRK); return; }
+	    if (v == w) return;
+	    setmark(p, MRK); p = PTR(v) + 1; n = 3; break; }
 	case LST: n = 2; break;
 	case STR: n = FARITY(*p++); break;
 	default: return;
 	}
-	char c; if (&c < M.climit) { while (nrv) { Word *a = rv[--nrv]; *a = MK(a, REF); } res_err("c_stack"); }
+	char c; if (&c < M.climit) { unmark(); res_err("c_stack"); }
 	for (; n > 1; n--) tv(*p++);
 	w = *p;
     }
 }
 Word term_vars(Word t, Word tail)
 {
-    nrv = 0; tv(t);
-    for (size_t i = 0; i < nrv; i++) *rv[i] = MK(rv[i], REF);
-    need(2 * nrv);
-    return mklist((Word *)rv, nrv, tail);	/* address = REF */
+    nrv = 0; tv(t); size_t n = nrv; unmark();
+    need(2 * n);
+    return mklist((Word *)rv, n, tail);	/* address = REF */
 }
+Word att_vars(Word t) { tvatt = true; Word r = term_vars(t, NIL); tvatt = false; return r; }
 bool ground(Word w)
 {
     for (;;) {
@@ -329,14 +371,14 @@ Int list_len(Word l)
 }
 
 /* ---- errors ---- */
-_Noreturn void throw_term(Word t) { if (M.ball) free(M.ball); M.ball = NULL; char *cl = M.climit; M.climit -= 700000; M.ball = record(t); M.climit = cl; longjmp(*M.jb, 1); }
-Word pi_of(Word f) { return mkstr(F_slash, FNAME(f), MKINT(FARITY(f))); }
+_Noreturn void throw_term(Word t) { if (M.ball) free(M.ball); M.ball = NULL; char *cl = M.climit; M.climit -= 700000; M.ball = record(t, false); M.climit = cl; longjmp(*M.jb, 1); }
+Word pi_of(Word f) { Pred *p = functors[FIDX(f)].pred; if (p && p->mod) return mkstr(F_colon, p->mod, pi_of(p->base->fun)); return mkstr(F_slash, FNAME(f), MKINT(FARITY(f))); }
 _Noreturn void err(Word formal)
 {
     if (M.H + 100 > M.hmax) M.H = M.hmax - 100;
     Word *p = M.H; M.H += 10; Word c = MK(p + 9, REF); p[9] = c;
     if (M.cur) {
-	p[0] = F_slash; p[1] = FNAME(M.cur->fun); p[2] = MKINT(M.cur->arity);
+	p[0] = F_slash; p[1] = FNAME(M.cur->base ? M.cur->base->fun : M.cur->fun); p[2] = MKINT(M.cur->arity);
 	p[3] = functor(ATOM(context), 2); p[4] = MK(p, STR); p[5] = c; c = MK(p + 3, STR);
     }
     p[6] = F_error; p[7] = formal; p[8] = c;

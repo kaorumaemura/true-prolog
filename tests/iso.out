@@ -247,7 +247,7 @@ call((write(3),1))  ==> err type_error(callable,(write(3),1))
 _=(write(3),1),call(_)  ==> err type_error(callable,(write(3),1))
 call((_,fail))  ==> err instantiation_error
 call(1,2)  ==> err type_error(callable,1)
-call(foo:bar,2)  ==> err existence_error(procedure,(:)/3)
+call(foo:bar,2)  ==> err existence_error(procedure,foo:bar/1)
 call(f(a),b)  ==> err existence_error(procedure,f/2)
 call((fail,3),a)  ==> err existence_error(procedure,(',')/3)
 call(',',true,_)  ==> err instantiation_error
