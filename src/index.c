@@ -23,6 +23,7 @@ bool make_index(Pred *p)
 Clause *index_first(Pred *p, Word k) { return slot(p->index, k)->first; }
 void link_clause(Pred *p, Clause *c, bool end)
 {
+    if (p->look) { free(p->look); p->look = NULL; }
     c->pred = p; c->born = ++M.gen; p->nclauses++;
     if (!p->first) p->first = p->last = c;
     else if (end) { c->prev = p->last; p->last->next = c; p->last = c; }
@@ -35,6 +36,7 @@ void link_clause(Pred *p, Clause *c, bool end)
 static void unlink_clause(Clause *c)
 {
     Pred *p = c->pred; if (!c->key) p->nvar--;
+    if (p->look) { free(p->look); p->look = NULL; }
     if (p->alive == c) p->alive = NULL;
     if (c->prev) c->prev->next = c->next; else p->first = c->next;
     if (c->next) c->next->prev = c->prev; else p->last = c->prev;

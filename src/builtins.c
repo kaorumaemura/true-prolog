@@ -277,7 +277,7 @@ static bool boot = true; static int curfile;
 /* library predicate is defined by user: system code keeps the old one */
 static void user_owns(Pred *p)
 {
-    Pred *q = malloc(sizeof *q); *q = *p; q->builtin = true; q->index = NULL; q->alive = NULL; for (Clause *c = q->first; c; c = c->next) c->idx = false;
+    Pred *q = malloc(sizeof *q); *q = *p; q->builtin = true; q->index = NULL; q->alive = NULL; q->look = p->look = NULL; for (Clause *c = q->first; c; c = c->next) c->idx = false;
     for (Clause *c = q->first; c; c = c->next) c->pred = q;
     for (size_t i = 0; i < nfunctors; i++) {
 	Pred *s = functors[i].pred; if (!s || (s->file != -1 && !s->builtin)) continue;

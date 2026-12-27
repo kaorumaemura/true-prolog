@@ -56,11 +56,13 @@ typedef struct Clause {
     Pred *pred;
     struct Record *src;		/* source term of dynamic clause */
     struct Clause *dnext;	/* list of erased clauses which are still linked */
-    int ncode; bool idx;
+    int ncode; bool idx, guard;	/* guard: begins with tests, see pure() of compile.c */
     Word code[];
 } Clause;
 
 enum { P_UNDEF, P_USER, P_DYN, P_CDET, P_CND, P_CODE, P_BODY, P_CALLN };
+typedef struct { Word key; Clause *c, *n; } Look;
+#define LOOKS 16
 typedef bool (*CFun)(Word *A);
 /* nondeterministic: *st is state, first 0. 0 = fail, 1 = last, 2 = more */
 typedef int (*NFun)(Word *A, Word *st);
@@ -72,6 +74,7 @@ struct Pred {
     CFun c; NFun nd; Word *code;
     bool builtin, dynamic, discontiguous, defined;
     int file;			/* load id, to replace when consulted again */
+    Look *look;			/* cache of static predicate */
     Clause *alive;		/* hint for first_alive */
     Clause *dead; int ndead, dlimit;
     int nvar;			/* number of clauses whose key is 0 */
@@ -291,7 +294,9 @@ enum op {
     CUT_NECK, GET_LEVEL, CUT_Y, TRY_ELSE, TRUST, JUMP, SOFTCUT, FAIL_, BCALL,
     T_VAR, T_NONVAR, T_ATOM, T_INTEGER, T_ATOMIC, T_COMPOUND, T_NUMBER, T_CALLABLE, T_FLOAT,
     T_EQ, T_NEQ, C_LT, C_GT, C_LE, C_GE, C_EQ, C_NE, CI_LT, CI_GT, CI_LE, CI_GE, CI_EQ, CI_NE,
-    A_ADD, A_SUB, A_MUL, A_ADDI, A_OP2, A_OP1, CATCH_, POPCATCH, NOP_
+    A_ADD, A_SUB, A_MUL, A_ADDI, A_OP2, A_OP1, CATCH_, POPCATCH, NOP_,
+    TRY_, GL_XX, GL_VX, GL_YY, GL_XY, GL_YX, GL_0X, PL_VV, PL_VX, U_XVAR2, U_XVAL2, S_XVAL2, MOVE2, PUT_YVAL2, GET_YVAR2
 };
+#define OP4(o, a, b, c, d) ((Word)(o) | (Word)(a) << 16 | (Word)(b) << 28 | (Word)(c) << 40 | (Word)(d) << 52)	/* 12 bits each */
 #define OP(o, a, b, c) ((Word)(o) | (Word)(a) << 16 | (Word)(b) << 32 | (Word)(c) << 48)
 #endif

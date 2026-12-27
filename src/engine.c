@@ -44,7 +44,10 @@ static inline Word *envtop(Word *E, Choice *B) { Word *t = E + EH + E[2]; return
 static inline Word keyof(Word a)
 {
     DEREF(a);
-    switch (TAG(a)) { case REF: return 0; case STR: return *PTR(a); case LST: return F_dot; case BOX: return 1; default: return a; }
+    unsigned t = TAG(a);
+    if (t == LST) return F_dot;
+    if (t == ATM || t == INT) return a;
+    return t == REF ? 0 : t == STR ? *PTR(a) : 1;
 }
 /* find catch/3 which is active. restore state and put recovery goal to X[0] */
 static bool handle(Choice *base)
@@ -73,6 +76,14 @@ static bool handle(Choice *base)
 #define SAVE (M.H = H, M.E = E, M.CP = CP)
 #define FAILTO do { if (*P) { P += *P; NEXT; } goto fail; } while (0)
 
+/* alternative clause whose choice point is not made yet. in memory, so that registers of run() are free */
+static Clause *gn; static Pred *gpr; static uint64_t ggen;
+#define PUSHTRY(n_, pr_, gen_) do { \
+	Choice *b = (Choice *)((char *)M.B + CSIZE(M.B->n)); int k = (pr_)->arity; \
+	b->prev = M.B; b->h = H; b->e = E; b->etop = envtop(E, M.B); b->cp = CP; b->tr = M.TR; b->alt = n_; b->pred = pr_; b->gen = gen_; \
+	b->kind = C_CLAUSE; b->n = k; for (int i = 0; i < k; i++) b->a[i] = X[i]; \
+	M.B = b; M.HB = H; if ((char *)b > M.cmax || M.TR > M.tmax) M.hlim = M.heap; } while (0)
+#define MKTRY do { PUSHTRY(gn, gpr, ggen); gn = NULL; } while (0)
 static int run(Pred *start)
 {
     static void *tab[] = {
@@ -84,11 +95,13 @@ static int run(Pred *start)
 	&&CUT_NECK, &&GET_LEVEL, &&CUT_Y, &&TRY_ELSE, &&TRUST, &&JUMP, &&SOFTCUT, &&FAIL_, &&BCALL,
 	&&T_VAR, &&T_NONVAR, &&T_ATOM, &&T_INTEGER, &&T_ATOMIC, &&T_COMPOUND, &&T_NUMBER, &&T_CALLABLE, &&T_FLOAT,
 	&&T_EQ, &&T_NEQ, &&C_LT, &&C_GT, &&C_LE, &&C_GE, &&C_EQ, &&C_NE, &&CI_LT, &&CI_GT, &&CI_LE, &&CI_GE, &&CI_EQ, &&CI_NE,
-	&&A_ADD, &&A_SUB, &&A_MUL, &&A_ADDI, &&A_OP2, &&A_OP1, &&CATCH_, &&POPCATCH, &&NOP_ };
+	&&A_ADD, &&A_SUB, &&A_MUL, &&A_ADDI, &&A_OP2, &&A_OP1, &&CATCH_, &&POPCATCH, &&NOP_,
+	&&TRY_, &&GL_XX, &&GL_VX, &&GL_YY, &&GL_XY, &&GL_YX, &&GL_0X, &&PL_VV, &&PL_VX, &&U_XVAR2, &&U_XVAL2, &&S_XVAL2, &&MOVE2, &&PUT_YVAL2, &&GET_YVAR2 };
     Word *P, *H, *E, *CP, *S = NULL, w; Pred *pr = start; Clause *c, *n; Word key, g; uint64_t gen;
     Choice *const base = M.B; jmp_buf jb, *oldjb = M.jb;
     M.jb = &jb;
     if (setjmp(jb)) {
+	gn = NULL;
 	if (!handle(((Choice *)M.cstack) > M.B ? M.B : base)) {
 	    undo(base->tr); M.B = base; M.H = base->h; M.E = base->e; M.CP = base->cp; M.HB = base->h; M.jb = oldjb; return -1; }
 	pr = get_pred(F_call1); M.cur = NULL;
@@ -99,10 +112,11 @@ HALT_:
     M.H = H; M.E = E; M.CP = CP; M.jb = oldjb; return 1;
 NOP_: DEALLOC: NEXT;
 /* ---- head ---- */
-GET_XVAL: if (!unify(X[A_], X[B_])) goto fail; NEXT;
+GET_XVAL: { Word a = X[A_], b = X[B_]; DEREF(a); DEREF(b); if (a == b) NEXT; if ((TAG(a) == ATM || TAG(a) == INT) && TAG(b) != REF) goto fail;
+    if (gn) MKTRY; if (!unify(a, b)) goto fail; NEXT; }
 GET_YVAR: E[A_] = X[B_]; NEXT;
 GET_YVAL: if (!unify(E[A_], X[B_])) goto fail; NEXT;
-GET_CONST: { Word v = X[A_], k = *P++; DEREF(v); if (v != k) { if (TAG(v) != REF) goto fail; bind((Word *)v, k); } NEXT; }
+GET_CONST: { Word v = X[A_], k = *P++; DEREF(v); if (v != k) { if (TAG(v) != REF) goto fail; if (gn) MKTRY; bind((Word *)v, k); } NEXT; }
 GET_LIST: { Word v = X[A_]; DEREF(v);
     if (TAG(v) == LST) S = PTR(v); else if (TAG(v) == REF) { bind((Word *)v, MK(H, LST)); S = NULL; } else goto fail;
     NEXT; }
@@ -118,6 +132,31 @@ U_YVAL: if (S) { if (!unify(E[A_], *S++)) goto fail; } else *H++ = E[A_]; NEXT;
 U_CONST: { Word k = *P++; if (S) { Word v = *S++; DEREF(v); if (v != k) { if (TAG(v) != REF) goto fail; bind((Word *)v, k); } } else *H++ = k; NEXT; }
 U_VOID: { unsigned k = A_; if (S) S += k; else while (k--) { *H = MK(H, REF); H++; } NEXT; }
 U_BOX: NEXT;
+/* fused */
+TRY_: if (gn) MKTRY; NEXT;
+#define GL(l, r1, r2, w1, w2) l: { Word v = X[A_]; DEREF(v); \
+    if (TAG(v) == LST) { Word *s = PTR(v); r1; r2; } \
+    else if (TAG(v) == REF) { Word *h = H; H += 2; bind((Word *)v, MK(h, LST)); w1; w2; } else goto fail; \
+    NEXT; }
+#define NV(c, d) c = MK(h + d, REF); d == 0 ? (h[0] = MK(h, REF)) : (h[1] = MK(h + 1, REF))
+GL(GL_XX, X[B_] = s[0], X[C_] = s[1], NV(X[B_], 0), NV(X[C_], 1))
+GL(GL_YY, E[B_] = s[0], E[C_] = s[1], NV(E[B_], 0), NV(E[C_], 1))
+GL(GL_XY, X[B_] = s[0], E[C_] = s[1], NV(X[B_], 0), NV(E[C_], 1))
+GL(GL_YX, E[B_] = s[0], X[C_] = s[1], NV(E[B_], 0), NV(X[C_], 1))
+GL(GL_VX, if (!unify(X[B_], s[0])) goto fail, X[C_] = s[1], h[0] = X[B_], NV(X[C_], 1))
+GL(GL_0X, (void)0, X[B_] = s[1], h[0] = MK(h, REF), NV(X[B_], 1))
+PL_VV: { Word *h = H; H += 2; h[0] = X[B_]; h[1] = X[C_]; X[A_] = MK(h, LST); NEXT; }
+PL_VX: { Word *h = H; H += 2; h[0] = X[B_]; h[1] = MK(h + 1, REF); X[A_] = MK(h, LST); X[C_] = MK(h + 1, REF); NEXT; }
+U_XVAR2: if (S) { X[A_] = S[0]; X[B_] = S[1]; S += 2; } else { *H = MK(H, REF); X[A_] = (Word)H++; *H = MK(H, REF); X[B_] = (Word)H++; } NEXT;
+U_XVAL2: if (S) { if (!unify(X[A_], S[0]) || !unify(X[B_], S[1])) goto fail; S += 2; } else { *H++ = X[A_]; *H++ = X[B_]; } NEXT;
+S_XVAL2: *H++ = X[A_]; *H++ = X[B_]; NEXT;
+#define Q1 (w >> 16 & 0xfff)
+#define Q2 (w >> 28 & 0xfff)
+#define Q3 (w >> 40 & 0xfff)
+#define Q4 (w >> 52)
+MOVE2: X[Q2] = X[Q1]; X[Q4] = X[Q3]; NEXT;
+PUT_YVAL2: X[Q2] = E[Q1]; X[Q4] = E[Q3]; NEXT;
+GET_YVAR2: E[Q1] = X[Q2]; E[Q3] = X[Q4]; NEXT;
 /* ---- body ---- */
 MOVE: X[B_] = X[A_]; NEXT;
 PUT_XVAR: *H = MK(H, REF); X[A_] = (Word)H++; NEXT;
@@ -135,14 +174,14 @@ S_CONST: *H++ = *P++; NEXT;
 S_VOID: { unsigned k = A_; while (k--) { *H = MK(H, REF); H++; } NEXT; }
 S_LIST: *H = MK(H + 1, LST); H++; NEXT;
 INIT_Y: *H = MK(H, REF); E[A_] = (Word)H++; NEXT;
-ALLOC: { Word *t = envtop(E, M.B); unsigned k = A_; t[0] = (Word)E; t[1] = (Word)CP; t[2] = k; E = t; for (t += EH; k--;) *t++ = NIL; NEXT; }
+ALLOC: { Word *t = envtop(E, M.B); unsigned k = A_; t[0] = (Word)E; t[1] = (Word)CP; t[2] = k; E = t; if (E > M.smax) M.hlim = M.heap; NEXT; }
 /* ---- control ---- */
 D_EXEC: CP = (Word *)E[1]; E = (Word *)E[0];
 EXEC: pr = (Pred *)*P; goto enter;
 CALL: pr = (Pred *)*P; CP = P + 2 + A_;
 enter:
     M.B0 = M.B; M.inf++;
-    if (__builtin_expect(H > M.hlim || E > M.smax || (char *)M.B > M.cmax || M.TR > M.tmax, 0)) {
+    if (__builtin_expect(H > M.hlim, 0)) {	/* other limits set hlim to 0 */
 	SAVE; M.cur = NULL;
 	if (M.sig) { M.sig = 0; throw_term(atom_s("$interrupt")); }
 	if (H > M.hlim) { gc(pr->arity); H = M.H; }
@@ -152,6 +191,17 @@ enter:
     switch (pr->kind) {
     case P_USER:
 	key = pr->arity ? keyof(X[0]) : 0;
+	if (key == F_dot || key == NIL || (key && pr->nclauses >= 4)) {	/* remember result of last lookups */
+	    Look *s = pr->look; if (!s) s = pr->look = calloc(LOOKS, sizeof(Look));
+	    s += (key >> 3 ^ key >> 32) & (LOOKS - 1);
+	    if (s->key == key) { c = s->c; n = s->n; }
+	    else {
+		c = skip_static(kfirst(pr, key), key); n = !c ? NULL : c->idx && c->key == key ? c->knext : skip_static(c->next, key);
+		s->key = key; s->c = c; s->n = n;
+	    }
+	    if (!c) goto fail;
+	    goto try;
+	}
 	c = skip_static(kfirst(pr, key), key); if (!c) goto fail;
 	n = c->idx && c->key == key ? c->knext : skip_static(c->next, key); gen = 0;
 	goto try;
@@ -161,12 +211,7 @@ enter:
 	c = start_dyn(pr, key, gen); if (!c) goto fail;
 	n = skip_dyn(knext(c, key), key, gen);
     try:
-	if (n) {
-	    Choice *b = (Choice *)((char *)M.B + CSIZE(M.B->n)); int k = pr->arity;
-	    b->prev = M.B; b->h = H; b->e = E; b->etop = envtop(E, M.B); b->cp = CP; b->tr = M.TR; b->alt = n; b->pred = pr; b->gen = gen;
-	    b->kind = C_CLAUSE; b->n = k; for (int i = 0; i < k; i++) b->a[i] = X[i];
-	    M.B = b; M.HB = H;
-	}
+	if (n) { if (c->guard) { gn = n; gpr = pr; ggen = gen; } else PUSHTRY(n, pr, gen); }
 	P = c->code; NEXT;
     case P_CDET:
 	SAVE; M.cur = pr;
@@ -234,7 +279,7 @@ enter:
     }
 PROCEED: P = CP; NEXT;
 D_PROCEED: P = (Word *)E[1]; E = (Word *)E[0]; NEXT;
-CUT_NECK: if (M.B != M.B0) { M.B = M.B0; M.HB = M.B->h; } NEXT;
+CUT_NECK: gn = NULL; if (M.B != M.B0) { M.B = M.B0; M.HB = M.B->h; } NEXT;
 GET_LEVEL: E[A_] = MKINT((char *)M.B0 - M.cstack); NEXT;
 CUT_Y: { Choice *b = (Choice *)(M.cstack + IVAL(E[A_])); if (M.B != b) { M.B = b; M.HB = b->h; } NEXT; }
 TRY_ELSE: {
@@ -280,7 +325,12 @@ CATCH_: {
     b->a[0] = X[0]; b->a[1] = X[1]; b->a[2] = X[2]; M.B = b; M.HB = H; NEXT; }
 POPCATCH: { Choice *o = (Choice *)(M.cstack + IVAL(E[EH])), *b = (Choice *)((char *)o + CSIZE(o->n)); if (M.B == b) { M.B = o; M.HB = o->h; } NEXT; }
 /* ---- backtrack ---- */
-fail: {
+fail:
+    if (gn) {	/* only tests were done: go to next clause directly */
+	c = gn; gn = NULL; pr = gpr; gen = ggen; key = pr->arity ? keyof(X[0]) : 0; n = pr->kind == P_DYN ? skip_dyn(knext(c, key), key, gen) : c->idx && c->key == key ? c->knext : skip_static(c->next, key);
+	goto try;
+    }
+    {
     Choice *b = M.B;
     Word **t = M.TR, **tr = b->tr; while (t > tr) { Word *a = *--t; *a = MK(a, REF); } M.TR = tr;
     H = b->h; E = b->e; CP = b->cp;
