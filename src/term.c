@@ -91,6 +91,14 @@ Word mkbig(mpz_t z)
     memcpy(p + 1, mpz_limbs_read(z), n * 8);
     return MK(p, BOX);
 }
+Word mkrat(mpq_t q)
+{
+    mpz_ptr a = mpq_numref(q), b = mpq_denref(q); if (!mpz_cmp_ui(b, 1)) return mkbig(a);
+    size_t n = mpz_size(a), m = mpz_size(b); if (n + m + 1 > 0xffffff) res_err("memory");
+    need(n + m + 2); Word *p = M.H; M.H += n + m + 2;
+    p[0] = MKHDR(0, n + m + 1, K_RAT); p[1] = n | (Word)(mpz_sgn(a) < 0) << 63;
+    memcpy(p + 2, mpz_limbs_read(a), n * 8); memcpy(p + 2 + n, mpz_limbs_read(b), m * 8); return MK(p, BOX);
+}
 Word mkstg(const char *s, size_t n)
 {
     size_t k = (n + 7) / 8; if (k + 1 > 0xffffff) res_err("string_length"); need(k + 2); Word *p = M.H; M.H += k + 2;

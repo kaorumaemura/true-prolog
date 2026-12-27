@@ -3,13 +3,13 @@
 #include <math.h>
 #include <time.h>
 #include <errno.h>
-static mpz_t za, zb, zr, zq;
+static mpz_t za, zb, zr, zq; static mpq_t qa, qb, qr;
 static gmp_randstate_t rs;
 enum { O_ADD, O_SUB, O_MUL, O_DIV, O_IDIV, O_MOD, O_REM, O_FDIV, O_MIN, O_MAX, O_POW, O_CARET, O_SHR, O_SHL, O_AND, O_OR,
-    O_XOR, O_ATAN2, O_GCD, O_COPYSIGN, O_TRUNCATE2, O_LOG2_, O_CMPFLAGS, O_NEXT, O_LCM, O_GETBIT, O_IADD, O_ISUB, O_IMUL };
+    O_XOR, O_ATAN2, O_GCD, O_COPYSIGN, O_TRUNCATE2, O_LOG2_, O_CMPFLAGS, O_NEXT, O_LCM, O_GETBIT, O_IADD, O_ISUB, O_IMUL, O_RDIV };
 enum { U_EVAL, U_NEG, U_ABS, U_SIGN, U_FLOAT, U_INTEGER, U_FIP, U_FFP, U_TRUNC, U_ROUND, U_CEIL, U_FLOOR, U_SIN, U_COS, U_TAN,
     U_ASIN, U_ACOS, U_ATAN, U_EXP, U_LOG, U_LOG2, U_SQRT, U_NOT, U_MSB, U_SUCC, U_RANDOM, U_RANDF, U_SINH, U_COSH, U_TANH,
-    U_ASINH, U_ACOSH, U_ATANH, U_ERF, U_ERFC, U_LGAMMA, U_POPCOUNT };
+    U_ASINH, U_ACOSH, U_ATANH, U_ERF, U_ERFC, U_LGAMMA, U_POPCOUNT, U_NUMER, U_DENOM, U_RATIONAL, U_RATIONALIZE };
 enum { C_PI, C_E, C_INF, C_NAN, C_EPS, C_MAXTAG, C_MINTAG, C_CPU, C_REAL, C_RANDOM, C_RANDF, C_MAXI, C_MINI };
 static struct { const char *n; int ar, op; } fns[] = {
     {"+",2,O_ADD},{"-",2,O_SUB},{"*",2,O_MUL},{"/",2,O_DIV},{"//",2,O_IDIV},{"mod",2,O_MOD},{"rem",2,O_REM},{"div",2,O_FDIV},
@@ -19,6 +19,7 @@ static struct { const char *n; int ar, op; } fns[] = {
     {"float_integer_part",1,U_FIP},{"float_fractional_part",1,U_FFP},{"round",1,U_ROUND},{"ceiling",1,U_CEIL},{"floor",1,U_FLOOR},
     {"sin",1,U_SIN},{"cos",1,U_COS},{"tan",1,U_TAN},{"asin",1,U_ASIN},{"acos",1,U_ACOS},{"atan",1,U_ATAN},{"exp",1,U_EXP},
     {"log",1,U_LOG},{"log2",1,U_LOG2},{"sqrt",1,U_SQRT},{"\\",1,U_NOT},{"msb",1,U_MSB},{"succ",1,U_SUCC},{"random",1,U_RANDOM},
+    {"rdiv",2,O_RDIV},{"numerator",1,U_NUMER},{"denominator",1,U_DENOM},{"rational",1,U_RATIONAL},{"rationalize",1,U_RATIONALIZE},
     {"random_float",0,C_RANDF},{"sinh",1,U_SINH},{"cosh",1,U_COSH},{"tanh",1,U_TANH},{"asinh",1,U_ASINH},{"acosh",1,U_ACOSH},{"atanh",1,U_ATANH},
     {"log",2,O_LOG2_},
     {"pi",0,C_PI},{"e",0,C_E},{"inf",0,C_INF},{"nan",0,C_NAN},{"epsilon",0,C_EPS},{"max_tagged_integer",0,C_MAXTAG},
@@ -28,7 +29,7 @@ static struct { const char *n; int ar, op; } fns[] = {
 static struct { Word n; int op; } tab[3][NOPT];
 void init_arith(void)
 {
-    mpz_inits(za, zb, zr, zq, NULL); gmp_randinit_default(rs); gmp_randseed_ui(rs, time(NULL));
+    mpz_inits(za, zb, zr, zq, NULL); mpq_inits(qa, qb, qr, NULL); gmp_randinit_default(rs); gmp_randseed_ui(rs, time(NULL));
     for (size_t i = 0; i < sizeof fns / sizeof *fns; i++) {
 	Word a = atom_s(fns[i].n); size_t h = AIDX(a) % NOPT;
 	while (tab[fns[i].ar][h].n) h = (h + 1) % NOPT;
@@ -53,8 +54,33 @@ static Word flt(double d)
     if (isinf(d)) eval_err("float_overflow");
     return mkflt(d);
 }
+static void toq(mpq_t q, Word w)	/* integer or rational */
+{
+    if (!is_rat(w)) { toz(mpq_numref(q), w); mpz_set_ui(mpq_denref(q), 1); return; }
+    Word *p = PTR(w); long n = p[1] & 0xffffffff, m = HSIZE(*p) - 1 - n;
+    memcpy(mpz_limbs_write(mpq_numref(q), n), p + 2, n * 8); mpz_limbs_finish(mpq_numref(q), p[1] >> 63 ? -n : n);
+    memcpy(mpz_limbs_write(mpq_denref(q), m), p + 2 + n, m * 8); mpz_limbs_finish(mpq_denref(q), m);
+}
+/* nearest double of n / d, d > 0 */
+static double ratio(mpz_t n, mpz_t d)
+{
+    if (!mpz_sgn(n)) return 0;
+    long k = 66 - ((long)mpz_sizeinbase(n, 2) - (long)mpz_sizeinbase(d, 2)); mpz_t q, r, x; mpz_inits(q, r, x, NULL);
+    mpz_abs(q, n); if (k > 0) { mpz_mul_2exp(q, q, k); mpz_set(x, d); } else mpz_mul_2exp(x, d, -k);
+    mpz_tdiv_qr(q, r, q, x); bool rest = mpz_sgn(r) != 0; mpz_clears(r, x, NULL);
+    long b = mpz_sizeinbase(q, 2), keep = b - k + 1074; double v;	/* few bits are kept when it is subnormal */
+    if (keep > 53) keep = 53;
+    if (b - k > 1100) v = INFINITY; else if (keep < 0) v = 0;
+    else {
+	long drop = b - keep; bool half = mpz_tstbit(q, drop - 1), low = rest || mpz_scan1(q, 0) < (mp_bitcnt_t)drop - 1;
+	mpz_tdiv_q_2exp(q, q, drop); if (half && (low || mpz_odd_p(q))) mpz_add_ui(q, q, 1);
+	v = ldexp(mpz_get_d(q), drop - k);
+    }
+    mpz_clear(q); return mpz_sgn(n) < 0 ? -v : v;
+}
 static double tod(Word w)
 {
+    if (is_rat(w)) { toq(qr, w); double r = ratio(mpq_numref(qr), mpq_denref(qr)); if (isinf(r)) eval_err("float_overflow"); return r; }
     if (TAG(w) == INT) return (double)IVAL(w);
     if (is_flt(w)) return fval(w);
     toz(za, w); double d = mpz_get_d(za);
@@ -70,6 +96,7 @@ static double tod(Word w)
     }
     return d;
 }
+double num_d(Word w) { return tod(w); }
 static Word need_int(Word w) { if (!is_int(w)) type_err("integer", w); return w; }
 int num_cmp(Word a, Word b)	/* 2 = not ordered (nan) */
 {
@@ -78,10 +105,12 @@ int num_cmp(Word a, Word b)	/* 2 = not ordered (nan) */
     if (fa && fb) { double x = fval(a), y = fval(b); return x < y ? -1 : x > y ? 1 : x == y ? 0 : 2; }
     if (fa || fb) {
 	double d = fval(fa ? a : b); if (isnan(d)) return 2;
+	if (is_rat(fa ? b : a)) { int c; if (isinf(d)) c = d > 0 ? -1 : 1; else { toq(qa, fa ? b : a); mpq_set_d(qb, d); c = mpq_cmp(qa, qb); c = c < 0 ? -1 : c > 0; } return fa ? -c : c; }
 	toz(za, fa ? b : a);
 	int c = isinf(d) ? (d > 0 ? -1 : 1) : mpz_cmp_d(za, d);	/* exact */
 	c = c < 0 ? -1 : c > 0; return fa ? -c : c;
     }
+    if (is_rat(a) || is_rat(b)) { toq(qa, a); toq(qb, b); int c = mpq_cmp(qa, qb); return c < 0 ? -1 : c > 0; }
     toz(za, a); toz(zb, b); int c = mpz_cmp(za, zb); return c < 0 ? -1 : c > 0;
 }
 static void mul_limit(size_t bits) { if (bits > (size_t)1 << 32) res_err("memory"); }
@@ -117,6 +146,37 @@ static Word shift(Word a, Word b, bool left)
     toz(za, a); if (mpz_sgn(za) == 0) return a;
     mul_limit(n); mpz_mul_2exp(zr, za, n); return mkbig(zr);
 }
+/* q ^ n, n is not 0 */
+static Word qpow(mpq_t q, Word n)
+{
+    if (!mpz_sgn(mpq_numref(q))) { if (num_cmp(n, MKINT(0)) < 0) eval_err("zero_divisor"); return MKINT(0); }
+    if (!mpz_cmpabs_ui(mpq_numref(q), 1) && !mpz_cmp_ui(mpq_denref(q), 1)) { toz(za, n); return MKINT(mpz_sgn(mpq_numref(q)) > 0 || mpz_even_p(za) ? 1 : -1); }
+    if (TAG(n) != INT) res_err("memory");
+    Int e = IVAL(n); if (e < 0) { mpq_inv(q, q); e = -e; }
+    size_t s = mpz_sizeinbase(mpq_numref(q), 2), t = mpz_sizeinbase(mpq_denref(q), 2); s = s > t ? s : t; if (e > 1L << 32) res_err("memory"); mul_limit(s * e);
+    mpz_pow_ui(mpq_numref(qr), mpq_numref(q), e); mpz_pow_ui(mpq_denref(qr), mpq_denref(q), e); return mkrat(qr);
+}
+/* a or b is rational, no float. false: not here */
+static bool rat2(int op, Word a, Word b, Word *r)
+{
+    switch (op) {
+    case O_ADD: case O_SUB: case O_MUL: case O_DIV: case O_RDIV:
+	toq(qa, a); toq(qb, b);
+	if (op == O_ADD) mpq_add(qr, qa, qb); else if (op == O_SUB) mpq_sub(qr, qa, qb);
+	else { mul_limit(mpz_sizeinbase(mpq_numref(qa), 2) + mpz_sizeinbase(mpq_numref(qb), 2)); if (op == O_MUL) mpq_mul(qr, qa, qb); else { if (!mpq_sgn(qb)) eval_err("zero_divisor"); mpq_div(qr, qa, qb); } }
+	*r = mkrat(qr); return true;
+    case O_POW: case O_CARET:
+	toq(qa, a); if (!is_rat(b)) { *r = b == MKINT(0) ? MKINT(1) : qpow(qa, b); return true; }
+	{   /* exact when there is a root */
+	    toq(qb, b); bool neg = mpq_sgn(qa) < 0; mpz_ptr d = mpq_denref(qb);
+	    if (neg && mpz_even_p(d)) eval_err("undefined");
+	    if (mpz_fits_ulong_p(d) && mpz_root(mpq_numref(qr), mpq_numref(qa), mpz_get_ui(d)) && mpz_root(mpq_denref(qr), mpq_denref(qa), mpz_get_ui(d))) {
+		Word n = mkbig(mpq_numref(qb)); mpq_set(qa, qr); *r = qpow(qa, n); return true; }
+	    bool odd = mpz_odd_p(mpq_numref(qb)); double x = fabs(tod(a)), y = tod(b), v = pow(x, y); *r = flt(neg && odd ? -v : v); return true;
+	}
+    }
+    return false;
+}
 Word ar2(int op, Word a, Word b)
 {
     DEREF(a); DEREF(b);
@@ -141,7 +201,9 @@ Word ar2(int op, Word a, Word b)
 	case O_GCD: { Int t; x = x < 0 ? -x : x; y = y < 0 ? -y : y; while (y) { t = x % y; x = y; y = t; } return mkint(x); }
 	}
     }
-    bool f = is_flt(a) || is_flt(b);
+    bool f = is_flt(a) || is_flt(b); Word rr;
+    if (op == O_RDIV && f) type_err("rational", is_flt(a) ? a : b);
+    if (!f && (op == O_RDIV || is_rat(a) || is_rat(b)) && rat2(op, a, b, &rr)) return rr;
     switch (op) {
     case O_IADD: case O_ISUB: case O_IMUL:	/* for clpfd: infinite bounds */
 	if (!f) return ar2(op == O_IADD ? O_ADD : op == O_ISUB ? O_SUB : O_MUL, a, b);
@@ -153,17 +215,19 @@ Word ar2(int op, Word a, Word b)
 	if (f) { double y = tod(b); if (y == 0) { if (tod(a) == 0) eval_err("undefined"); eval_err("zero_divisor"); } return flt(tod(a) / y); }
 	toz(za, a); toz(zb, b); if (!mpz_sgn(zb)) eval_err("zero_divisor");
 	if (mpz_divisible_p(za, zb)) { mpz_divexact(zr, za, zb); return mkbig(zr); }
-	{ mpq_t q; mpq_init(q); mpz_set(mpq_numref(q), za); mpz_set(mpq_denref(q), zb); mpq_canonicalize(q); double d = mpq_get_d(q); mpq_clear(q); return flt(d); }
+	if (mpz_sgn(zb) < 0) { mpz_neg(za, za); mpz_neg(zb, zb); } return flt(ratio(za, zb));
     case O_MIN: case O_MAX: { int c = num_cmp(a, b); if (c == 2) return is_flt(a) && isnan(fval(a)) ? a : b;
 	if (!c) return is_flt(a) ? a : b; return (c < 0) == (op == O_MIN) ? a : b; }
     case O_NEXT: return flt(nexttoward(tod(a), tod(b)));
     case O_POW: case O_CARET:
-	if (f) return fpow(tod(a), tod(b));
+	if (f) {
+	    if (is_rat(b) && fval(a) < 0) { toq(qb, b); if (mpz_odd_p(mpq_denref(qb))) { double v = pow(-fval(a), tod(b)); return flt(mpz_odd_p(mpq_numref(qb)) ? -v : v); } }
+	    return fpow(tod(a), tod(b)); }
 	{ Word r = ipow(a, b); if (r) return r; if (a == MKINT(0)) eval_err("zero_divisor");
-	  if (op == O_CARET) type_err("float", a);
+	  if (op == O_CARET && fl_iso) type_err("float", a);
 	  return fpow(tod(a), tod(b)); }
     case O_ATAN2: { double x = tod(a), y = tod(b); if (x == 0 && y == 0) eval_err("undefined"); return flt(atan2(x, y)); }
-    case O_COPYSIGN: return flt(copysign(tod(a), tod(b)));
+    case O_COPYSIGN: if (is_rat(a)) return signbit(tod(b)) == (num_cmp(a, MKINT(0)) < 0) ? a : ar1(U_NEG, a); return flt(copysign(tod(a), tod(b)));
     case O_LOG2_: { double x = tod(a), y = tod(b); if (x <= 0 || y <= 0) eval_err("undefined"); return flt(log(y) / log(x)); }
     }
     need_int(a); need_int(b);
@@ -185,6 +249,54 @@ Word ar2(int op, Word a, Word b)
     return mkbig(zr);
 }
 static Word d2i(double d) { if (isnan(d) || isinf(d)) eval_err("undefined"); if (fabs(d) < 1e18) return MKINT((Int)d); mpz_set_d(zr, d); return mkbig(zr); }
+static Word rationalize(double d)	/* simplest fraction which is the same double: continued fraction */
+{
+    mpz_t p0, q0, p1, q1, n, m, k; mpz_inits(p0, q0, p1, q1, n, m, k, NULL); mpq_set_d(qa, d);
+    mpz_abs(n, mpq_numref(qa)); mpz_set(m, mpq_denref(qa)); mpz_set_ui(q0, 1); mpz_set_ui(p1, 1);
+    for (;;) {
+	mpz_fdiv_qr(k, n, n, m); mpz_swap(n, m);
+	mpz_addmul(p0, k, p1); mpz_swap(p0, p1); mpz_addmul(q0, k, q1); mpz_swap(q0, q1);
+	if (!mpz_sgn(m) || ratio(p1, q1) == fabs(d)) break;
+    }
+    mpz_set(mpq_numref(qr), p1); mpz_set(mpq_denref(qr), q1); if (d < 0) mpq_neg(qr, qr);
+    mpz_clears(p0, q0, p1, q1, n, m, k, NULL); return mkrat(qr);
+}
+static Word rat1(int op, Word a)
+{
+    toq(qa, a); mpz_ptr n = mpq_numref(qa), d = mpq_denref(qa);
+    switch (op) {
+    case U_NEG: mpq_neg(qr, qa); return mkrat(qr);
+    case U_ABS: mpq_abs(qr, qa); return mkrat(qr);
+    case U_SIGN: return MKINT(mpq_sgn(qa));
+    case U_NUMER: return mkbig(n); case U_DENOM: return mkbig(d);
+    case U_TRUNC: case U_FIP: mpz_tdiv_q(zr, n, d); return mkbig(zr);
+    case U_FFP: mpz_tdiv_r(mpq_numref(qr), n, d); mpz_set(mpq_denref(qr), d); return mkrat(qr);
+    case U_CEIL: mpz_cdiv_q(zr, n, d); return mkbig(zr);
+    case U_FLOOR: mpz_fdiv_q(zr, n, d); return mkbig(zr);
+    case U_ROUND: case U_INTEGER:	/* half: away from 0 */
+	mpz_mul_2exp(zq, n, 1); if (mpz_sgn(n) < 0) mpz_sub(zq, zq, d); else mpz_add(zq, zq, d);
+	mpz_mul_2exp(zb, d, 1); mpz_tdiv_q(zr, zq, zb); return mkbig(zr);
+    }
+    return a;
+}
+void rat_parts(Word w, Word *n, Word *d) { toq(qa, w); *n = mkbig(mpq_numref(qa)); *d = mkbig(mpq_denref(qa)); }
+/* fixed number of digits, exact */
+void rat_fix(Buf *b, Word w, int k)
+{
+    toq(qa, w); mpz_ui_pow_ui(zq, 10, k); mpz_mul(zq, zq, mpq_numref(qa)); bool neg = mpz_sgn(zq) < 0; mpz_abs(zq, zq);
+    mpz_mul_2exp(zq, zq, 1); mpz_add(zq, zq, mpq_denref(qa)); mpz_mul_2exp(zb, mpq_denref(qa), 1); mpz_tdiv_q(zr, zq, zb);
+    char *s = mpz_get_str(NULL, 10, zr); int n = strlen(s); if (neg) bputs(b, "-");
+    for (int i = n; i <= k; i++) { bputs(b, "0"); if (i == n && k) { bputs(b, "."); } }
+    if (n > k) { bput(b, s, n - k); if (k) { bputs(b, "."); bput(b, s + n - k, k); } } else bput(b, s, n);
+    free(s);
+}
+/* text of numerator r denominator. 0 = denominator is 0 */
+Word parse_rat(const char *s, size_t n)
+{
+    char *t = malloc(n + 1); size_t k = 0; for (size_t i = 0; i < n; i++) if (s[i] != '_') t[k++] = s[i] == 'r' ? '/' : s[i];
+    t[k] = 0; int e = mpq_set_str(qr, t, 10); free(t); if (e || !mpz_sgn(mpq_denref(qr))) return 0;
+    mpq_canonicalize(qr); return mkrat(qr);
+}
 Word ar1(int op, Word a)
 {
     DEREF(a);
@@ -192,6 +304,12 @@ Word ar1(int op, Word a)
     bool f = is_flt(a); double d;
     switch (op) {
     case U_EVAL: return a;
+    case U_NUMER: case U_DENOM: if (f) type_err("rational", a); break;
+    case U_RATIONAL: case U_RATIONALIZE: if (!f) return a; d = fval(a); if (isnan(d)) eval_err("undefined"); if (isinf(d)) eval_err("rational_overflow");
+	if (op == U_RATIONALIZE) return rationalize(d); mpq_set_d(qr, d); return mkrat(qr);
+    }
+    if (is_rat(a) || op == U_NUMER || op == U_DENOM) switch (op) { case U_NEG: case U_ABS: case U_SIGN: case U_INTEGER: case U_FIP: case U_FFP: case U_TRUNC: case U_ROUND: case U_CEIL: case U_FLOOR: case U_NUMER: case U_DENOM: return rat1(op, a); }
+    switch (op) {
     case U_NEG: if (TAG(a) == INT) return mkint(-IVAL(a)); if (f) return mkflt(-fval(a)); toz(za, a); mpz_neg(zr, za); return mkbig(zr);
     case U_ABS: if (TAG(a) == INT) return IVAL(a) < 0 ? mkint(-IVAL(a)) : a; if (f) return mkflt(fabs(fval(a))); toz(za, a); mpz_abs(zr, za); return mkbig(zr);
     case U_SIGN: if (f) { d = fval(a); return mkflt(d > 0 ? 1.0 : d < 0 ? -1.0 : 0.0); } toz(za, a); return MKINT(mpz_sgn(za));
@@ -277,6 +395,7 @@ void num_str(Buf *b, Word w)
 	}
 	char *e = strchr(t, 'e'); if (e) { e++; if (*e == '+') memmove(e, e + 1, strlen(e)); else if (*e == '-') e++; while (*e == '0' && e[1]) memmove(e, e + 1, strlen(e)); }
 	bputs(b, t);
+    } else if (is_rat(w)) { toq(qa, w); char *s = mpz_get_str(NULL, 10, mpq_numref(qa)); bputs(b, s); free(s); bputs(b, "r"); s = mpz_get_str(NULL, 10, mpq_denref(qa)); bputs(b, s); free(s);
     } else { toz(za, w); char *s = mpz_get_str(NULL, 10, za); bputs(b, s); free(s); }
 }
 /* largest R whose N-th power is not above |I|, for nth_integer_root_and_remainder/4 */

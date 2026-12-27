@@ -1,0 +1,85 @@
+_=1r3  ==> 1r3 ; no
+_=1r2  ==> 1r2 ; no
+_=2  ==> 2 ; no
+_= -1r3  ==> -1r3 ; no
+'$err'(syntax_error(illegal_number))  ==> syntax
+_=f(-1r3,1-1r3,2r3^2,a- -1r3)  ==> f(-1r3,1-1r3,2r3^2,a- -1r3) ; no
+_ is 1 rdiv 3  ==> 1r3 ; no
+_ is 4 rdiv 2  ==> 2 ; no
+_ is 1 rdiv 0  ==> err evaluation_error(zero_divisor)
+_ is 1.0 rdiv 2  ==> err type_error(rational,1.0)
+_ is 1r3+1r6  ==> 1r2 ; no
+_ is 1r3*3  ==> 1 ; no
+_ is 1r3-1.0  ==> -0.6666666666666667 ; no
+_ is 1r3/2  ==> 1r6 ; no
+_ is 1/3  ==> 0.3333333333333333 ; no
+_ is 2r3^2  ==> 4r9 ; no
+_ is 2r3^ -2  ==> 9r4 ; no
+_ is 2r3**0.5  ==> 0.816496580927726 ; no
+_ is 4r9**1r2  ==> 2r3 ; no
+_ is 8^1r3  ==> 2 ; no
+_ is -8^2r3  ==> 4 ; no
+_ is -4^1r2  ==> err evaluation_error(undefined)
+_ is -2.0**1r3  ==> -1.2599210498948732 ; no
+_ is 0^ -1r2  ==> err evaluation_error(zero_divisor)
+_ is abs(-1r3)+sign(-1r3)  ==> -2r3 ; no
+_ is max(1r2,0.5)  ==> 0.5 ; no
+_ is min(1r2,1r3)  ==> 1r3 ; no
+_ is floor(-7r2)  ==> -4 ; no
+_ is ceiling(-7r2)  ==> -3 ; no
+_ is round(-7r2)  ==> -4 ; no
+_ is truncate(-7r2)  ==> -3 ; no
+_ is integer(5r2)  ==> 3 ; no
+_ is float_fractional_part(-7r2)  ==> -1r2 ; no
+_ is float_integer_part(-7r2)  ==> -3 ; no
+_ is 7r2 mod 2  ==> err type_error(integer,7r2)
+_ is 1r2/\1  ==> err type_error(integer,1r2)
+_ is numerator(3r2)*10+denominator(3r2)  ==> 32 ; no
+_ is numerator(1.5)  ==> err type_error(rational,1.5)
+_ is rational(0.25)  ==> 1r4 ; no
+_ is rational(0.1)  ==> 3602879701896397r36028797018963968 ; no
+_ is rationalize(0.1)  ==> 1r10 ; no
+_ is rationalize(3.14159)  ==> 314159r100000 ; no
+_ is rational(inf)  ==> err evaluation_error(rational_overflow)
+_ is rationalize(nan)  ==> err evaluation_error(undefined)
+_ is copysign(1r2,-0.0)  ==> -1r2 ; no
+_ is sqrt(1r4)  ==> 0.5 ; no
+rational(1r3)  ==> yes; no
+rational(3)  ==> yes; no
+rational(1.0)  ==> no
+rational(a)  ==> no
+rational(1r3,_,_)  ==> 1 3 ; no
+rational(3,_,_)  ==> 3 1 ; no
+rational(_,_,_)  ==> no
+integer(1r3)  ==> no
+number(1r3)  ==> yes; no
+atomic(1r3)  ==> yes; no
+1r3=:=1r3  ==> yes; no
+1r2=:=0.5  ==> yes; no
+1r3<0.34  ==> yes; no
+1r2==0.5  ==> no
+compare(_,1r2,0.5)  ==> > ; no
+compare(_,1,1r2)  ==> > ; no
+msort([1r2,0.5,1,0,a,1r3,1.0,0.3],_)  ==> [0,0.3,1r3,0.5,1r2,1.0,1,a] ; no
+atom_number('1r3',_)  ==> 1r3 ; no
+atom_number('1R3',_)  ==> no
+atom_length(1r3,_)  ==> 3 ; no
+format([126,119,32,126,113,32,126,97,124,126,116,126,119,126,49,50,124],[1r3,1r3,1r3,1r3])  ==> 1r3 1r3 1r3|1r3yes; no
+format([126,52,102,32,126,50,101,32,126,103,32,126,50,48,102,32,126,48,102],[1r3,1r3,1r3,2r3,5r2])  ==> 0.3333 3.33e-01 0.333333 0.66666666666666666667 3yes; no
+format([126,100],[1r3])  ==> err type_error(integer,1r3)
+must_be(rational,1r2)  ==> yes; no
+must_be(rational,a)  ==> err type_error(rational,a)
+sum_list([1r2,1r3],_)  ==> 5r6 ; no
+aggregate_all(max(_),member(_,[1r2,1r3]),_)  ==> A 1r2 ; no
+between(1r3,2,_)  ==> err type_error(integer,1r3)
+length(_,1r3)  ==> err type_error(integer,1r3)
+_ is 1r3+a  ==> err type_error(evaluable,a/0)
+_ is 2r3^50  ==> 1125899906842624r717897987691852588770249 ; no
+_ is 1r123456789012345678901234567890-1r123456789012345678901234567891  ==> 1r15241578753238836750495351562659655576514250878776253619990 ; no
+findall(_-_,(member(_,[1r3,1r7]),_ is _*21),_)  ==> A B [1r3-7,1r7-3] ; no
+_ is 2^ -1  ==> 0.5 ; no
+_ is 10^ -2  ==> 0.01 ; no
+_ is 1^ -1  ==> 1 ; no
+_ is -1^ -1  ==> -1 ; no
+_ is 0^ -1  ==> err evaluation_error(zero_divisor)
+_ is -2^ -3  ==> -0.125 ; no

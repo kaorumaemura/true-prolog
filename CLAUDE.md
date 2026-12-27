@@ -40,7 +40,10 @@
 - ラズパイ 5 でも全部 OK（12-28。`~/tpl-test/`。GMP のヘッダーは `apt-get download` で広げただけで、入れてはいない）
 - `f(a:-b)`・`1e10`・`\\c`・`100 000`・`=>`・`:- if`・`goal_expansion` は SWI に合わせた拡張（読み方の拡張は `--iso` で止まる）
 - `arg/3` は直接命令（`ARG_`・`ARG_U`。12-28）。番号が変数などのときだけ、`WAKE_` と同じ形でレジスタを環境に退避して本物の `arg/3` を呼ぶ（`argsave`）。テストは `tests/arg.pl`
-- `run()` は命令の置き場所だけで 5〜13% 速さが変わる。`-falign-labels=16` でそろえた。速さは前の版と**交互に**何回か測って、いちばん速い時間でくらべる
-- まだない・遅い: 分数（`rdiv`・`rationalize`。simplex が動かない）、dict、リストが第 1 引数のときの索引
+- `run()` は命令の置き場所だけで 5〜13% 速さが変わる。`-falign-labels=32 -fno-crossjumping` でそろえた。速さは前の版と**交互に**何回か測って、いちばん速い時間でくらべる
+- 2 段目の索引（12-28。`index.c` の `deep_key`）: 第 1 引数がリストや構造のとき、先頭 48 個の中身のハッシュで節をさがす。同じ関数子の節が 8 個以上で、どの節にも変数がないときだけ作る。`run()` のふつうの道には判定を足さず、`ix_first`・`ix_next`・`look_miss` の中だけで使う。テストは `tests/index.pl`（ランダム）
+- `Clause` のよく使う項目は `code[]` のすぐ前に置く（はなすと `count` が 2 割おそくなった）
+- 分数（12-28。`K_RAT`）: `1r3`・`rdiv`・`rational`・`rationalize`・`numerator`・`denominator`。SWI に合わせた。`--iso` では `1r3` を読まない。`2^(-1)` は 0.5（SWI と同じ。12-28 カオルさんが決めた）、`--iso` では ISO どおりエラー。`prefer_rationals` は false のまま変えられない。`tests/rat.py` で Python の Fraction とくらべる。SWI 付属の simplex が動く
+- まだない: dict、スレッド
 - clpfd のランダム試験: `./tpl -q tests/clpfd_rand.pl -g "go(1,2000)" -t halt`（`-g` がないと何も動かない）
 - `tests/arith.py` は計算の答えを Python で確かめる（SWI にたよらない）

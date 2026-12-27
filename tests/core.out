@@ -89,7 +89,7 @@ _ is 6/2  ==> 3 ; no
 _ is 7.0/2  ==> 3.5 ; no
 _ is 2**3  ==> 8 ; no
 _ is 2** -1  ==> 0.5 ; no
-_ is 2^ -1  ==> err type_error(float,2)
+_ is 2^ -1  ==> 0.5 ; no
 _ is 1^ -1  ==> 1 ; no
 _ is 0^0  ==> 1 ; no
 _ is 0.0**0  ==> 1.0 ; no
@@ -109,7 +109,7 @@ _ is a  ==> err type_error(evaluable,a/0)
 _ is [97]  ==> 97 ; no
 _ is [1]  ==> 1 ; no
 _ is [1,2]  ==> err type_error(evaluable,[1,2])
-_ is 5 rdiv 2  ==> err type_error(evaluable,(rdiv)/2)
+_ is 5 rdiv 2  ==> 5r2 ; no
 _ is 5.0 mod 2  ==> err type_error(integer,5.0)
 _ is 5<<2  ==> 20 ; no
 _ is 5/\3  ==> 1 ; no

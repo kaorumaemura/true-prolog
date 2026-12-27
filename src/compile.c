@@ -487,8 +487,8 @@ Clause *compile_clause(Word head, Word bd, bool dyn, Word mod, Word sbody)
     if (dyn) { Word *h = M.H; src = record(mkstr(F_neck, head, sbody), false); M.H = h; if (rec_cyc) { free(src); rep_err("cyclic_term"); } }
     nv = 0; nc = 0; chunk = 0; depth = 0; construct = 0; nlev = 0; lim = ar; maxreg = 0;
     called = needlev = anycall = anylast = false;
-    Word key = 0;
-    if (ar) { Word a = deref(ha[0]); key = TAG(a) == STR ? *PTR(a) : TAG(a) == LST ? F_dot : TAG(a) == ATM || TAG(a) == INT ? a : TAG(a) == BOX ? 1 : 0; }
+    Word key = 0, dkey = 0;
+    if (ar) { Word a = deref(ha[0]); key = TAG(a) == STR ? *PTR(a) : TAG(a) == LST ? F_dot : TAG(a) == ATM || TAG(a) == INT ? a : TAG(a) == BOX ? 1 : 0; dkey = TAG(key) == HDR ? deep_key(a) : key ? DK_NONE : 0; }
     if (ar) for (int i = 0; i < ar; i++) scan(ha[i]);
     ana(bd, true, false);
     if (lim < 1) lim = 1;
@@ -509,6 +509,6 @@ Clause *compile_clause(Word head, Word bd, bool dyn, Word mod, Word sbody)
     unmark();
     bool guard = nc && (int)(cb[0] & 0xffff) != ALLOC && npfx;
     Clause *c = calloc(1, sizeof(Clause) + nc * 8);
-    memcpy(c->code, cb, nc * 8); c->ncode = nc; c->guard = guard; c->key = key; c->src = src; c->died = ~0UL;
+    memcpy(c->code, cb, nc * 8); c->ncode = nc; c->guard = guard; c->key[0] = key; c->key[1] = dkey; c->src = src; c->died = ~0UL;
     return c;
 }

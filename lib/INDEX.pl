@@ -22,6 +22,7 @@ auto(option,[merge_options/3,meta_options/3,option/2,option/3,select_option/3,se
 auto(ordsets,[is_ordset/1,list_to_ord_set/2,ord_add_element/3,ord_del_element/3,ord_disjoint/2,ord_empty/1,ord_intersect/2,ord_intersect/3,ord_intersection/2,ord_intersection/3,ord_intersection/4,ord_memberchk/2,ord_insert/3,ord_selectchk/3,ord_seteq/2,ord_subset/2,ord_subtract/3,ord_symdiff/3,ord_union/2,ord_union/3,ord_union/4]).
 auto(pairs,[group_pairs_by_key/2,map_list_to_pairs/3,pairs_keys/2,pairs_keys_values/3,pairs_values/2,transpose_pairs/2]).
 auto(prolog_code,[comma_list/2,extend_goal/3,head_name_arity/3,is_control_goal/1,is_predicate_indicator/1,mkconj/3,mkdisj/3,most_general_goal/2,pi_head/2,semicolon_list/2]).
+auto(pure_input,[phrase_from_file/2,phrase_from_file/3]).
 auto(random,[getrand/1,maybe/0,maybe/1,maybe/2,random/1,random/3,random_between/3,random_member/2,random_numlist/4,random_perm2/4,random_permutation/2,random_select/3,random_subseq/3,randseq/3,randset/3,setrand/1]).
 auto(rbtrees,[is_rbtree/1,list_to_rbtree/2,ord_list_to_rbtree/2,rb_apply/4,rb_clone/3,rb_del_max/4,rb_del_min/4,rb_delete/3,rb_delete/4,rb_empty/1,rb_fold/4,rb_in/3,rb_insert/4,rb_insert_new/4,rb_keys/2,rb_lookup/3,rb_map/2,rb_map/3,rb_max/3,rb_min/3,rb_new/1,rb_next/4,rb_partial_map/4,rb_previous/4,rb_size/2,rb_update/4,rb_update/5,rb_visit/2]).
 auto(readutil,[read_file_to_codes/3,read_file_to_string/3,read_file_to_terms/3,read_line_to_codes/2,read_line_to_codes/3,read_line_to_string/2,read_stream_to_codes/2,read_stream_to_codes/3]).

@@ -65,12 +65,13 @@ B(b_nunify)
 }
 #define TT(n, e) B(n) { Word v = ARG(0); return e; }
 TT(t_var, is_var(v)) TT(t_nonvar, !is_var(v)) TT(t_atom, is_atom(v)) TT(t_integer, is_int(v)) TT(t_atomic, is_atomic(v)) TT(t_compound, is_cmp(v))
-TT(t_number, is_num(v)) TT(t_callable, is_callable(v)) TT(t_float, is_flt(v)) TT(t_ground, ground(v)) TT(t_list, list_len(v) >= 0)
+TT(t_number, is_num(v)) TT(t_callable, is_callable(v)) TT(t_float, is_flt(v)) TT(t_rational, is_int(v) || is_rat(v)) TT(t_ground, ground(v)) TT(t_list, list_len(v) >= 0)
 #define CP(n, e) B(n) { int c = compare(A[0], A[1]); return e; }
 CP(c_eq, !c) CP(c_ne, c) CP(c_lt, c < 0) CP(c_gt, c > 0) CP(c_le, c <= 0) CP(c_ge, c >= 0)
 #define NC(n, e) B(n) { Word a = eval(A[0]), b = eval(A[1]); int c = num_cmp(a, b); return e; }
 NC(n_eq, TESTC(c, ==)) NC(n_ne, TESTC(c, !=)) NC(n_lt, TESTC(c, <)) NC(n_gt, TESTC(c, >)) NC(n_le, TESTC(c, <=)) NC(n_ge, TESTC(c, >=))
 B(b_root) { Word r, w = int_root(ARG(0), ARG(1), &r); return RET(2, w) && RET(3, r); }
+B(b_rational3) { Word a = ARG(0), n = a, d = MKINT(1); if (is_rat(a)) rat_parts(a, &n, &d); else if (!is_int(a)) return false; return RET(1, n) && RET(2, d); }
 B(b_is) { return RET(0, eval(A[1])); }
 B(b_compare)
 {
@@ -392,7 +393,7 @@ static bool prot(Pred *p) { return (p->builtin && p->kind != P_DYN) || is_contro
 /* library predicate is defined by user: system code keeps the old one */
 static void user_owns(Pred *p)
 {
-    Pred *q = malloc(sizeof *q); *q = *p; q->builtin = true; q->index = NULL; q->alive = NULL; q->look = p->look = NULL; for (Clause *c = q->first; c; c = c->next) c->idx = false;
+    Pred *q = malloc(sizeof *q); *q = *p; q->builtin = true; q->index[0] = q->index[1] = NULL; q->alive = NULL; q->look = p->look = NULL; for (Clause *c = q->first; c; c = c->next) c->idx[0] = c->idx[1] = false;
     for (Clause *c = q->first; c; c = c->next) c->pred = q;
     p->lib = q; p->meta = NULL;
     for (size_t i = 0; i < nfunctors; i++) { Pred *s = functors[i].pred; if (s && s->base == p && is_sysmod(s->mod)) s->base = q; }
@@ -401,7 +402,7 @@ static void user_owns(Pred *p)
 	if (s == p) s = q;
 	for (Clause *c = s->first; c; c = c->next) for (int j = 0; j < c->ncode; j++) if (c->code[j] == (Word)p) c->code[j] = (Word)q;
     }
-    p->first = p->last = NULL; p->nclauses = p->nvar = 0; p->alive = NULL; p->index = NULL; p->file = 0; p->kind = P_UNDEF; p->defined = false; p->c = NULL; p->nd = NULL;
+    p->first = p->last = NULL; p->nclauses = p->nvar[0] = p->nvar[1] = p->dmin = 0; p->alive = NULL; p->index[0] = p->index[1] = NULL; p->file = 0; p->kind = P_UNDEF; p->defined = false; p->c = NULL; p->nd = NULL;
 }
 static Pred *head_pred(Word h, Word mod, const char *act)
 {
@@ -469,7 +470,7 @@ static int b_clause(Word *A, Word *st)
     Word bd = ARG(1); if (!is_var(bd) && !is_callable(bd)) type_err("callable", bd);
     Pred *p = target(mpred(m, fun_of(h)));
     if (p->kind != P_DYN) { if (p->kind == P_UNDEF) return 0; perm_err("access", "private_procedure", pi_of(p->fun)); }
-    Word key = 0; if (p->arity) { Word a = deref(args_of(h)[0]); key = TAG(a) == REF ? 0 : TAG(a) == BOX ? 1 : is_cmp(a) ? fun_of(a) : a; }
+    Word key = 0; if (p->arity) { Word a = deref(args_of(h)[0]); key = TAG(a) == REF ? 0 : TAG(a) == BOX ? 1 : is_cmp(a) ? fun_of(a) : a; DEEPEN(p, key, a); }
     uint64_t gen = M.B->gen; Clause *c;
     if (!*st) { if (p->ndead > p->dlimit) sweep(p, M.B->prev); gen = M.B->gen = M.gen; c = start_dyn(p, key, gen); } else c = (Clause *)*st;
     while (c) {
@@ -649,6 +650,8 @@ B(b_ffloat)	/* '$ffloat'(X, Digits, Kind, Atom) */
     Word x = ARG(0); int d = get_int(A[1]); char f[8], *s; const char *k = ANAME(ARG(2));
     if (*k == 'f' && is_int(x)) {	/* exact */
 	Buf b = { 0 }; num_str(&b, x); if (d) { bputs(&b, "."); while (d--) bputs(&b, "0"); } Word r = atom_n(b.s, b.n); free(b.s); return RET(3, r); }
+    if (*k == 'f' && is_rat(x)) { Buf b = { 0 }; rat_fix(&b, x, d); Word r = atom_n(b.s, b.n); free(b.s); return RET(3, r); }
+    if (!is_flt(x)) x = mkflt(num_d(x));
     snprintf(f, 8, "%%.*%c", *k); int n = snprintf(NULL, 0, f, d, fval(x)); s = malloc(n + 1); snprintf(s, n + 1, f, d, fval(x)); Word r = atom_n(s, n); free(s); return RET(3, r);
 }
 B(b_fillpad)	/* '$fillpad'(FillPoints, Pad): insert pad characters to current capture */
@@ -703,7 +706,7 @@ B(b_tty) { return streams[0].tty; }
 void init_builtins(void)
 {
     static const struct { const char *n; int a; CFun f; } d[] = {
-	{"=",2,b_unify},{"unify_with_occurs_check",2,b_unify_oc},{"\\=",2,b_nunify},{"var",1,t_var},{"nonvar",1,t_nonvar},{"atom",1,t_atom},
+	{"=",2,b_unify},{"unify_with_occurs_check",2,b_unify_oc},{"\\=",2,b_nunify},{"var",1,t_var},{"nonvar",1,t_nonvar},{"rational",1,t_rational},{"rational",3,b_rational3},{"atom",1,t_atom},
 	{"integer",1,t_integer},{"atomic",1,t_atomic},{"compound",1,t_compound},{"number",1,t_number},{"callable",1,t_callable},{"float",1,t_float},
 	{"ground",1,t_ground},{"is_list",1,t_list},{"==",2,c_eq},{"\\==",2,c_ne},{"@<",2,c_lt},{"@>",2,c_gt},{"@=<",2,c_le},{"@>=",2,c_ge},
 	{"=:=",2,n_eq},{"=\\=",2,n_ne},{"<",2,n_lt},{">",2,n_gt},{"=<",2,n_le},{">=",2,n_ge},{"is",2,b_is},{"nth_integer_root_and_remainder",4,b_root},{"compare",3,b_compare},

@@ -31,7 +31,8 @@ enum { REF, STR, LST, ATM, INT, BOX, MRK, HDR };
 #define AIDX(w)   ((w) >> 3)
 
 /* header: index<<32 | size<<8 | kind<<3 | HDR */
-enum { K_FUN, K_FLT, K_BIGP, K_BIGN, K_STG };	/* string: first word is number of bytes, then UTF-8 filled with 0 */
+enum { K_FUN, K_FLT, K_BIGP, K_BIGN, K_STG, K_RAT };	/* string: first word is number of bytes, then UTF-8 filled with 0.
+   rational: first word is sign<<63 | size of numerator, then numerator and denominator. always reduced, denominator > 1 */
 #define MKHDR(i, n, k) (((Word)(i) << 32) | ((Word)(n) << 8) | ((Word)(k) << 3) | HDR)
 #define HSIZE(h) ((unsigned)(((h) >> 8) & 0xffffff))
 #define HKIND(h) ((unsigned)(((h) >> 3) & 31))
@@ -52,15 +53,19 @@ extern size_t natoms, nfunctors;
 
 /* ---- code ---- */
 typedef struct Clause {
-    struct Clause *next, *prev;
-    struct Clause *knext, *kprev;	/* clauses of same key, when idx is true */
-    Word key;			/* first argument, 0 = variable, 1 = float or big integer */
-    uint64_t born, died;
+    struct { struct Clause *next, *prev; } k[2];	/* clauses of same key, when idx is true */
+    struct Clause *prev;
+    struct Clause *dnext;	/* list of erased clauses which are still linked */
     Pred *pred;
     struct Record *src;		/* source term of dynamic clause */
     int ref;			/* number of clause reference, 0 = none */
-    struct Clause *dnext;	/* list of erased clauses which are still linked */
-    int ncode; bool idx, guard;	/* guard: begins with tests, see pure() of compile.c */
+    int ncode;
+    /* used at every call: near the code */
+    uint64_t born, died;
+    Word key[2];		/* [0] first argument: 0 = variable, 1 = float or big integer, functor of compound term.
+				   [1] deep key: hash of ground compound term. 0 = has variable, DK_NONE = not compound */
+    struct Clause *next;
+    bool idx[2], guard;		/* guard: begins with tests, see pure() of compile.c */
     Word code[];
 } Clause;
 
@@ -81,12 +86,12 @@ struct Pred {
     Look *look;			/* cache of static predicate */
     Clause *alive;		/* hint for first_alive */
     Clause *dead; int ndead, dlimit;
-    int nvar;			/* number of clauses whose key is 0 */
+    int nvar[2], dmin;		/* number of clauses whose key is 0. dmin: make deep index when there are so many clauses */
     Word mod;			/* module, 0 = user or system */
     Pred *base;			/* predicate of module: the one of same name in user */
     Pred *lib;			/* original library predicate which user replaced */
     char *meta;			/* meta_predicate, one character for one argument */
-    struct Index *index;	/* hash table of keys. only when nvar = 0 */
+    struct Index *index[2];	/* hash tables of key[0] and key[1]. only when nvar = 0 */
 };
 
 typedef struct Record { size_t n; Word root; int nvars; Word w[]; } Record;
@@ -188,7 +193,7 @@ extern int npend; void add_pend(Word g); Word pend_goal(int i);
 Word mkstr(Word fun, ...);
 Word mkint(Int i);
 Word mkflt(double d);
-Word mkbig(mpz_t z);
+Word mkbig(mpz_t z); Word mkrat(mpq_t q);	/* q is reduced */
 Word mkstg(const char *s, size_t n);
 #define SLEN(w) (PTR(w)[1])
 #define SPTR(w) ((char *)(PTR(w) + 2))
@@ -207,6 +212,7 @@ bool ground(Word t);
 Int list_len(Word l);		/* -1 partial, -2 not list */
 static inline bool is_flt(Word w) { return TAG(w) == BOX && HKIND(*PTR(w)) == K_FLT; }
 static inline bool is_big(Word w) { return TAG(w) == BOX && (HKIND(*PTR(w)) == K_BIGP || HKIND(*PTR(w)) == K_BIGN); }
+static inline bool is_rat(Word w) { return TAG(w) == BOX && HKIND(*PTR(w)) == K_RAT; }
 static inline bool is_int(Word w) { return TAG(w) == INT || is_big(w); }
 static inline bool is_num(Word w) { return TAG(w) == INT || (TAG(w) == BOX && HKIND(*PTR(w)) != K_STG); }
 static inline bool is_var(Word w) { return TAG(w) == REF; }
@@ -249,6 +255,7 @@ Word eval(Word t);
 Word ar2(int op, Word a, Word b);
 Word ar1(int op, Word a);
 int  num_cmp(Word a, Word b);
+double num_d(Word w); void rat_parts(Word w, Word *n, Word *d); void rat_fix(Buf *b, Word w, int digits); Word parse_rat(const char *s, size_t n);
 #define TESTC(c, op) ((c) == 2 ? (0 op 1) && (1 op 0) : (c) op 0)	/* result of num_cmp. nan: only =\= is true */
 Word int_root(Word n, Word i, Word *rem);
 int  arith_op(Word name, int arity);	/* -1 = none */
@@ -310,18 +317,34 @@ void link_clause(Pred *p, Clause *c, bool end);
 void erase_all(Pred *p);
 void sweep(Pred *p, Choice *b);
 Clause *first_alive(Pred *p);
-bool make_index(Pred *p);
+bool make_index(Pred *p, int v);
 Clause *index_first(Pred *p, Word key);
+Word deep_key(Word t);
 #define MINIDX 8
-#define MATCH(c, k) (!(c)->key || !(k) || (c)->key == (k))
+/* key of call is deep when its tag is MRK */
+#define DK_NONE ((Word)INT)
+#define LV(k) (TAG(k) == MRK)
+#define MATCH(c, k) (!(c)->key[LV(k)] || !(k) || (c)->key[LV(k)] == (k))
+/* k: key[0] of call, a: first argument */
+#define DEEPEN(p, k, a) do { if ((p)->nclauses >= MINIDX && TAG(k) == HDR && ((p)->index[1] || (!(p)->index[0] && !(p)->nvar[0] && make_index(p, 0) && (p)->index[1]))) { Word d_ = deep_key(a); if (d_) k = d_; } } while (0)
 static inline Clause *kfirst(Pred *p, Word k)
-{ return k && p->nclauses >= MINIDX && !p->nvar && (p->index || make_index(p)) ? index_first(p, k) : p->first; }
-static inline Clause *knext(Clause *c, Word k) { return c->idx && c->key == k ? c->knext : c->next; }
+{ return k && (LV(k) || (p->nclauses >= MINIDX && !p->nvar[0] && (p->index[0] || make_index(p, 0)))) ? index_first(p, k) : p->first; }
+static inline Clause *knext(Clause *c, Word k) { int v = LV(k); return c->idx[v] && c->key[v] == k ? c->k[v].next : c->next; }
 static inline Clause *skip_static(Clause *c, Word k) { while (c && !MATCH(c, k)) c = c->next; return c; }
+static inline Clause *next_static(Clause *c, Word k) { int v = LV(k); return c->idx[v] && c->key[v] == k ? c->k[v].next : skip_static(c->next, k); }
 static inline Clause *skip_dyn(Clause *c, Word k, uint64_t g)
 { while (c && !(MATCH(c, k) && c->born <= g && c->died > g)) c = knext(c, k); return c; }
 static inline Clause *start_dyn(Pred *p, Word k, uint64_t g)
 { Clause *c = kfirst(p, k); return skip_dyn(c == p->first && p->ndead ? first_alive(p) : c, k, g); }
+/* called by run() only when there are many clauses, so that its usual path has no test for deep keys. next one is put in ix_n */
+Clause *ix_first(Pred *p, Word a, Word k, uint64_t gen);
+Clause *ix_next(Pred *p, Clause *c, Word a, Word k, uint64_t gen);
+Clause *look_miss(Pred *p, Word a, Word k, Look *s);
+extern Clause *ix_n;
+#define MATCH0(c, k) (!(c)->key[0] || !(k) || (c)->key[0] == (k))
+static inline Clause *skip0(Clause *c, Word k) { while (c && !MATCH0(c, k)) c = c->next; return c; }
+static inline Clause *dskip0(Clause *c, Word k, uint64_t g)
+{ while (c && !(MATCH0(c, k) && c->born <= g && c->died > g)) c = c->idx[0] && c->key[0] == k ? c->k[0].next : c->next; return c; }
 /* gc.c */
 #ifndef GCMIN
 #define GCMIN ((size_t)1 << 20)	/* words allocated between gc */

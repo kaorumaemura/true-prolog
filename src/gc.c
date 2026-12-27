@@ -63,7 +63,7 @@ static void use_code(void *a)	/* address in a clause or of a clause */
     while (n) for (c = st[--n]; c && c->died != ~0UL; c = c->next) {
 	size_t i = 0, j = ndead; while (i < j) { size_t m = (i + j) / 2; if (dead[m].c < c) i = m + 1; else j = m; }
 	if (i == ndead || dead[i].c != c || dead[i].live) break;
-	dead[i].live = true; if (c->idx && c->knext) PUSH(st, n, cap, c->knext);
+	dead[i].live = true; for (int v = 0; v < 2; v++) if (c->idx[v] && c->k[v].next) PUSH(st, n, cap, c->k[v].next);
     }
 }
 

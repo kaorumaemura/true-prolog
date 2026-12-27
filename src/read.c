@@ -95,6 +95,10 @@ dec:
 	}
 	sungetc(s, d); add(T_NUM, parse_num(b.s, b.n, 10)); return true;
     }
+    if (d == 'r' && !fl_iso && hexv(speekc(s)) < 10) {	/* 1r3 */
+	bputc(&b, 'r'); digits(s, 10, &b); Word w = parse_rat(b.s, b.n); if (!w) { serr = "illegal_number"; return false; }
+	add(T_NUM, w); return true;
+    }
     if ((d == 'e' || d == 'E') && !fl_iso) {	/* 1e10 */
 	int x = sgetc(s), y = speekc(s);
 	if ((x >= '0' && x <= '9') || ((x == '+' || x == '-') && y >= '0' && y <= '9')) {

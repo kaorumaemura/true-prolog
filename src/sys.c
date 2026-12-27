@@ -25,7 +25,7 @@ B(b_cwd) { char s[4097]; return getcwd(s, 4096) && RET(0, atom_s(strcat(s, s[1] 
 B(b_chdir) { return io(chdir(str(A[0])), "chdir", "directory", ARG(0)); }
 B(b_access) { return !access(str(A[0]), num(A[1])); }
 B(b_pid) { return RET(0, MKINT(getpid())); }
-B(b_sleep) { Word w = eval(A[0]); double d = is_flt(w) ? fval(w) : (double)IVAL(w); if (d > 0) { struct timespec t = { (time_t)d, (long)((d - (time_t)d) * 1e9) }; fflush(NULL); nanosleep(&t, NULL); } return true; }
+B(b_sleep) { Word w = eval(A[0]); double d = num_d(w); if (d > 0) { struct timespec t = { (time_t)d, (long)((d - (time_t)d) * 1e9) }; fflush(NULL); nanosleep(&t, NULL); } return true; }
 B(b_shell) { char *c = str(A[0]); fflush(NULL); int r = system(c); return RET(1, MKINT(WIFEXITED(r) ? WEXITSTATUS(r) : 128 + WTERMSIG(r))); }
 B(b_setenv) { char *a = str(A[0]); setenv(a, str(A[1]), 1); return true; }
 B(b_unsetenv) { unsetenv(str(A[0])); return true; }

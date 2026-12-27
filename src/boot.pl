@@ -60,7 +60,7 @@ is_of_type(T,X) :- '$type_ok'(T,X), !.
 '$type_ok'(nonvar,X) :- nonvar(X).
 '$type_ok'(number,X) :- number(X).
 '$type_ok'(float,X) :- float(X).
-'$type_ok'(rational,X) :- integer(X).
+'$type_ok'(rational,X) :- rational(X).
 '$type_ok'(compound,X) :- compound(X).
 '$type_ok'(constant,X) :- atomic(X).
 '$type_ok'(symbol,X) :- atom(X).
@@ -631,6 +631,8 @@ current_op(P,T,N) :- ( var(P) -> true ; integer(P), P >= 0, P =< 1200 -> true ; 
     ( var(N) -> true ; atom(N) -> true ; '$type_error'(atom,N) ), '$ops'(L), member(op(P,T,N),L).
 current_prolog_flag(F,V) :- ( var(F) -> true ; atom(F) -> true ; '$type_error'(atom,F) ), '$flagv'(F,V).
 '$flagv'(bounded,false).
+'$flagv'(prefer_rationals,false).
+'$flagv'(rational_syntax,compatibility).
 '$flagv'(max_arity,65535).
 '$flagv'(integer_rounding_function,toward_zero).
 '$flagv'(max_tagged_integer,V) :- V is max_tagged_integer.
@@ -791,7 +793,7 @@ format(F,A) :- ( is_list(A) -> L = A ; L = [A] ), '$codes'(F,C), '$cap_on'(1), (
 '$dir'(0'i,_,[_|A],A,_,P,P,L,L) :- !.
 '$dir'(0'e,N,[X|A],A,_,P,P,L,L) :- !, '$def'(N,6,D), Y is float(X), '$ffloat'(Y,D,e,T), write(T).
 '$dir'(0'f,N,[X|A],A,_,P,P,L,L) :- !, '$def'(N,6,D), Y is X, '$ffloat'(Y,D,f,T), write(T).
-'$dir'(0'g,_,[X|A],A,_,P,P,L,L) :- !, Y is float(X), '$ffloat'(Y,6,g,T), write(T).
+'$dir'(0'g,N,[X|A],A,_,P,P,L,L) :- !, '$def'(N,6,D), Y is float(X), '$ffloat'(Y,D,g,T), write(T).
 '$dir'(0't,N,A,A,_,P,[C-Pos|P],L,L) :- !, '$def'(N,32,C), '$pos'(Pos).
 '$dir'(0'|,N,A,A,_,P,[],_,L1) :- !, '$pos'(Pos), '$def'(N,Pos,To), '$column'(P,To,L1).
 '$dir'(0'+,N,A,A,_,P,[],L,L1) :- !, '$def'(N,8,K), To is L+K, '$column'(P,To,L1).
@@ -874,7 +876,7 @@ ensure_loaded(F0) :- '$strip_module'(F0,user,M,F), ( '$known_lib'(F) -> true ; '
 use_module(F0) :- '$strip_module'(F0,user,M,F), '$use_file'(F,M,all).
 use_module(F0,I) :- '$strip_module'(F0,user,M,F), '$use_file'(F,M,I).
 reexport(F0) :- reexport(F0,all).
-reexport(F0,I) :- '$strip_module'(F0,user,M,F), '$use_file'(F,M,I), '$file'(F,P), '$loaded'(P,Mod), '$mod_file'(Mod,_,Ex0), '$exported'(I,Ex0,Ex1), retract('$mod_file'(M,Q,Ex)), append(Ex,Ex1,Ex2), assertz('$mod_file'(M,Q,Ex2)).
+reexport(F0,I) :- '$strip_module'(F0,user,M,F), '$use_file'(F,M,I), '$file'(F,P), '$loaded'(P,Mod), '$mod_file'(Mod,_,Ex0), '$exported'(I,Ex0,Ex1), '$mod_file'(M,Q,Ex), !, retractall('$mod_file'(M,_,_)), append(Ex,Ex1,Ex2), assertz('$mod_file'(M,Q,Ex2)).
 '$exported'(all,L,L).
 '$exported'(except(X),L,R) :- subtract(L,X,R).
 '$exported'([],_,[]).

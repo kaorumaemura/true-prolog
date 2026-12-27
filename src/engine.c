@@ -239,21 +239,19 @@ enter:
 	    Look *s = pr->look; if (!s) s = pr->look = calloc(LOOKS, sizeof(Look));
 	    s += (key >> 3 ^ key >> 32) & (LOOKS - 1);
 	    if (s->key == key) { c = s->c; n = s->n; }
-	    else {
-		c = skip_static(kfirst(pr, key), key); n = !c ? NULL : c->idx && c->key == key ? c->knext : skip_static(c->next, key);
-		s->key = key; s->c = c; s->n = n;
-	    }
+	    else { c = look_miss(pr, X[0], key, s); n = ix_n; }
 	    if (!c) goto fail;
 	    goto try;
 	}
-	c = skip_static(kfirst(pr, key), key); if (!c) goto fail;
-	n = c->idx && c->key == key ? c->knext : skip_static(c->next, key); gen = 0;
+	c = skip0(pr->first, key); if (!c) goto fail;	/* few clauses or no key */
+	n = skip0(c->next, key); gen = 0;
 	goto try;
     case P_DYN:
 	if (__builtin_expect(pr->ndead > pr->dlimit, 0)) sweep(pr, M.B);
 	key = pr->arity ? keyof(X[0]) : 0; gen = M.gen;
-	c = start_dyn(pr, key, gen); if (!c) goto fail;
-	n = skip_dyn(knext(c, key), key, gen);
+	if (key && pr->nclauses >= MINIDX) { c = ix_first(pr, X[0], key, gen); if (!c) goto fail; n = ix_n; goto try; }
+	c = dskip0(pr->ndead ? first_alive(pr) : pr->first, key, gen); if (!c) goto fail;
+	n = dskip0(c->next, key, gen);
     try:
 	if (n) { if (c->guard) { gn = n; gpr = pr; ggen = gen; } else PUSHTRY(n, pr, gen); }
 	P = c->code; NEXT;
@@ -411,7 +409,7 @@ POPCATCH: { Choice *o = (Choice *)(M.cstack + IVAL(E[EH])), *b = (Choice *)((cha
 fail:
     if (__builtin_expect(npend, 0)) { gn = NULL; M.nwk = 0; M.H = H; X[0] = wake_list(); H = M.H; CP = fail_code; pr = p_wakeup; goto enter; }
     if (gn) {	/* only tests were done: go to next clause directly */
-	c = gn; gn = NULL; pr = gpr; gen = ggen; key = pr->arity ? keyof(X[0]) : 0; n = pr->kind == P_DYN ? skip_dyn(knext(c, key), key, gen) : c->idx && c->key == key ? c->knext : skip_static(c->next, key);
+	c = gn; gn = NULL; pr = gpr; gen = ggen; key = pr->arity ? keyof(X[0]) : 0; n = c->idx[0] ? ix_next(pr, c, X[0], key, gen) : pr->kind == P_DYN ? dskip0(c->next, key, gen) : skip0(c->next, key);
 	goto try;
     }
     {
@@ -422,7 +420,7 @@ fail:
     case C_CLAUSE: {
 	int k = b->n; pr = b->pred; for (int i = 0; i < k; i++) X[i] = b->a[i];
 	key = k ? keyof(X[0]) : 0; c = b->alt; M.B0 = b->prev;
-	n = pr->kind == P_DYN ? skip_dyn(knext(c, key), key, b->gen) : c->idx && c->key == key ? c->knext : skip_static(c->next, key);
+	n = c->idx[0] ? ix_next(pr, c, X[0], key, b->gen) : pr->kind == P_DYN ? dskip0(c->next, key, b->gen) : skip0(c->next, key);
 	if (n) { b->alt = n; M.HB = H; } else { M.B = b->prev; M.HB = M.B->h; }
 	P = c->code; NEXT; }
     case C_CODE: P = b->alt; M.B0 = (Choice *)b->pred; M.B = b->prev; M.HB = M.B->h; NEXT;

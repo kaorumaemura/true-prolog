@@ -8,3 +8,5 @@
 subset(1,2).
 :- subset(X,Y), print(X-Y), nl.
 :- set_prolog_flag(unknown,fail), ( nofoo -> true ; write(f) ), nl, ( list_to_assoc([],A) -> print(A) ; write(ng) ), nl.
+:- use_module(modlib_r).
+:- own(X), pairs_keys([a-1,b-2],K), last([1,2],L), print(X-K-L), nl.
