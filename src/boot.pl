@@ -140,6 +140,7 @@ atomic_list_concat(L,S,R) :- S \== '', '$split_sep'(R,S,L0), L = L0.
 '$cat_sep'([X|T],S,[X,S|R]) :- '$cat_sep'(T,S,R).
 '$split_sep'(A,S,L) :- ( sub_atom(A,B,_,E,S) -> sub_atom(A,0,B,_,X), sub_atom(A,_,E,0,Y), L = [X|T], '$split_sep'(Y,S,T) ; L = [A] ).
 term_variables(T,V,E) :- term_variables(T,V0), append(V0,E,V).
+subsumes_term(G,S) :- \+ \+ ( term_variables(S,V1), unify_with_occurs_check(G,S), term_variables(V1,V2), V1 == V2 ).
 numbervars(T,S,E) :- term_variables(T,V), '$nv'(V,S,E).
 '$nv'([],E,E).
 '$nv'(['$VAR'(N)|T],N,E) :- N1 is N+1, '$nv'(T,N1,E).
@@ -307,20 +308,41 @@ current_prolog_flag(F,V) :- ( var(F) -> true ; atom(F) -> true ; '$type_error'(a
 '$flagv'(integer_rounding_function,toward_zero).
 '$flagv'(max_tagged_integer,V) :- V is max_tagged_integer.
 '$flagv'(min_tagged_integer,V) :- V is min_tagged_integer.
-'$flagv'(char_conversion,off).
+'$flagv'(char_conversion,V) :- '$flag'(4,N), '$nth'(N,[off,on],V).
 '$flagv'(debug,off).
+'$flagv'(iso,V) :- '$flag'(3,N), '$nth'(N,[false,true],V).
 '$flagv'(double_quotes,V) :- '$flag'(0,N), '$nth'(N,[codes,chars,atom],V).
 '$flagv'(unknown,V) :- '$flag'(1,N), '$nth'(N,[error,fail],V).
 set_prolog_flag(F,V) :- ( ( var(F) ; var(V) ) -> '$inst_error' ; atom(F) -> true ; '$type_error'(atom,F) ), '$setflag'(F,V).
 '$setflag'(double_quotes,V) :- !, ( nth0(N,[codes,chars,atom],V) -> '$flag'(0,N) ; '$dom_error'(flag_value,double_quotes+V) ).
 '$setflag'(unknown,V) :- !, ( nth0(N,[error,fail],V) -> '$flag'(1,N) ; '$dom_error'(flag_value,unknown+V) ).
-'$setflag'(F,V) :- ( '$flagv'(F,_) -> ( memberchk(F,[debug,char_conversion]) -> true ; throw(error(permission_error(modify,flag,F),_)) ) ; V = V, '$dom_error'(prolog_flag,F) ).
+'$setflag'(char_conversion,V) :- !, ( nth0(N,[off,on],V) -> '$flag'(4,N) ; '$dom_error'(flag_value,char_conversion+V) ).
+'$setflag'(iso,V) :- !, ( nth0(N,[false,true],V) -> '$flag'(3,N) ; '$dom_error'(flag_value,iso+V) ).
+'$setflag'(F,V) :- ( '$flagv'(F,_) -> ( F == debug -> ( memberchk(V,[on,off]) -> true ; '$dom_error'(flag_value,F+V) ) ; throw(error(permission_error(modify,flag,F),_)) ) ; V = V, '$dom_error'(prolog_flag,F) ).
 
 % ---- input output
 open(F,M,S) :- open(F,M,S,[]).
-open(F,M,S,O) :- ( ( var(F) ; var(M) ) -> '$inst_error' ; true ), ( var(S) -> true ; throw(error(uninstantiation_error(S),_)) ),
-    ( memberchk(alias(A),O) -> true ; A = [] ), '$open'(F,M,S,A).
-close(S,_) :- close(S).
+open(F,M,S,O) :- ( ( var(F) ; var(M) ) -> '$inst_error' ; true ), '$opt_list'(O),
+    ( atom(M) -> true ; '$type_error'(atom,M) ), ( var(S) -> true ; throw(error(uninstantiation_error(S),_)) ),
+    ( atom(F) -> true ; '$dom_error'(source_sink,F) ), ( memberchk(M,[read,write,append]) -> true ; '$dom_error'(io_mode,M) ),
+    '$oopts'(O,[],A,0,B), '$open'(F,M,S,A,B).
+'$opt_list'(O) :- ( '$partial'(O) -> ( is_list(O) -> true ; '$inst_error' ) ; '$type_error'(list,O) ).
+'$oopts'([],A,A,B,B).
+'$oopts'([H|T],A0,A,B0,B) :- ( var(H) -> '$inst_error' ; '$oopt'(H,A0,A1,B0,B1) -> true ; '$dom_error'(stream_option,H) ), '$oopts'(T,A1,A,B1,B).
+'$oopt'(alias(X),_,X,B,B) :- '$must'(atom,X).
+'$oopt'(type(X),A,A,B0,B) :- '$optv'(X,[text,binary],N), B is B0 /\ \ 1 \/ N.
+'$oopt'(reposition(X),A,A,B0,B) :- '$optv'(X,[false,true],N), B is B0 /\ \ 2 \/ N*2.
+'$oopt'(eof_action(X),A,A,B0,B) :- '$optv'(X,[eof_code,error,reset],N), B is B0 /\ 3 \/ N*4.
+'$oopt'(encoding(_),A,A,B,B).
+'$oopt'(bom(_),A,A,B,B).
+'$oopt'(create(_),A,A,B,B).
+'$optv'(X,L,N) :- ( var(X) -> '$inst_error' ; nth0(N,L,X) -> true ).
+close(S,O) :- '$opt_list'(O), '$copts'(O), close(S).
+'$copts'([]).
+'$copts'([H|T]) :- ( var(H) -> '$inst_error' ; H = force(X), ( var(X) -> '$inst_error' ; ( X == true ; X == false ) ) -> true ; '$dom_error'(close_option,H) ), '$copts'(T).
+stream_property(S,P) :- ( var(S) -> true ; S = '$stream'(_) -> true ; '$dom_error'(stream,S) ),
+    ( var(P) -> true ; atom(P), memberchk(P,[input,output]) -> true ; compound(P), functor(P,N,1), memberchk(N,[mode,alias,file_name,type,reposition,eof_action,end_of_stream,position]) -> true ; '$dom_error'(stream_property,P) ),
+    ( var(S) -> '$streams'(L), member(S,L) ; true ), '$sprops'(S,Ps), member(P,Ps).
 flush_output :- current_output(S), flush_output(S).
 write(S,T) :- '$write'(S,T,4,1200).
 writeq(S,T) :- '$write'(S,T,5,1200).
@@ -348,24 +370,35 @@ put_char(C) :- ( var(C) -> '$inst_error' ; atom(C) -> '$put'(C) ; '$type_error'(
 put_char(S,C) :- ( var(C) -> '$inst_error' ; atom(C) -> '$put'(S,C) ; '$type_error'(character,C) ).
 put_code(C) :- '$must'(integer,C), '$put'(C).
 put_code(S,C) :- '$must'(integer,C), '$put'(S,C).
-put_byte(C) :- '$must'(integer,C), '$put'(C).
+put_byte(C) :- put_byte([],C).
+put_byte(S,C) :- ( var(S) -> '$inst_error' ; var(C) -> '$inst_error' ; integer(C), C >= 0, C =< 255 -> '$put_byte'(S,C) ; '$type_error'(byte,C) ).
 tab(N) :- '$tab'([],N).
 tab(S,N) :- '$tab'(S,N).
-get_code(C) :- '$getc'([],C,0).
-get_code(S,C) :- '$getc'(S,C,0).
-peek_code(C) :- '$getc'([],C,1).
-peek_code(S,C) :- '$getc'(S,C,1).
-get_char(C) :- '$getc'([],X,0), '$c2c'(X,C).
-get_char(S,C) :- '$getc'(S,X,0), '$c2c'(X,C).
-peek_char(C) :- '$getc'([],X,1), '$c2c'(X,C).
-peek_char(S,C) :- '$getc'(S,X,1), '$c2c'(X,C).
-get_byte(C) :- '$getc'([],C,0).
-get_byte(S,C) :- '$getc'(S,C,0).
-peek_byte(C) :- '$getc'([],C,1).
+get_code(C) :- '$in_code'(C), '$getc'([],C,0,0).
+get_code(S,C) :- '$in_s'(S), '$in_code'(C), '$getc'(S,C,0,0).
+peek_code(C) :- '$in_code'(C), '$getc'([],C,1,0).
+peek_code(S,C) :- '$in_s'(S), '$in_code'(C), '$getc'(S,C,1,0).
+get_char(C) :- '$in_char'(C), '$getc'([],X,0,0), '$c2c'(X,C).
+get_char(S,C) :- '$in_s'(S), '$in_char'(C), '$getc'(S,X,0,0), '$c2c'(X,C).
+peek_char(C) :- '$in_char'(C), '$getc'([],X,1,0), '$c2c'(X,C).
+peek_char(S,C) :- '$in_s'(S), '$in_char'(C), '$getc'(S,X,1,0), '$c2c'(X,C).
+get_byte(C) :- '$in_byte'(C), '$getc'([],C,0,1).
+get_byte(S,C) :- '$in_s'(S), '$in_byte'(C), '$getc'(S,C,0,1).
+peek_byte(C) :- '$in_byte'(C), '$getc'([],C,1,1).
+peek_byte(S,C) :- '$in_s'(S), '$in_byte'(C), '$getc'(S,C,1,1).
+'$in_s'(S) :- ( var(S) -> '$inst_error' ; true ).
+'$in_code'(C) :- ( var(C) -> true ; integer(C) -> ( C >= -1, C =< 0x10ffff -> true ; throw(error(representation_error(in_character_code),_)) ) ; '$type_error'(integer,C) ).
+'$in_char'(C) :- ( var(C) -> true ; C == end_of_file -> true ; atom(C), atom_length(C,1) -> true ; '$type_error'(in_character,C) ).
+'$in_byte'(C) :- ( var(C) -> true ; integer(C), C >= -1, C =< 255 -> true ; '$type_error'(in_byte,C) ).
 '$c2c'(-1,C) :- !, C = end_of_file.
 '$c2c'(X,C) :- char_code(C,X).
-at_end_of_stream :- '$getc'([],-1,1).
-at_end_of_stream(S) :- '$getc'(S,-1,1).
+is_stream(S) :- nonvar(S), S = '$stream'(_), catch('$sprops'(S,_),_,fail).
+at_end_of_stream :- current_input(S), at_end_of_stream(S).
+at_end_of_stream(S) :- '$in_s'(S), ( atom(S) -> stream_property(S1,alias(S)) ; S1 = S ), stream_property(S1,end_of_stream(E)), !, ( E == at ; E == past ), !.
+at_end_of_stream(S) :- set_input(S), fail.
+char_conversion(A,B) :- '$must_char'(A), '$must_char'(B), '$char_conv'(A,B).
+'$must_char'(A) :- ( var(A) -> '$inst_error' ; atom(A), atom_length(A,1) -> true ; throw(error(representation_error(character),_)) ).
+current_char_conversion(A,B) :- ( nonvar(A) -> '$must_char'(A), '$get_conv'(A,B) ; between(0,255,X), char_code(A,X), '$get_conv'(A,B0), B = B0 ).
 read(T) :- '$read'([],T0,_,_,_,_), T = T0.
 read(S,T) :- '$read'(S,T0,_,_,_,_), T = T0.
 read_term(T,O) :- read_term([],T,O).
@@ -469,6 +502,7 @@ consult(F) :- '$file'(F,P), open(P,read,S), '$cur_load'(Old), '$load_id'(_), nb_
 [H|T] :- consult([H|T]).
 ensure_loaded(F) :- consult(F).
 use_module(_).
+include(F) :- '$file'(F,P), open(P,read,S), ( catch('$load'(S,P),E,true) -> true ; true ), close(S), ( nonvar(E) -> throw(E) ; true ).
 use_module(_,_).
 '$file'(user,'/dev/stdin') :- !.
 '$file'(F,P) :- ( F = library(_) -> '$dom_error'(source_sink,F) ; atom(F) -> true ; '$type_error'(atom,F) ), member(E,['','.pl','.pro','.prolog']), atom_concat(F,E,P), '$isfile'(P), !.
@@ -522,7 +556,7 @@ time(G) :- '$stat'(inferences,I0), '$stat'(cputime,T0), ( catch(G,E,true) -> R =
 '$print_error'(E) :- flush_output, '$msg'(E), flush_output(user_error).
 '$msg'(E) :- var(E), !, format(user_error,'Error: unknown~n',[]).
 '$msg'('$interrupt') :- !, format(user_error,'% interrupted~n',[]).
-'$msg'(error(F,C)) :- !, ( nonvar(C), C = context(P,_) -> format(user_error,'Error: ~q: ',[P]) ; format(user_error,'Error: ',[]) ), '$msgf'(F), nl(user_error).
+'$msg'(error(F,C)) :- !, ( nonvar(C), C = context(P,_), P = PN/_, \+ sub_atom(PN,0,1,_,'$') -> format(user_error,'Error: ~q: ',[P]) ; format(user_error,'Error: ',[]) ), '$msgf'(F), nl(user_error).
 '$msg'(E) :- format(user_error,'Error: uncaught exception: ~q~n',[E]).
 '$msgf'(F) :- var(F), !, write(user_error,unknown).
 '$msgf'(existence_error(procedure,P)) :- !, format(user_error,'Unknown procedure ~q',[P]).
@@ -538,6 +572,7 @@ time(G) :- '$stat'(inferences,I0), '$stat'(cputime,T0), ( catch(G,E,true) -> R =
 '$main'(Args) :- nb_setval('$init',[]), '$args'(Args,true,Q), ( Q == quiet -> true ; Q == halt -> halt ; format('true-prolog 0.1 (64 bit)~n',[]) ), '$top'.
 '$args'([],Q,Q).
 '$args'(['-q'|T],_,Q) :- !, '$args'(T,quiet,Q).
+'$args'(['--iso'|T],Q0,Q) :- !, '$flag'(3,1), '$args'(T,Q0,Q).
 '$args'(['-g',G|T],_,Q) :- !, ( catch(( '$parse'(G,T0,_), call(T0) ),E,('$print_error'(E),halt(2))) -> true ; format(user_error,'Warning: goal failed: ~w~n',[G]), halt(1) ), '$args'(T,quiet,Q).
 '$args'(['-t',halt|T],_,Q) :- !, '$args'(T,halt,Q).
 '$args'(['--'|_],Q,Q) :- !.
@@ -555,10 +590,10 @@ time(G) :- '$stat'(inferences,I0), '$stat'(cputime,T0), ( catch(G,E,true) -> R =
 '$pr'([X]) :- !, '$pr1'(X).
 '$pr'([X|T]) :- '$pr1'(X), write(','), nl, '$pr'(T).
 '$pr1'(N='$name'(M)) :- !, write(N), write(' = '), write(M).
-'$pr1'(N=V) :- write(N), write(' = '), '$write'([],V,5,699).
+'$pr1'(N=V) :- write(N), write(' = '), ( atom(V), '$optype'(V,P,I,S), P+I+S > 0 -> write('('), writeq(V), write(')') ; '$write'([],V,5,699) ).
 '$more' :- ( '$tty' -> flush_output, '$line'(C), ( C == 0'; -> fail ; true ) ; write(' ;'), nl, write('...'), nl ).
-'$line'(C) :- '$getc'(user_input,C,0), ( C == 10 -> true ; C == -1 -> true ; '$skip' ).
-'$skip' :- '$getc'(user_input,C,0), ( C == 10 -> true ; C == -1 -> true ; '$skip' ).
+'$line'(C) :- '$getc'(user_input,C,0,0), ( C == 10 -> true ; C == -1 -> true ; '$skip' ).
+'$skip' :- '$getc'(user_input,C,0,0), ( C == 10 -> true ; C == -1 -> true ; '$skip' ).
 :- '$system'.
 :- maplist('$library',[append/3,append/2,member/2,memberchk/2,reverse/2,nth0/3,nth1/3,nth0/4,nth1/4,last/2,sum_list/2,sumlist/2,sumlist/3,max_list/2,min_list/2,
    max_member/2,min_member/2,numlist/3,select/3,selectchk/3,select/4,exclude/3,include/3,partition/4,subtract/3,intersection/3,union/3,delete/3,

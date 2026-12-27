@@ -1,5 +1,6 @@
 /* reader: clause is tokenized first, then parsed by operator precedence */
 #include "tp.h"
+int fl_iso = 0;
 int fl_dq = 0;			/* 0 codes 1 chars 2 atom */
 Word read_names, read_vars, read_single; long read_line;
 enum { T_ATM, T_QATM, T_VARN, T_NUM, T_STR, T_BQ, T_PUNC, T_END, T_EOF_ };
@@ -27,8 +28,9 @@ static int qchar(Stream *s, int q)
     if (c < 0) { serr = "end_of_file_in_quoted"; return -2; }
     if (c == q) { if (speekc(s) == q) { sgetc(s); return q; } return -1; }
     if (c == '\n') { serr = "newline_in_quoted"; return -2; }
-    if (c != '\\') return c;
+    if (c != '\\') { if (fl_iso && c < 32) { serr = "illegal_character"; return -2; } return c; }
     c = sgetc(s);
+    if (fl_iso && (c == 'e' || c == 's' || c == 'u' || c == 'U')) { serr = "undefined_char_escape"; return -2; }
     switch (c) {
     case 'n': return 10; case 't': return 9; case 'r': return 13; case 'a': return 7; case 'b': return 8; case 'f': return 12;
     case 'v': return 11; case 'e': return 27; case 's': return ' '; case '0' ... '7': case 'x': {
@@ -55,7 +57,7 @@ static bool digits(Stream *s, int base, Buf *b)
     for (;;) {
 	int c = sgetc(s);
 	if (hexv(c) < base) { bputc(b, c); any = true; }
-	else if (c == '_' && any) { int d = speekc(s); if (hexv(d) < base) continue; sungetc(s, c); return any; }
+	else if (c == '_' && any && !fl_iso) { int d = speekc(s); if (hexv(d) < base) continue; sungetc(s, c); return any; }
 	else { sungetc(s, c); return any; }
     }
 }
@@ -67,8 +69,9 @@ static bool number(Stream *s, int c)
 	if (d == '\'') {
 	    int e = sgetc(s);
 	    if (e == '\'') { if (speekc(s) == '\'') { sgetc(s); add(T_NUM, MKINT('\'')); return true; } sungetc(s, e); sungetc(s, d); goto dec; }
-	    if (e == '\\') { sungetc(s, e); int v = qchar(s, -5); if (v < 0) { if (v == -3) serr = "illegal_number"; return false; } add(T_NUM, MKINT(v)); return true; }
-	    if (e < 0 || e == '\n') { serr = "illegal_number"; return false; }
+	    if (e == '\\') { if (speekc(s) == '\n') { sungetc(s, e); sungetc(s, d); goto dec; }	/* 0 '\<newline>...' */
+		sungetc(s, e); int v = qchar(s, -5); if (v < 0) return false; add(T_NUM, MKINT(v)); return true; }
+	    if (e < 0 || e == '\n' || (fl_iso && e < 32)) { serr = "illegal_number"; return false; }
 	    add(T_NUM, MKINT(e)); return true;
 	}
 	int base = d == 'x' ? 16 : d == 'o' ? 8 : d == 'b' ? 2 : 0;
@@ -77,7 +80,7 @@ static bool number(Stream *s, int c)
     }
 dec:
     digits(s, 10, &b); int d = sgetc(s);
-    if (d == '\'' && b.n <= 2) {
+    if (d == '\'' && b.n <= 2 && !fl_iso) {
 	int r = atoi(b.s); if (r >= 2 && r <= 36 && hexv(speekc(s)) < r) { b.n = 0; digits(s, r, &b); add(T_NUM, parse_num(b.s, b.n, r)); return true; }
     }
     if (d == '.') {
@@ -98,41 +101,46 @@ dec:
     sungetc(s, d); add(T_NUM, parse_num(b.s, b.n, 10)); return true;
 }
 /* read tokens until end. false = syntax error */
+/* char_conversion is for text out of quotes */
+static inline int conv(int c) { return fl_conv && c >= 0 && c < 256 && conv_tab[c] ? conv_tab[c] : c; }
+static inline int cget(Stream *s) { return conv(sgetc(s)); }
+static inline int cpeek(Stream *s) { return conv(speekc(s)); }
 static bool tokenize(Stream *s)
 {
     bool lay = false;
     for (;;) {
-	int c = sgetc(s); size_t k = ntk;
+	int c = cget(s); size_t k = ntk;
 	if (c < 0) { add(ntk ? T_END : T_EOF_, 0); if (ntk > 1) { serr = "end_of_file"; return false; } return true; }
 	if (space(c)) { lay = true; continue; }
-	if (c == '%') { while (c >= 0 && c != '\n') c = sgetc(s); lay = true; continue; }
-	if (c == '/' && speekc(s) == '*') {
-	    sgetc(s); int p = 0;
-	    while ((c = sgetc(s)) >= 0 && !(p == '*' && c == '/')) p = c;
+	if (c == '%') { while (c >= 0 && c != '\n') c = cget(s); lay = true; continue; }
+	if (c == '/' && cpeek(s) == '*') {
+	    cget(s); int p = 0;
+	    while ((c = cget(s)) >= 0 && !(p == '*' && c == '/')) p = c;
 	    if (c < 0) { serr = "end_of_file_in_block_comment"; return false; }
 	    lay = true; continue;
 	}
 	if (!ntk) read_line = s->line;
-	if (c >= '0' && c <= '9') { if (!number(s, c)) return false; if (alnum(speekc(s)) && speekc(s) != '_' && speekc(s) < 128) { serr = "end_of_clause_expected"; return false; } }
+	if (c >= '0' && c <= '9') { if (!number(s, c)) return false; }
 	else if (c == '"' || c == '`' || c == '\'') {
 	    add(c == '"' ? T_STR : c == '`' ? T_BQ : T_QATM, 0);
+	    if (fl_iso && c == '`') { serr = "illegal_character"; return false; }
 	    if (!quoted(s, c, &tk[k])) return false;
 	    if (c == '\'') tk[k].v = atom_n(tb.n ? tb.s + tk[k].s : "", tk[k].n);
 	} else if (alnum(c)) {
 	    size_t b = tb.n; bool u = upper(c); bputc(&tb, c);
-	    while (alnum(speekc(s))) bputc(&tb, sgetc(s));
+	    while (alnum(cpeek(s))) bputc(&tb, cget(s));
 	    Tok *t = add(u ? T_VARN : T_ATM, 0); t->s = b; t->n = tb.n - b; if (!u) t->v = atom_n(tb.s + b, t->n);
 	} else if (strchr("()[]{},|", c)) {
-	    if (c == '|' && speekc(s) == '|') { sgetc(s); add(T_ATM, atom_s("||")); } else add(T_PUNC, c);
+	    if (c == '|' && cpeek(s) == '|') { cget(s); add(T_ATM, atom_s("||")); } else add(T_PUNC, c);
 	} else if (c == '!') add(T_ATM, ATOM(cut));
 	else if (c == ';') add(T_ATM, ATOM(semi));
 	else if (symch(c)) {
-	    if (c == '.') { int d = speekc(s); if (d < 0 || space(d) || d == '%') { add(T_END, 0)->lay = lay; return true; } }
+	    if (c == '.') { int d = cpeek(s); if (d < 0 || space(d) || d == '%') { add(T_END, 0)->lay = lay; return true; } }
 	    size_t b = tb.n; bputc(&tb, c);
-	    while (symch(speekc(s))) bputc(&tb, sgetc(s));
+	    while (symch(cpeek(s))) bputc(&tb, cget(s));
 	    Word a = atom_n(tb.s + b, tb.n - b); add(T_ATM, a);
 	} else { serr = "illegal_character"; return false; }
-	tk[k].lay = lay; tk[k].fun = speekc(s) == '('; lay = false;
+	tk[k].lay = lay; tk[k].fun = cpeek(s) == '('; lay = false;
     }
 }
 /* ---- parser ---- */
@@ -149,11 +157,19 @@ static Word var_of(Tok *t)
     if (nvn == capvn) vn = realloc(vn, (capvn = capvn ? capvn * 2 : 64) * sizeof *vn);
     vn[nvn++] = (VarN){ t->s, t->n, mkvar(), 1 }; return vn[nvn - 1].v;
 }
+/* operator as atom needs () when it is an operand (strict only). alone in () {} or as argument it is allowed */
+static bool lone(const char *next)
+{
+    Tok *t = &tk[ip], *u = t + 1;
+    if ((t->t != T_ATM && t->t != T_QATM) || t->fun || *next == 0) return false;
+    return u->t == T_END ? strchr(next, '.') != NULL : u->t == T_PUNC && strchr(next, (int)u->v);
+}
+static bool term(int max, Word *r, int *p, const char *next) { if (lone(next)) { *r = tk[ip++].v; *p = 0; return true; } return parse(max, r, p); }
 static bool args(Word name, Word *r)	/* after '(' */
 {
     Word sm[16], *a = sm; size_t n = 0, cap = 16; int p; bool ok = true;
     for (;;) {
-	Word w; if (!parse(999, &w, &p)) { ok = false; break; }
+	Word w; if (!term(999, &w, &p, ",)")) { ok = false; break; }
 	if (n == cap) { Word *b = malloc(cap * 2 * 8); memcpy(b, a, n * 8); if (a != sm) free(a); a = b; cap *= 2; }
 	a[n++] = w;
 	if (punc(',')) { ip++; continue; }
@@ -172,11 +188,11 @@ static bool list(Word *r)	/* after '[' */
 {
     Word *a = NULL, tail = NIL; size_t n = 0, cap = 0; int p; bool ok = true;
     for (;;) {
-	Word w; if (!parse(999, &w, &p)) { ok = false; break; }
+	Word w; if (!term(999, &w, &p, ",|]")) { ok = false; break; }
 	if (n == cap) a = realloc(a, (cap = cap ? cap * 2 : 16) * 8);
 	a[n++] = w;
 	if (punc(',')) { ip++; continue; }
-	if (punc('|')) { ip++; ok = parse(999, &tail, &p); }
+	if (punc('|')) { ip++; ok = term(999, &tail, &p, "]"); }
 	if (ok) ok = expect(']');
 	break;
     }
@@ -201,14 +217,14 @@ static bool prim(int max, Word *r, int *pr)
     case T_BQ: *r = mkcodes(tb.s + t.s, t.n, NIL); return true;
     case T_PUNC: {
 	int p;
-	if (t.v == '(') return parse(1200, r, &p) && expect(')');
+	if (t.v == '(') return term(1200, r, &p, ")") && expect(')');
 	if (t.v == '[') {
 	    if (punc(']')) { t.fun = tk[ip].fun; ip++; t.v = NIL; goto atom; }
 	    return list(r);
 	}
 	if (t.v == '{') {
 	    if (punc('}')) { t.fun = tk[ip].fun; ip++; t.v = ATOM(curly); goto atom; }
-	    Word w; if (!parse(1200, &w, &p) || !expect('}')) return false;
+	    Word w; if (!term(1200, &w, &p, "}") || !expect('}')) return false;
 	    *r = mkstr(F_curly, w); return true;
 	}
 	FAILP("illegal_start_of_term"); }
@@ -216,8 +232,7 @@ static bool prim(int max, Word *r, int *pr)
     }
 atom:
     if (t.fun) { ip++; return args(t.v, r); }
-    if (t.t == T_ATM && t.v == ATOM(minus) && tk[ip].t == T_NUM && !tk[ip].lay) { *r = ar1(1, tk[ip++].v); return true; }
-    if (t.t == T_ATM && t.v == ATOM(plus) && tk[ip].t == T_NUM && !tk[ip].lay) { *r = tk[ip++].v; return true; }
+    if (t.t != T_PUNC && t.v == ATOM(minus) && tk[ip].t == T_NUM) {	/* also with layout: - 1 */ *r = ar1(1, tk[ip++].v); return true; }
     OpDef *o = get_op(t.v);
     if (o->pre && t.t != T_PUNC) {
 	size_t save = ip; Word *h = M.H; int p = o->pre, am, q; Word w;
@@ -235,6 +250,7 @@ atom:
 	}
     }
 plain:
+    if (fl_iso && t.t != T_PUNC && (o->pre || o->inf || o->post)) FAILP("operator_as_operand");
     *r = t.v;
     return true;
 }
@@ -254,7 +270,7 @@ static bool parse(int max, Word *r, int *pr)
 	    if (p <= max && lp <= la) {
 		size_t save = ip; Word *h = M.H; Word w; int q; ip++;
 		if (parse(ra, &w, &q)) {
-		    l = mkstr(functor(n, 2), l, w); lp = p; continue;
+		    l = n == ATOM(dot) ? mkcons(l, w) : mkstr(functor(n, 2), l, w); lp = p; continue;
 		}
 		if (!o->post) return false;
 		ip = save; M.H = h; serr = NULL;
@@ -280,7 +296,7 @@ Word read_term(Stream *s)
     }
     read_names = read_vars = read_single = NIL;
     if (tk[0].t == T_EOF_) return ATOM(eof);
-    if (!parse(1200, &r, &p) || tk[ip].t != T_END) syntax_err(serr ? serr : "operator_expected");
+    if (!term(1200, &r, &p, ".") || tk[ip].t != T_END) syntax_err(serr ? serr : "operator_expected");
     for (size_t i = nvn; i-- > 0;) {
 	Word e = mkstr(F_eq, atom_n(tb.s + vn[i].s, vn[i].n), vn[i].v);
 	read_names = mkcons(e, read_names); read_vars = mkcons(vn[i].v, read_vars);

@@ -2,7 +2,7 @@
 # 使い方: tests/run.sh        前に確かめた答え（*.out）とくらべる
 #         tests/run.sh save   今の答えを *.out に保存する
 cd "$(dirname "$0")" || exit 1
-N='s/_G[0-9][0-9]*/_/g'; r=0
+N='s/<stream>([^)]*)/S/g; s/'"'"'$stream'"'"'([0-9]*)/S/g; s/_G[0-9][0-9]*/_/g'; r=0
 for f in *.txt; do
   b=${f%.txt}
   o=$(timeout 60 ../tpl -q harness.pl -g "run('$f')" -t halt 2>/dev/null </dev/null | sed "$N")

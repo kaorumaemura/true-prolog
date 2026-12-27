@@ -1,0 +1,257 @@
+subsumes_term(a,a)  ==> yes; no
+subsumes_term(f(_,_),f(_,_))  ==> A B C ; no
+subsumes_term(f(_,_),f(_,_))  ==> no
+subsumes_term(g(_),g(f(_)))  ==> no
+subsumes_term(_,f(_))  ==> no
+subsumes_term(_,_),subsumes_term(_,f(_))  ==> A B ; no
+open('/tmp/tp_t1',write,_),write(_,'abc. "d". '),put_char(_,'\n'),close(_),fail  ==> no
+open('/tmp/tp_t1',read,_),read(_,_),read(_,_),read(_,_),close(_)  ==> S abc [100] end_of_file ; no
+open('/tmp/tp_t1',read,_,[alias(tt)]),get_char(tt,_),peek_char(tt,_),get_char(tt,_),close(tt)  ==> S a b b ; no
+open('/tmp/tp_t1',read,_,[type(binary),alias(tb)]),get_byte(tb,_),peek_byte(tb,_),catch(get_char(tb,_),error(_,_),true),_=permission_error(_,_,_),close(tb)  ==> S 97 98 permission_error(input,binary_stream,S) input binary_stream ; no
+open('/tmp/tp_t1',read,_,[alias(tb)]),catch(get_byte(tb,_),error(_,_),true),_=permission_error(_,_,_),close(tb)  ==> S permission_error(input,text_stream,S) input text_stream ; no
+open('/tmp/tp_t1',read,_,[foo])  ==> err domain_error(stream_option,foo)
+open('/tmp/tp_t1',read,_,[type(text)|_])  ==> err instantiation_error
+open('/tmp/tp_t1',read,_,foo)  ==> err type_error(list,foo)
+open('/tmp/tp_t1',read,_,[_])  ==> err instantiation_error
+open('/nodir/x',write,_)  ==> err existence_error(source_sink,'/nodir/x')
+open(foo(1),read,_)  ==> err domain_error(source_sink,foo(1))
+open('/tmp/tp_t1',1,_)  ==> err type_error(atom,1)
+open('/tmp/tp_t2',write,_,[type(binary)]),put_byte(_,65),catch(put_char(_,a),error(_,_),true),_=permission_error(_,_,_),close(_)  ==> S permission_error(output,binary_stream,S) output binary_stream ; no
+put_byte(_)  ==> err instantiation_error
+put_byte(a)  ==> err type_error(byte,a)
+put_byte(-1)  ==> err type_error(byte,-1)
+put_byte(256)  ==> err type_error(byte,256)
+put_byte(user_output,65)  ==> err permission_error(output,text_stream,S)
+get_byte(user_input,_)  ==> err permission_error(input,text_stream,S)
+get_char(user_input,1)  ==> err type_error(in_character,1)
+get_char(_,_)  ==> err instantiation_error
+get_char(user_input,ab)  ==> err type_error(in_character,ab)
+get_code(user_input,a)  ==> err type_error(integer,a)
+get_code(user_input,-2)  ==> err representation_error(in_character_code)
+get_byte(user_input,a)  ==> err type_error(in_byte,a)
+peek_char(user_output,_)  ==> err permission_error(input,stream,user_output)
+open('/tmp/tp_t1',read,_,[reposition(true),alias(tr)]),stream_property(_,position(_)),get_char(_,_),get_char(_,_),set_stream_position(_,_),get_char(_,_),close(_)  ==> S '$position'(0,1,0,0) a b a ; no
+open('/tmp/tp_t1',read,_),stream_property(_,mode(_)),stream_property(_,eof_action(_)),stream_property(_,type(_)),close(_)  ==> S read eof_code text ; no
+open('/tmp/tp_t1',read,_,[eof_action(error)]),repeat,get_char(_,_),_==end_of_file,!,catch(get_char(_,_),error(_,_),true),_=permission_error(_,_,_),close(_)  ==> S end_of_file A permission_error(input,past_end_of_stream,S) input past_end_of_stream ; no
+open('/tmp/tp_t1',read,_,[eof_action(eof_code)]),repeat,get_char(_,_),_==end_of_file,!,get_char(_,_),stream_property(_,end_of_stream(_)),close(_)  ==> S end_of_file end_of_file past ; no
+open('/tmp/tp_t1',read,_),\+at_end_of_stream(_),repeat,get_char(_,_),at_end_of_stream(_),!,close(_)  ==> S '\n' ; no
+stream_property(foo,_)  ==> err domain_error(stream,foo)
+stream_property(_,foo)  ==> err domain_error(stream_property,foo)
+stream_property(_,1)  ==> err domain_error(stream_property,1)
+stream_property(_,alias(user_input)),stream_property(_,mode(_))  ==> S read ; no
+set_stream_position(_,1)  ==> err instantiation_error
+set_stream_position(user_input,_)  ==> err instantiation_error
+set_stream_position(user_input,foo)  ==> err domain_error(stream_position,foo)
+set_input(_)  ==> err instantiation_error
+set_input(foo)  ==> err existence_error(stream,foo)
+set_input(user_output)  ==> err permission_error(input,stream,user_output)
+set_output(user_input)  ==> err permission_error(output,stream,user_input)
+set_output(_)  ==> err instantiation_error
+current_input(_)  ==> S ; no
+current_input(1)  ==> err domain_error(stream,1)
+close(_)  ==> err instantiation_error
+close(user_input,foo)  ==> err type_error(list,foo)
+close(user_input,[foo])  ==> err domain_error(close_option,foo)
+close(user_input,[_])  ==> err instantiation_error
+flush_output(_)  ==> err instantiation_error
+flush_output(user_input)  ==> err permission_error(output,stream,user_input)
+at_end_of_stream(_)  ==> err instantiation_error
+at_end_of_stream(foo)  ==> err existence_error(stream,foo)
+char_conversion(_,a)  ==> err instantiation_error
+current_char_conversion(a,_)  ==> a ; no
+read(user_output,_)  ==> err permission_error(input,stream,user_output)
+read(_,_)  ==> err instantiation_error
+read_term(user_input,_,_)  ==> err instantiation_error
+read_term(user_input,_,[foo|_])  ==> err instantiation_error
+write(_,a)  ==> err instantiation_error
+write(user_input,a)  ==> err permission_error(output,stream,user_input)
+writeq(foo_s,a)  ==> err existence_error(stream,foo_s)
+write_term(user_output,a,[quoted(true)|_])  ==> err instantiation_error
+write_term(user_output,a,[quoted(true),_])  ==> err instantiation_error
+write_term(a,[max_depth(_)])  ==> aA ; no
+nl(user_input)  ==> err permission_error(output,stream,user_input)
+put_char(_,a)  ==> err instantiation_error
+put_char(user_output,_)  ==> err instantiation_error
+halt(a)  ==> err type_error(integer,a)
+halt(_)  ==> err instantiation_error
+once(_)  ==> err instantiation_error
+once(3)  ==> err type_error(callable,3)
+\+3  ==> err type_error(callable,3)
+\+_  ==> err instantiation_error
+\+ (fail,1)  ==> err type_error(callable,(fail,1))
+catch(fail,_,true)  ==> no
+catch(1,_,true)  ==> yes; no
+catch(_,_,true)  ==> A error(instantiation_error,B) ; no
+atom_length(_,_)  ==> err instantiation_error
+atom_length(1.5,_)  ==> 3 ; no
+atom_chars(_,['1'|_])  ==> err instantiation_error
+atom_chars(_,a)  ==> err type_error(list,a)
+atom_chars(f(a),_)  ==> err type_error(atomic,f(a))
+atom_codes(f(a),_)  ==> err type_error(atomic,f(a))
+atom_codes(_,[97,a])  ==> err type_error(character_code_list,[97,a])
+atom_codes(_,[97,-1])  ==> err representation_error(character_code)
+char_code(_,a)  ==> err type_error(integer,a)
+char_code(_,-1)  ==> err representation_error(character_code)
+char_code(a,b)  ==> err type_error(integer,b)
+number_chars(_,[a|b])  ==> err type_error(list,[a|b])
+number_chars(_,a)  ==> err type_error(list,a)
+number_chars(_,['3',' '])  ==> err syntax_error(illegal_number)
+number_chars(_,[' ','1'])  ==> 1 ; no
+number_chars(_,['\n','1'])  ==> 1 ; no
+number_chars(_,['0',x,f])  ==> 15 ; no
+number_chars(_,['0','\'',a])  ==> 97 ; no
+number_chars(_,['4','2',f(a)])  ==> err type_error(character,f(a))
+number_chars(_,[-,'1'])  ==> -1 ; no
+number_chars(_,[-,' ','1'])  ==> -1 ; no
+number_chars(_,['1','.','2','E','3'])  ==> 1200.0 ; no
+number_chars(_,[])  ==> err syntax_error(illegal_number)
+number_chars(_,[/,*,*,/,'1'])  ==> 1 ; no
+number_codes(_,[49|_])  ==> err instantiation_error
+number_codes(a,_)  ==> err type_error(number,a)
+number_codes(_,a)  ==> err type_error(list,a)
+sub_atom(abracadabra,0,5,_,_)  ==> abrac ; no
+sub_atom(abracadabra,_,5,0,_)  ==> dabra ; no
+sub_atom(abracadabra,3,_,3,_)  ==> 5 acada ; no
+sub_atom(abracadabra,_,2,_,ab)  ==> 0 9 ; 7 2 ; no
+sub_atom(banana,3,3,_,_)  ==> ana ; no
+sub_atom(charity,_,3,_,_)  ==> 0 4 cha ; 1 3 har ; 2 2 ari ; 3 1 rit ; 4 0 ity ; no
+sub_atom(ab,_,_,_,'')  ==> 0 0 2 ; 1 0 1 ; 2 0 0 ; no
+sub_atom(a,b,_,_,_)  ==> err type_error(integer,b)
+sub_atom(a,-1,_,_,_)  ==> err domain_error(not_less_than_zero,-1)
+copy_term(f(_,g(_)),f(1,_))  ==> A g(1) ; no
+copy_term(_+_,a+_)  ==> A B C ; no
+findall(_+_,_=1,_)  ==> A B [1+C] ; no
+findall(_,(_=1;_=2),[_,_])  ==> 1 2 ; no
+bagof(_,(_=_;_=_),_)  ==> A B C [B,C] ; no
+bagof(f(_,_),(_=a;_=b),_)  ==> A B [f(a,C),f(D,b)] ; no
+bagof(_,_^(_=1,_=1;_=2,_=2),_)  ==> A B [1,2] ; no
+bagof(_,_^((_=1;_=1);_=2,_=2),_)  ==> A B [1,C,2] ; no
+bagof(_,(_^(_=1;_=1);_=3),_)  ==> A B [1,3] ; A 1 [B] ; no
+bagof(_,(_=_;_=_;_=1),_)  ==> A B C [B,C] ; A 1 B [C] ; no
+bagof(_,a,foo)  ==> err type_error(list,foo)
+bagof(_,_^_,_)  ==> err instantiation_error
+bagof(_,1,_)  ==> err type_error(callable,1)
+setof(_,(_=_;_=_),_)  ==> A B C [B,C] ; no
+setof(_,_^(_=1;_=2),_)  ==> A [1,2] ; no
+setof(_,member(_,[f(_,b),f(_,c)]),_)  ==> A B C [f(B,b),f(C,c)] ; no
+setof(_,member(_,[_,_,f(_),f(_)]),[a,b,f(b),f(c)])  ==> no
+setof(_-_,_^setof(_,member(_-_,[a-1,b-2,a-3]),_),_)  ==> A B C [a-[1,3],b-[2]] ; no
+setof((_,_),member(_,[_,_]),_)  ==> A B C D [(E,C),(F,D)] ; no
+sort([z,a,z|_],_)  ==> err instantiation_error
+sort([_,1,a],_)  ==> A [A,1,a] ; no
+keysort([1-1|_],_)  ==> err instantiation_error
+keysort([1-1],[_|b])  ==> no
+keysort([1-1],[a|_])  ==> no
+keysort([1|_],_)  ==> err instantiation_error
+keysort([2-99,1-a,3-f(_),1-z,1-a,2-44],_)  ==> [1-a,1-z,1-a,2-99,2-44,3-f(A)] ; no
+term_variables(_+f(_)*_+_,_)  ==> A B C [A,B,C] ; no
+term_variables(t,[x,y|a])  ==> err type_error(list,[x,y|a])
+compare(a,b,c)  ==> err domain_error(order,a)
+compare(_,a,_)  ==> > A ; no
+compare(<=,a,b)  ==> err domain_error(order,<=)
+retract((foo_x:-_))  ==> no
+retract((4:-_))  ==> err type_error(callable,4)
+retract(_)  ==> err instantiation_error
+retractall((foo:-4))  ==> err permission_error(modify,static_procedure,(:-)/2)
+retractall(_)  ==> err instantiation_error
+retractall(3)  ==> err type_error(callable,3)
+retractall(atom(_))  ==> err permission_error(modify,static_procedure,atom/1)
+abolish(abolish/1)  ==> err permission_error(modify,static_procedure,abolish/1)
+abolish(foo/_)  ==> err instantiation_error
+abolish(foo(_))  ==> err type_error(predicate_indicator,foo(A))
+abolish(foo(_)/1)  ==> err type_error(atom,foo(A))
+clause(_,_)  ==> err instantiation_error
+clause(4,_)  ==> err type_error(callable,4)
+current_predicate(foo:bar)  ==> err type_error(predicate_indicator,foo:bar)
+current_predicate(foo/a)  ==> err type_error(predicate_indicator,foo/a)
+current_predicate(1/_)  ==> err type_error(predicate_indicator,1/A)
+current_predicate(append/3)  ==> no
+current_op(_,xfy,_),_>1000,_<1101  ==> 1050 ; 1050 ; 1100 ; no
+current_op(_,yfy,_)  ==> err domain_error(operator_specifier,yfy)
+current_op(foo,xfx,_)  ==> err domain_error(operator_priority,foo)
+op(30,xfy,++),op(0,xfy,++),current_op(_,_,++)  ==> no
+op(max,xfy,++)  ==> err type_error(integer,max)
+op(30,yfy,++)  ==> err domain_error(operator_specifier,yfy)
+op(30,xfy,0)  ==> err type_error(atom,0)
+op(30,xfy,[a|_])  ==> err instantiation_error
+op(200,xfy,[])  ==> err permission_error(create,operator,[])
+'$err'(syntax_error(illegal_start_of_term))  ==> syntax
+op(30,_,++)  ==> err instantiation_error
+op(_,xfx,++)  ==> err instantiation_error
+op(30,xfy,',')  ==> err permission_error(modify,operator,',')
+op(1100,xfy,'|'),op(0,xfy,'|')  ==> yes; no
+op(100,xf,+)  ==> err permission_error(create,operator,+)
+functor(_,foo,65536)  ==> err representation_error(max_arity)
+functor(_,_,0)  ==> err instantiation_error
+functor(_,1,0)  ==> 1 ; no
+functor(foo(a),foo,2)  ==> no
+functor(foo(a),fo,1)  ==> no
+arg(_,atom,_)  ==> err type_error(compound,atom)
+arg(0,3,_)  ==> err type_error(compound,3)
+_=_,_==_  ==> A A ; no
+_ is 1+(a)  ==> err type_error(evaluable,(a)/0)
+_ is foo(1,2)  ==> err type_error(evaluable,foo/2)
+_ is 7//(a)  ==> err type_error(evaluable,(a)/0)
+_ is 1<<(a)  ==> err type_error(evaluable,(a)/0)
+_ is 1.5<<2  ==> err type_error(integer,1.5)
+_ is \1.5  ==> err type_error(integer,1.5)
+_ is max(1,a)  ==> err type_error(evaluable,(a)/0)
+_ is 5/2.0  ==> 2.5 ; no
+_ is 0**0  ==> 1 ; no
+_ is 0** -1  ==> err evaluation_error(zero_divisor)
+_ is 0.0** -1  ==> err evaluation_error(zero_divisor)
+_ is 0^ -1  ==> err evaluation_error(zero_divisor)
+_ is 2** -1  ==> 0.5 ; no
+_ is 2.0^3  ==> 8.0 ; no
+_ is -1^ -1  ==> -1 ; no
+_ is -1^ -2  ==> 1 ; no
+_ is -8**0.5  ==> err evaluation_error(undefined)
+_ is truncate(-0.5)  ==> 0 ; no
+_ is truncate(1.0e30)  ==> 1000000000000000019884624838656 ; no
+_ is round(-7.6)  ==> -8 ; no
+_ is ceiling(-0.5)  ==> 0 ; no
+_ is integer(1.0e20)  ==> 100000000000000000000 ; no
+_ is sign(0.0)  ==> 0.0 ; no
+_ is abs(-3.2)  ==> 3.2 ; no
+_ is min(2,2.0)  ==> 2 ; no
+_ is - - (5)  ==> 5 ; no
+_ is -5  ==> -5 ; no
+_ is +5  ==> 5 ; no
+_ is 7 div -2  ==> -4 ; no
+_ is 7// -2  ==> -3 ; no
+_ is 7 mod -2  ==> -1 ; no
+_ is -7 rem 2  ==> -1 ; no
+_ is 1 rem 0  ==> err evaluation_error(zero_divisor)
+_ is 1 div 0  ==> err evaluation_error(zero_divisor)
+_ is asin(2)  ==> err evaluation_error(undefined)
+_ is atan2(0,0)  ==> err evaluation_error(undefined)
+_ is atan2(0.0,0.0)  ==> err evaluation_error(undefined)
+_ is atan2(1,0)  ==> 1.5707963267948966 ; no
+_ is acos(1)  ==> 0.0 ; no
+_ is tan(0.5)  ==> 0.5463024898437905 ; no
+_ is exp(1000)  ==> err evaluation_error(float_overflow)
+_ is 1.0e308*10  ==> err evaluation_error(float_overflow)
+_ is log(-1)  ==> err evaluation_error(undefined)
+_ is 1.7e308+1.7e308  ==> err evaluation_error(float_overflow)
+_ is e**1  ==> 2.718281828459045 ; no
+_ is cos(pi)  ==> -1.0 ; no
+'$err'(syntax_error(operator_expected))  ==> syntax
+1=:=(a)  ==> err type_error(evaluable,(a)/0)
+_=:=1  ==> err instantiation_error
+1<foo(1)  ==> err type_error(evaluable,foo/1)
+1.0=:=1  ==> yes; no
+_=f(_),_=1  ==> f(1) 1 ; no
+call((fail,call(1)))  ==> no
+call((write(3),call(1)))  ==> 3err type_error(callable,1)
+call((write(3),1))  ==> err type_error(callable,(write(3),1))
+_=(write(3),1),call(_)  ==> err type_error(callable,(write(3),1))
+call((_,fail))  ==> err instantiation_error
+call(1,2)  ==> err type_error(callable,1)
+call(foo:bar,2)  ==> err existence_error(procedure,(:)/3)
+call(f(a),b)  ==> err existence_error(procedure,f/2)
+call((fail,3),a)  ==> err existence_error(procedure,(',')/3)
+call(',',true,_)  ==> err instantiation_error
+call(;,true,_)  ==> A ; err instantiation_error
+call(;(true),fail)  ==> yes; no
+call(->,true,fail)  ==> no
+call(','(_),true)  ==> err instantiation_error

@@ -9,8 +9,10 @@ one(_,_) :- write(no).
 sols(G,N) :- call(G), \+ \+ (numbervars(N,0,_), show(N)), nb_getval(cnt,C), C1 is C+1, nb_setval(cnt,C1), C1 >= 6, !.
 sols(_,_) :- write(no).
 show([]) :- write('yes; ').
-show([_=V|T]) :- writeq(V), write(' '), show1(T).
+show([_=V|T]) :- shv(V), write(' '), show1(T).
 show1([]) :- write('; ').
-show1([_=V|T]) :- writeq(V), write(' '), show1(T).
+show1([_=V|T]) :- shv(V), write(' '), show1(T).
 err(error(E,_)) :- !, \+ \+ (numbervars(E,0,_), write('err '), writeq(E)).
 err(E) :- \+ \+ (numbervars(E,0,_), write('ball '), writeq(E)).
+shv(V) :- nonvar(V), is_stream(V), !, write('S').
+shv(V) :- writeq(V).

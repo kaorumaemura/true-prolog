@@ -220,7 +220,7 @@ static Record *R; static size_t rcap; static Word **rv; static size_t nrv, caprv
 static size_t ralloc(size_t n)
 {
     size_t o = R->n;
-    if (o > (size_t)1 << 29) { while (nrv) { Word *a = rv[--nrv]; *a = MK(a, REF); } free(R); res_err("memory"); }	/* maybe a cyclic term */
+    if (o > (size_t)1 << 29) { while (nrv) { Word *a = rv[--nrv]; *a = MK(a, REF); } free(R); R = NULL; res_err("memory"); }	/* maybe a cyclic term */
     if (o + n > rcap) { rcap = (o + n) * 2 + 64; R = realloc(R, sizeof(Record) + rcap * 8); }
     R->n += n; return o;
 }
@@ -245,14 +245,22 @@ static void rec(size_t slot, Word w)
 	slot = o; w = *p;
     }
 }
-Record *record(Word t)
+/* result is in work area: valid until next call */
+Record *record_tmp(Word t)
 {
     DEREF(t);
-    rcap = 16; R = malloc(sizeof(Record) + rcap * 8); R->n = 0; nrv = 0; R->nvars = 0;
-    if (TAG(t) == ATM || TAG(t) == INT) { R->root = t; return realloc(R, sizeof(Record)); }
+    if (!R) { rcap = 1024; R = malloc(sizeof(Record) + rcap * 8); }
+    R->n = 0; nrv = 0; R->nvars = 0;
+    if (TAG(t) == ATM || TAG(t) == INT) { R->root = t; return R; }
     ralloc(1); rec(0, t); R->root = 0; R->nvars = nrv;
     while (nrv) { Word *a = rv[--nrv]; *a = MK(a, REF); }
-    return realloc(R, sizeof(Record) + R->n * 8);
+    return R;
+}
+Record *record(Word t)
+{
+    record_tmp(t); size_t n = sizeof(Record) + R->n * 8; Record *r = memcpy(malloc(n), R, n);
+    if (rcap > 1 << 20) { free(R); R = NULL; }
+    return r;
 }
 Word instantiate(Record *r)
 {
@@ -274,7 +282,7 @@ Word instantiate(Record *r)
 Word copy_term(Word t)
 {
     DEREF(t); if (is_atomic(t)) return t;
-    Record *r = record(t); need(r->n); t = instantiate(r); free(r); return t;
+    Record *r = record_tmp(t); need(r->n); return instantiate(r);
 }
 static void tv(Word w)
 {

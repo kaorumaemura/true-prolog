@@ -4,7 +4,10 @@
 #include <signal.h>
 Word X[NX];
 int fl_unknown = 0, fl_occurs = 0;
-static Word halt_code[1], fail_code[1], pop_code[4];
+/* word before a code address is number of words of live Y bitmap */
+static Word halt_code0[2], fail_code0[2];
+#define halt_code (halt_code0 + 1)
+#define fail_code (fail_code0 + 1)
 static Pred *p_and, *p_or, *p_ite, *p_soft, *p_not, *p_then, *p_softthen;
 #define CSIZE(n) (sizeof(Choice) + (n) * 8)
 
@@ -17,8 +20,8 @@ static void *reserve(size_t n)
 static void on_int(int s) { (void)s; M.sig = 1; M.hlim = M.heap; signal(SIGINT, on_int); }
 void init_engine(void)
 {
-    size_t G = (size_t)1 << 30, hs = 8 * G, ss = 4 * G, ts = 4 * G, cs = 4 * G;
-    M.heap = reserve(hs); M.hmax = M.heap + hs / 8 - 65536; M.hlim = M.hmax - 65536; M.H = M.heap + 8;
+    size_t G = (size_t)1 << 30, hs = 4 * G, ss = 2 * G, ts = 2 * G, cs = 2 * G;
+    M.heap = reserve(hs); M.hmax = M.heap + hs / 8 - 65536; M.H = M.heap + 8; M.hlim = M.H + GCMIN;
     M.stack = reserve(ss); M.smax = M.stack + ss / 8 - 70000; M.E = M.stack; M.E[0] = 0; M.E[1] = 0; M.E[2] = 0;
     M.trail = reserve(ts); M.tmax = M.trail + ts / 8 - 70000; M.TR = M.trail;
     M.cstack = reserve(cs); M.cmax = M.cstack + cs - 1000000;
@@ -29,14 +32,13 @@ void init_engine(void)
     signal(SIGINT, on_int);
     /* catch/3: goal is called inside of environment */
     static Word cc[8]; cc[0] = OP(ALLOC, 1, 0, 0); cc[1] = OP(CATCH_, 0, 0, 0); cc[2] = OP(CALL, 0, 0, 0); cc[3] = (Word)get_pred(F_call1);
-    cc[4] = OP(POPCATCH, 0, 0, 0); cc[5] = OP(D_PROCEED, 0, 0, 0);
+    cc[4] = 0; cc[5] = OP(POPCATCH, 0, 0, 0); cc[6] = OP(D_PROCEED, 0, 0, 0);
     Pred *p = get_pred(functor(atom_s("catch"), 3)); p->kind = P_CODE; p->code = cc; p->builtin = p->defined = true;
     for (int i = 1; i <= 8; i++) { p = get_pred(functor(ATOM(call), i)); p->kind = P_CALLN; p->builtin = p->defined = true; }
     p = get_pred(functor(atom_s("$body"), 2)); p->kind = P_BODY; p->builtin = p->defined = true;
     p_and = get_pred(functor(atom_s("$and"), 3)); p_or = get_pred(functor(atom_s("$or"), 3)); p_ite = get_pred(functor(atom_s("$ite"), 4));
     p_soft = get_pred(functor(atom_s("$soft"), 4)); p_not = get_pred(functor(atom_s("$not"), 1)); p_then = get_pred(functor(atom_s("$then"), 3));
     p_softthen = get_pred(functor(atom_s("$softthen"), 3));
-    (void)pop_code;
 }
 static inline Word *envtop(Word *E, Choice *B) { Word *t = E + EH + E[2]; return t < B->etop ? B->etop : t; }
 static inline Word keyof(Word a)
@@ -44,11 +46,6 @@ static inline Word keyof(Word a)
     DEREF(a);
     switch (TAG(a)) { case REF: return 0; case STR: return *PTR(a); case LST: return F_dot; case BOX: return 1; default: return a; }
 }
-#define MATCH(c, k) (!(c)->key || !(k) || (c)->key == (k))
-static inline Clause *next_clause(Clause *c, Word k) { while (c && !MATCH(c, k)) c = c->next; return c; }
-static inline Clause *next_dyn(Clause *c, Word k, uint64_t g)
-{ while (c && !(MATCH(c, k) && c->born <= g && c->died > g)) c = c->next; return c; }
-
 /* find catch/3 which is active. restore state and put recovery goal to X[0] */
 static bool handle(Choice *base)
 {
@@ -142,24 +139,27 @@ ALLOC: { Word *t = envtop(E, M.B); unsigned k = A_; t[0] = (Word)E; t[1] = (Word
 /* ---- control ---- */
 D_EXEC: CP = (Word *)E[1]; E = (Word *)E[0];
 EXEC: pr = (Pred *)*P; goto enter;
-CALL: pr = (Pred *)*P; CP = P + 1;
+CALL: pr = (Pred *)*P; CP = P + 2 + A_;
 enter:
     M.B0 = M.B; M.inf++;
     if (__builtin_expect(H > M.hlim || E > M.smax || (char *)M.B > M.cmax || M.TR > M.tmax, 0)) {
 	SAVE; M.cur = NULL;
-	if (M.sig) { M.sig = 0; M.hlim = M.hmax - 65536; throw_term(atom_s("$interrupt")); }
-	M.H = M.heap + 1000 < M.H ? M.H : M.H; res_err(H > M.hlim ? "memory" : E > M.smax ? "stack" : M.TR > M.tmax ? "trail" : "choice_stack");
+	if (M.sig) { M.sig = 0; throw_term(atom_s("$interrupt")); }
+	if (H > M.hlim) { gc(pr->arity); H = M.H; }
+	if (H > M.hmax - 65536 || E > M.smax || (char *)M.B > M.cmax || M.TR > M.tmax)
+	res_err(H > M.hmax - 65536 ? "memory" : E > M.smax ? "stack" : M.TR > M.tmax ? "trail" : "choice_stack");
     }
     switch (pr->kind) {
     case P_USER:
 	key = pr->arity ? keyof(X[0]) : 0;
-	c = next_clause(pr->first, key); if (!c) goto fail;
-	n = next_clause(c->next, key); gen = 0;
+	c = skip_static(kfirst(pr, key), key); if (!c) goto fail;
+	n = c->idx && c->key == key ? c->knext : skip_static(c->next, key); gen = 0;
 	goto try;
     case P_DYN:
+	if (__builtin_expect(pr->ndead > pr->dlimit, 0)) sweep(pr, M.B);
 	key = pr->arity ? keyof(X[0]) : 0; gen = M.gen;
-	c = next_dyn(pr->first, key, gen); if (!c) goto fail;
-	n = next_dyn(c->next, key, gen);
+	c = start_dyn(pr, key, gen); if (!c) goto fail;
+	n = skip_dyn(knext(c, key), key, gen);
     try:
 	if (n) {
 	    Choice *b = (Choice *)((char *)M.B + CSIZE(M.B->n)); int k = pr->arity;
@@ -288,7 +288,7 @@ fail: {
     case C_CLAUSE: {
 	int k = b->n; pr = b->pred; for (int i = 0; i < k; i++) X[i] = b->a[i];
 	key = k ? keyof(X[0]) : 0; c = b->alt; M.B0 = b->prev;
-	n = pr->kind == P_DYN ? next_dyn(c->next, key, b->gen) : next_clause(c->next, key);
+	n = pr->kind == P_DYN ? skip_dyn(knext(c, key), key, b->gen) : c->idx && c->key == key ? c->knext : skip_static(c->next, key);
 	if (n) { b->alt = n; M.HB = H; } else { M.B = b->prev; M.HB = M.B->h; }
 	P = c->code; NEXT; }
     case C_CODE: P = b->alt; M.B0 = (Choice *)b->pred; M.B = b->prev; M.HB = M.B->h; NEXT;

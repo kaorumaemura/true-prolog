@@ -1,0 +1,257 @@
+subsumes_term(a,a).
+subsumes_term(f(X,Y),f(Z,Z)).
+subsumes_term(f(Z,Z),f(X,Y)).
+subsumes_term(g(X),g(f(X))).
+subsumes_term(X,f(X)).
+subsumes_term(X,Y), subsumes_term(Y,f(X)).
+open('/tmp/tp_t1',write,S), write(S,'abc. "d". '), put_char(S,'\n'), close(S), fail.
+open('/tmp/tp_t1',read,S), read(S,X), read(S,Y), read(S,Z), close(S).
+open('/tmp/tp_t1',read,S,[alias(tt)]), get_char(tt,X), peek_char(tt,Y), get_char(tt,Z), close(tt).
+open('/tmp/tp_t1',read,S,[type(binary),alias(tb)]), get_byte(tb,X), peek_byte(tb,Y), catch(get_char(tb,_),error(E,_),true), E = permission_error(P,Q,_), close(tb).
+open('/tmp/tp_t1',read,S,[alias(tb)]), catch(get_byte(tb,_),error(E,_),true), E = permission_error(P,Q,_), close(tb).
+open('/tmp/tp_t1',read,S,[foo]).
+open('/tmp/tp_t1',read,S,[type(text)|X]).
+open('/tmp/tp_t1',read,S,foo).
+open('/tmp/tp_t1',read,S,[X]).
+open('/nodir/x',write,S).
+open(foo(1),read,S).
+open('/tmp/tp_t1',1,S).
+open('/tmp/tp_t2',write,S,[type(binary)]), put_byte(S,65), catch(put_char(S,a),error(E,_),true), E = permission_error(P,Q,_), close(S).
+put_byte(_).
+put_byte(a).
+put_byte(-1).
+put_byte(256).
+put_byte(user_output,65).
+get_byte(user_input,X).
+get_char(user_input,1).
+get_char(_,X).
+get_char(user_input,ab).
+get_code(user_input,a).
+get_code(user_input,-2).
+get_byte(user_input,a).
+peek_char(user_output,X).
+open('/tmp/tp_t1',read,S,[reposition(true),alias(tr)]), stream_property(S,position(P)), get_char(S,A), get_char(S,B), set_stream_position(S,P), get_char(S,C), close(S).
+open('/tmp/tp_t1',read,S), stream_property(S,mode(M)), stream_property(S,eof_action(E)), stream_property(S,type(T)), close(S).
+open('/tmp/tp_t1',read,S,[eof_action(error)]), repeat, get_char(S,C), C == end_of_file, !, catch(get_char(S,D),error(E,_),true), E = permission_error(P,Q,_), close(S).
+open('/tmp/tp_t1',read,S,[eof_action(eof_code)]), repeat, get_char(S,C), C == end_of_file, !, get_char(S,D), stream_property(S,end_of_stream(E)), close(S).
+open('/tmp/tp_t1',read,S), \+ at_end_of_stream(S), repeat, get_char(S,C), at_end_of_stream(S), !, close(S).
+stream_property(foo,X).
+stream_property(S,foo).
+stream_property(S,1).
+stream_property(S,alias(user_input)), stream_property(S,mode(M)).
+set_stream_position(S,1).
+set_stream_position(user_input,_).
+set_stream_position(user_input,foo).
+set_input(_).
+set_input(foo).
+set_input(user_output).
+set_output(user_input).
+set_output(_).
+current_input(S).
+current_input(1).
+close(_).
+close(user_input,foo).
+close(user_input,[foo]).
+close(user_input,[X]).
+flush_output(_).
+flush_output(user_input).
+at_end_of_stream(_).
+at_end_of_stream(foo).
+char_conversion(_,a).
+current_char_conversion(a,X).
+read(user_output,X).
+read(_,X).
+read_term(user_input,X,_).
+read_term(user_input,X,[foo|_]).
+write(_,a).
+write(user_input,a).
+writeq(foo_s,a).
+write_term(user_output,a,[quoted(true)|_]).
+write_term(user_output,a,[quoted(true),_]).
+write_term(a,[max_depth(X)]).
+nl(user_input).
+put_char(_,a).
+put_char(user_output,_).
+halt(a).
+halt(_).
+once(_).
+once(3).
+\+ 3.
+\+ _.
+\+ (fail,1).
+catch(fail,_,true).
+catch(1,_,true).
+catch(G,E,true).
+atom_length(L,L).
+atom_length(1.5,X).
+atom_chars(X,['1'|Y]).
+atom_chars(X,a).
+atom_chars(f(a),X).
+atom_codes(f(a),X).
+atom_codes(X,[0'a,a]).
+atom_codes(X,[0'a,-1]).
+char_code(X,a).
+char_code(X,-1).
+char_code(a,b).
+number_chars(X,[a|b]).
+number_chars(X,a).
+number_chars(X,['3',' ']).
+number_chars(X,[' ','1']).
+number_chars(X,['\n','1']).
+number_chars(X,['0',x,f]).
+number_chars(X,['0','''',a]).
+number_chars(X,['4','2',f(a)]).
+number_chars(X,['-','1']).
+number_chars(X,['-',' ','1']).
+number_chars(X,['1','.','2','E','3']).
+number_chars(X,[]).
+number_chars(X,['/','*','*','/','1']).
+number_codes(X,[0'1|_]).
+number_codes(a,X).
+number_codes(X,a).
+sub_atom(abracadabra,0,5,_,S).
+sub_atom(abracadabra,_,5,0,S).
+sub_atom(abracadabra,3,L,3,S).
+sub_atom(abracadabra,B,2,A,ab).
+sub_atom(banana,3,3,_,S).
+sub_atom(charity,B,3,A,S).
+sub_atom(ab,B,L,A,'').
+sub_atom(a,b,L,A,S).
+sub_atom(a,-1,L,A,S).
+copy_term(f(X,g(X)),f(1,Z)).
+copy_term(X+Y,a+Z).
+findall(X+Y,(X=1),S).
+findall(X,(X=1;X=2),[X,Y]).
+bagof(X,(X=Y;X=Z),L).
+bagof(f(X,Y),(X=a;Y=b),L).
+bagof(X,Y^((X=1,Y=1);(X=2,Y=2)),S).
+bagof(X,Y^((X=1;Y=1);(X=2,Y=2)),S).
+bagof(X,(Y^(X=1;Y=1);X=3),S).
+bagof(X,(X=Y;X=Z;Y=1),S).
+bagof(X,a,foo).
+bagof(X,Y^Z,L).
+bagof(X,1,L).
+setof(X,(X=Y;X=Z),L).
+setof(X,X^(X=1;X=2),L).
+setof(X,member(X,[f(U,b),f(V,c)]),L).
+setof(X,member(X,[V,U,f(U),f(V)]),[a,b,f(b),f(c)]).
+setof(X-Xs,Y^setof(Y,member(X-Y,[a-1,b-2,a-3]),Xs),L).
+setof((K,V),member(V,[V1,V2]),L).
+sort([z,a,z|_],X).
+sort([V,1,a],L).
+keysort([1-1|_],X).
+keysort([1-1],[_|b]).
+keysort([1-1],[a|_]).
+keysort([1|_],X).
+keysort([2-99,1-a,3-f(_),1-z,1-a,2-44],S).
+term_variables(X+f(Y)*X+Z,V).
+term_variables(t,[x,y|a]).
+compare(a,b,c).
+compare(X,a,Y).
+compare(<=,a,b).
+retract((foo_x:-_)).
+retract((4:-X)).
+retract(X).
+retractall((foo:-4)).
+retractall(X).
+retractall(3).
+retractall(atom(_)).
+abolish(abolish/1).
+abolish(foo/_).
+abolish(foo(_)).
+abolish(foo(_)/1).
+clause(_,B).
+clause(4,B).
+current_predicate(foo:bar).
+current_predicate(foo/a).
+current_predicate(1/_).
+current_predicate(append/3).
+current_op(P,xfy,_), P > 1000, P < 1101.
+current_op(P,yfy,A).
+current_op(foo,xfx,A).
+op(30,xfy,++), op(0,xfy,++), current_op(X,Y,++).
+op(max,xfy,++).
+op(30,yfy,++).
+op(30,xfy,0).
+op(30,xfy,[a|_]).
+op(200,xfy,[]).
+op(1000,xfx,[|]).
+op(30,_,++).
+op(_,xfx,++).
+op(30,xfy,(',')).
+op(1100,xfy,'|'), op(0,xfy,'|').
+op(100,xf,+).
+functor(T,foo,65536).
+functor(F,F,0).
+functor(T,1,0).
+functor(foo(a),foo,2).
+functor(foo(a),fo,1).
+arg(X,atom,A).
+arg(0,3,A).
+X = Y, X == Y.
+X is 1 + a.
+X is foo(1,2).
+X is 7 // a.
+X is 1 << a.
+X is 1.5 << 2.
+X is \ 1.5.
+X is max(1,a).
+X is 5 / 2.0.
+X is 0 ** 0.
+X is 0 ** (-1).
+X is 0.0 ** (-1).
+X is 0 ^ (-1).
+X is 2 ** (-1).
+X is 2.0 ^ 3.
+X is (-1) ^ (-1).
+X is (-1) ^ (-2).
+X is (-8) ** 0.5.
+X is truncate(-0.5).
+X is truncate(1.0e30).
+X is round(-7.6).
+X is ceiling(-0.5).
+X is integer(1.0e20).
+X is sign(0.0).
+X is abs(-3.2).
+X is min(2,2.0).
+X is -(-(5)).
+X is - 5.
+X is + 5.
+X is div(7,-2).
+X is 7 // -2.
+X is 7 mod -2.
+X is -7 rem 2.
+X is 1 rem 0.
+X is 1 div 0.
+X is asin(2).
+X is atan2(0,0).
+X is atan2(0.0,0.0).
+X is atan2(1,0).
+X is acos(1).
+X is tan(0.5).
+X is exp(1000).
+X is 1.0e308*10.
+X is log(-1).
+X is 1.7e308+1.7e308.
+X is e ** 1.
+X is cos(pi).
+X is 3 =:= 4.
+1 =:= a.
+_ =:= 1.
+1 < foo(1).
+1.0 =:= 1.
+X = f(X1), X1 = 1.
+call((fail,call(1))).
+call((write(3),call(1))).
+call((write(3),1)).
+G = (write(3),1), call(G).
+call((_,fail)).
+call(1,2).
+call(foo:bar,2).
+call(f(a),b).
+call((fail,3),a).
+call(',',true,X).
+call(;,true,X).
+call(;(true),fail).
+call(->,true,fail).
+call(','(X),true).

@@ -261,7 +261,7 @@ void num_str(Buf *b, Word w)
     else if (is_flt(w)) {
 	double d = fval(w);
 	if (isinf(d) || isnan(d)) { bputs(b, isnan(d) ? "nan" : d > 0 ? "inf" : "-inf"); return; }
-	for (int p = 15; p <= 17; p++) { snprintf(t, 64, "%.*g", p, d); if (strtod(t, NULL) == d) break; }
+	for (int p = fabs(d) < 2.3e-308 ? 1 : 15; p <= 17; p++) { snprintf(t, 64, "%.*g", p, d); if (strtod(t, NULL) == d) break; }
 	if (!strpbrk(t, ".")) {
 	    char *e = strchr(t, 'e');
 	    if (e) { char u[64]; strcpy(u, e); strcpy(e, ".0"); strcat(t, u); } else strcat(t, ".0");

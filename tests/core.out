@@ -163,7 +163,7 @@ _ is 100000000000000.0  ==> 100000000000000.0 ; no
 _ is 1.0e16  ==> 1.0e16 ; no
 _ is 1.0e-5  ==> 1.0e-5 ; no
 _ is 0.0001  ==> 0.0001 ; no
-'$err'(syntax_error(end_of_clause_expected))  ==> syntax
+'$err'(syntax_error(operator_expected))  ==> syntax
 _ is 123456789.0*10  ==> 1234567890.0 ; no
 _ is 0.1+0.2  ==> 0.30000000000000004 ; no
 _ is 1.0e100  ==> 1.0e100 ; no
@@ -252,7 +252,7 @@ number_codes(_,[102,111,111])  ==> err syntax_error(illegal_number)
 number_codes(_,[48,120,49,70])  ==> 31 ; no
 number_codes(_,[48,39,97])  ==> 97 ; no
 number_codes(_,[45,49,50])  ==> -12 ; no
-number_codes(_,[45,32,49,50])  ==> err syntax_error(illegal_number)
+number_codes(_,[45,32,49,50])  ==> -12 ; no
 number_codes(_,[49,46,53,101,51])  ==> 1500.0 ; no
 number_codes(123,_)  ==> [49,50,51] ; no
 number_chars(_,['1','2'])  ==> 12 ; no
@@ -358,10 +358,10 @@ _=[97,65,98]  ==> [97,65,98] ; no
 _=a:b:c  ==> a:b:c ; no
 _=(a:-b,c;d->e)  ==> a:-b,c;d->e ; no
 _=[a|b]  ==> [a|b] ; no
-_= - 1  ==> - 1 ; no
-_= - 1  ==> - 1 ; no
+_= - (1)  ==> - (1) ; no
 _= -1  ==> -1 ; no
-_= - - 1  ==> - - 1 ; no
+_= -1  ==> -1 ; no
+_= - - (1)  ==> - - (1) ; no
 _= - -1  ==> - -1 ; no
 _= -a  ==> -a ; no
 _= - -a  ==> - -a ; no
@@ -382,7 +382,7 @@ _=1+(2+3)  ==> 1+(2+3) ; no
 '$err'(syntax_error(operator_expected))  ==> syntax
 _=2^3^4  ==> 2^3^4 ; no
 _=(2^3)^4  ==> (2^3)^4 ; no
-_=(- 2)^2  ==> (- 2)^2 ; no
+_=(- (2))^2  ==> (- (2))^2 ; no
 _= -2^2  ==> -2^2 ; no
 _= -2^2  ==> -2^2 ; no
 _=1.0  ==> 1.0 ; no
@@ -450,11 +450,11 @@ _={-}  ==> {-} ; no
 _={-a}  ==> {-a} ; no
 _= -{a}  ==> -{a} ; no
 _= -[a]  ==> -[a] ; no
-_= - 1+2  ==> - 1+2 ; no
+_= - (1)+2  ==> - (1)+2 ; no
 _=1-(2-3)  ==> 1-(2-3) ; no
 _=a*(b+c)*d  ==> a*(b+c)*d ; no
 _=a*b*(c*d)  ==> a*b*(c*d) ; no
-_= - 3*2  ==> - 3*2 ; no
+_= - (3)*2  ==> - (3)*2 ; no
 _= -a*2  ==> -a*2 ; no
 _= - (a*2)  ==> - (a*2) ; no
 _= - (a+2)  ==> - (a+2) ; no
@@ -501,11 +501,11 @@ write_term(f(_,'A',1+2),[quoted(true),ignore_ops(true)]),fail  ==> f(_,'A',+(1,2
 write_term([1,2],[quoted(foo)])  ==> err domain_error(write_option,quoted(foo))
 write_term(a,[foo])  ==> err domain_error(write_option,foo)
 write_term(a,_)  ==> err instantiation_error
-writeq(- 1),fail  ==> - 1no
-writeq(- 1.5),fail  ==> - 1.5no
+writeq(- (1)),fail  ==> - (1)no
+writeq(- (1.5)),fail  ==> - (1.5)no
 writeq(1- -1),fail  ==> 1- -1no
-writeq(2- - 1),fail  ==> 2- - 1no
-writeq(- - 1),fail  ==> - - 1no
+writeq(2- - (1)),fail  ==> 2- - (1)no
+writeq(- - (1)),fail  ==> - - (1)no
 writeq([((a):-(b)),(c,d)]),fail  ==> [((a):-(b)),(c,d)]no
 writeq('/*'),fail  ==> '/*'no
 writeq(//),fail  ==> //no

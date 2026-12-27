@@ -271,8 +271,16 @@ static int arith(Word t, int prefer)
     return d;
 }
 /* ---- goals ---- */
+/* bitmap of Y that are used after this point, for gc */
+static int live(void)
+{
+    int k = 0; size_t s = nc;
+    for (int i = 0; i < nv; i++) if (vs[i].perm && vs[i].seen && vs[i].left > 0) { int y = vs[i].y - EH; while (k <= y / 64) { out(0); k++; } cb[s + y / 64] |= (Word)1 << (y & 63); }
+    out(k); return k;
+}
 static size_t label(void) { out(0); return nc - 1; }
 static void patch(size_t l) { cb[l] = nc - l; }
+static void patch_else(size_t l) { live(); patch(l); }	/* alternative of choice point. code before it never comes here */
 typedef struct { size_t l[256]; int n; } Labels;
 static void test(Word g, int k, int op, Labels *ls)
 {
@@ -337,7 +345,7 @@ static void body(Word g, bool last, int cuty)
 	case G_DISJ:
 	    depth++; y = nlev++; out(OP(TRY_ELSE, y, 0, 0)); l1 = label();
 	    body(p[1], last, cuty); clear_regs(); l2 = 0; if (!last) { out(OP(JUMP, 0, 0, 0)); l2 = label(); }
-	    patch(l1); body(p[2], last, cuty); clear_regs(); if (l2) patch(l2);
+	    patch_else(l1); body(p[2], last, cuty); clear_regs(); if (l2) patch(l2);
 	    depth--; return;
 	case G_ITE: case G_SOFT:
 	    depth++; ite_parts(g, &c, &t, &e);
@@ -349,14 +357,14 @@ static void body(Word g, bool last, int cuty)
 		y = nlev++; out(OP(TRY_ELSE, y, 0, 0)); l1 = label();
 		body(c, false, y); out(OP(k == G_SOFT ? SOFTCUT : CUT_Y, y, 0, 0)); clear_regs();
 		body(t, last, cuty); clear_regs(); l2 = 0; if (!last) { out(OP(JUMP, 0, 0, 0)); l2 = label(); }
-		patch(l1);
+		patch_else(l1);
 	    }
 	    body(e, last, cuty); clear_regs(); if (l2) patch(l2);
 	    depth--; return;
 	case G_NOT:
 	    depth++; c = deref(p[1]);
 	    if (simple(c) && count_tests(c) < 256) { Labels ls = { .n = 0 }; cond(c, &ls); out(OP(FAIL_, 0, 0, 0)); while (ls.n) patch(ls.l[--ls.n]); }
-	    else { y = nlev++; out(OP(TRY_ELSE, y, 0, 0)); l1 = label(); body(c, false, y); out(OP(CUT_Y, y, 0, 0)); out(OP(FAIL_, 0, 0, 0)); patch(l1); }
+	    else { y = nlev++; out(OP(TRY_ELSE, y, 0, 0)); l1 = label(); body(c, false, y); out(OP(CUT_Y, y, 0, 0)); out(OP(FAIL_, 0, 0, 0)); patch_else(l1); }
 	    clear_regs(); depth--; break;
 	case G_UNIFY: {
 	    Word a = deref(p[1]), b = deref(p[2]);
@@ -389,7 +397,7 @@ static void body(Word g, bool last, int cuty)
 	    else if (TAG(g) == LST) { put_args(p, 2); f = F_dot; }
 	    else { f = *p; put_args(p + 1, FARITY(f)); }
 	    called = true;
-	    out(OP(last ? env ? D_EXEC : EXEC : CALL, 0, 0, 0)); out((Word)get_pred(f));
+	    { size_t at = nc; out(OP(last ? env ? D_EXEC : EXEC : CALL, 0, 0, 0)); out((Word)get_pred(f)); if (!last) { int k = live(); cb[at] |= (Word)k << 16; } }
 	    clear_regs(); if (last) return; break; }
 	}
 	if (last) finish();
@@ -418,7 +426,7 @@ Clause *compile_clause(Word head, Word bd, bool dyn)
     nv = 0; nc = 0; chunk = 0; depth = 0; construct = 0; nlev = 0; lim = ar; maxreg = 0;
     called = needlev = anycall = anylast = false;
     Word key = 0;
-    if (ar) { Word a = deref(ha[0]); key = TAG(a) == STR ? *PTR(a) : TAG(a) == LST ? F_dot : TAG(a) == ATM || TAG(a) == INT ? a : 0; }
+    if (ar) { Word a = deref(ha[0]); key = TAG(a) == STR ? *PTR(a) : TAG(a) == LST ? F_dot : TAG(a) == ATM || TAG(a) == INT ? a : TAG(a) == BOX ? 1 : 0; }
     if (ar) for (int i = 0; i < ar; i++) scan(ha[i]);
     ana(bd, true, false);
     if (lim < 1) lim = 1;

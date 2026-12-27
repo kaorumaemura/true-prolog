@@ -3,6 +3,7 @@
 #include <unistd.h>
 #define NSTR 256
 Stream streams[NSTR]; int cur_in, cur_out = 1;
+int fl_conv, conv_tab[256];
 static OpDef *ops; static size_t nops;
 
 int new_stream(void)
@@ -66,6 +67,10 @@ Stream *out_stream(Word w)
 Stream *in_stream(Word w)
 { if (!w) return &streams[cur_in]; Stream *s = find(w); if (s->mode != atom_s("read")) perm_err("input", "stream", w); return s; }
 
+void chk_type(Stream *s, bool b)
+{
+    if (s->binary != b) perm_err(s->mode == atom_s("read") ? "input" : "output", b ? "text_stream" : "binary_stream", mkstream(s - streams));
+}
 /* ---- operators ---- */
 OpDef *get_op(Word a) { static OpDef none; size_t i = AIDX(a); return i < nops ? &ops[i] : &none; }
 static void setop(int p, int type, Word name)
@@ -93,9 +98,9 @@ Word ops_list(void)
 void init_ops(void)
 {
     static const struct { int p, t; const char *n; } d[] = {
-	{1200,XFX,":- -->"},{1200,FX,":- ?-"},{1100,XFY,"; |"},{1105,XFY,"|"},{1050,XFY,"-> *->"},{1000,XFY,","},{990,XFX,":="},{900,FY,"\\+"},
-	{700,XFX,"= \\= == \\== @< @> @=< @>= =.. is =:= =\\= < > =< >= >:< :< as =@= \\=@="},{600,XFY,":"},{500,YFX,"+ - /\\ \\/ xor"},
-	{400,YFX,"* / // mod rem << >> div rdiv divmod tdiv"},{200,XFX,"**"},{200,XFY,"^"},{200,FY,"- + \\"},
+	{1200,XFX,":- -->"},{1200,FX,":- ?-"},{1100,XFY,"; |"},{1105,XFY,"|"},{1050,XFY,"-> *->"},{1000,XFY,","},{900,FY,"\\+"},
+	{700,XFX,"= \\= == \\== @< @> @=< @>= =.. is =:= =\\= < > =< >= >:< :< as =@= \\=@="},{600,XFY,":"},{500,YFX,"+ - /\\ \\/"},
+	{400,YFX,"* / // mod rem << >> xor div rdiv"},{200,XFX,"**"},{200,XFY,"^"},{200,FY,"- + \\"},
 	{1150,FX,"dynamic discontiguous initialization meta_predicate module_transparent multifile public table"} };
     for (size_t i = 0; i < sizeof d / sizeof *d; i++) {
 	char b[256]; strcpy(b, d[i].n);

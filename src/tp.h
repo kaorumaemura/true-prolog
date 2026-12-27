@@ -50,11 +50,13 @@ extern size_t natoms, nfunctors;
 /* ---- code ---- */
 typedef struct Clause {
     struct Clause *next, *prev;
-    Word key;			/* first argument, 0 = variable */
+    struct Clause *knext, *kprev;	/* clauses of same key, when idx is true */
+    Word key;			/* first argument, 0 = variable, 1 = float or big integer */
     uint64_t born, died;
     Pred *pred;
     struct Record *src;		/* source term of dynamic clause */
-    int ncode;
+    struct Clause *dnext;	/* list of erased clauses which are still linked */
+    int ncode; bool idx;
     Word code[];
 } Clause;
 
@@ -70,7 +72,10 @@ struct Pred {
     CFun c; NFun nd; Word *code;
     bool builtin, dynamic, discontiguous, defined;
     int file;			/* load id, to replace when consulted again */
-    int hinst;
+    Clause *alive;		/* hint for first_alive */
+    Clause *dead; int ndead, dlimit;
+    int nvar;			/* number of clauses whose key is 0 */
+    struct Index *index;	/* hash table of keys. only when nvar = 0 */
 };
 
 typedef struct Record { size_t n; Word root; int nvars; Word w[]; } Record;
@@ -99,6 +104,7 @@ typedef struct {
     char *cstack, *cmax;
     uint64_t gen, inf;
     Pred *cur;			/* for context of error */
+    Pred *pclause;		/* $clause/3 */
     jmp_buf *jb;
     Record *ball;
     volatile int sig;
@@ -151,6 +157,7 @@ Word mklist(Word *w, size_t n, Word tail);
 Word mkcodes(const char *s, size_t n, Word tail);
 Word mkchars(const char *s, size_t n, Word tail);
 Record *record(Word t);
+Record *record_tmp(Word t);
 Word instantiate(Record *r);
 Word copy_term(Word t);
 void check_c(void);
@@ -209,8 +216,7 @@ enum { AR1_EVAL };
 /* stream.c read.c write.c */
 typedef struct {
     FILE *f; Word name, alias, mode; int pb[4], npb;
-    long line, pos, col; bool used, tty, eof, binary; int past;
-    int eofact;
+    long line, pos, col; bool used, tty, eof, binary, repos, past; int eofact;	/* 0 eof_code 1 error 2 reset */
     char *mem; size_t mlen, mpos; Buf *out;
 } Stream;
 extern Stream streams[]; extern int cur_in, cur_out;
@@ -220,6 +226,8 @@ int  speekc(Stream *s);
 void sput(Stream *s, const char *p, size_t n);
 int  new_stream(void);
 void init_streams(void);
+extern int fl_conv, conv_tab[256];	/* char_conversion */
+Word mkstream(int i); void chk_type(Stream *s, bool binary);
 Stream *out_stream(Word w); Stream *in_stream(Word w);
 typedef struct { short pre, inf, post; unsigned char tpre, tinf, tpost; } OpDef;
 enum { XFX, XFY, YFX, FY, FX, XF, YF };
@@ -230,7 +238,7 @@ bool add_op(int p, Word type, Word name);
 extern Word read_names, read_vars, read_single; extern long read_line;
 Word read_term(Stream *s);	/* sets read_names etc. */
 Word parse_string(const char *p, size_t n);
-extern int fl_dq, fl_unknown, fl_occurs;
+extern int fl_dq, fl_unknown, fl_occurs, fl_iso;	/* fl_iso: no extension of syntax */
 enum { W_QUOTE = 1, W_IGNORE = 2, W_NUMVAR = 4, W_SPACE = 8 };
 void write_term(Buf *b, Word t, int flags, int prec);
 void write_atom(Buf *b, Word a, int flags);
@@ -239,11 +247,35 @@ void write_atom(Buf *b, Word a, int flags);
 Clause *compile_clause(Word head, Word body, bool dyn);
 Pred *add_clause(Word t, bool atend, int file);
 void check_body(Word b, Word whole);
-void erase_clause(Clause *c);
 
 /* engine.c */
 int  solve(Word goal);		/* 1 yes 0 no -1 exception in M.ball */
 void init_engine(void);
+/* index.c */
+void erase_clause(Clause *c);
+void link_clause(Pred *p, Clause *c, bool end);
+void erase_all(Pred *p);
+void sweep(Pred *p, Choice *b);
+Clause *first_alive(Pred *p);
+bool make_index(Pred *p);
+Clause *index_first(Pred *p, Word key);
+#define MINIDX 8
+#define MATCH(c, k) (!(c)->key || !(k) || (c)->key == (k))
+static inline Clause *kfirst(Pred *p, Word k)
+{ return k && p->nclauses >= MINIDX && !p->nvar && (p->index || make_index(p)) ? index_first(p, k) : p->first; }
+static inline Clause *knext(Clause *c, Word k) { return c->idx && c->key == k ? c->knext : c->next; }
+static inline Clause *skip_static(Clause *c, Word k) { while (c && !MATCH(c, k)) c = c->next; return c; }
+static inline Clause *skip_dyn(Clause *c, Word k, uint64_t g)
+{ while (c && !(MATCH(c, k) && c->born <= g && c->died > g)) c = knext(c, k); return c; }
+static inline Clause *start_dyn(Pred *p, Word k, uint64_t g)
+{ Clause *c = kfirst(p, k); return skip_dyn(c == p->first && p->ndead ? first_alive(p) : c, k, g); }
+/* gc.c */
+#ifndef GCMIN
+#define GCMIN ((size_t)1 << 20)	/* words allocated between gc */
+#endif
+void gc(int arity);
+void clause_garbage(Clause *c);
+extern Int gc_count, gc_ms, gc_freed;
 /* builtins.c */
 void init_builtins(void);
 void defdet(const char *name, int ar, CFun f);

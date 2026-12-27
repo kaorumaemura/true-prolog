@@ -1,6 +1,6 @@
 CC = gcc
 CFLAGS = -O2 -g -Wall -Wno-misleading-indentation -flto=auto
-SRC = src/term.c src/arith.c src/stream.c src/read.c src/write.c src/compile.c src/engine.c src/builtins.c src/main.c
+SRC = src/term.c src/arith.c src/stream.c src/read.c src/write.c src/compile.c src/engine.c src/gc.c src/index.c src/builtins.c src/main.c
 OBJ = $(SRC:src/%.c=build/%.o) build/boot.o
 
 tpl: $(OBJ)
