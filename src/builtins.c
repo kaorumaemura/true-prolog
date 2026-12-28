@@ -431,6 +431,12 @@ static bool add_dyn(Word t, bool end)
 B(b_last_ref) { return RET(0, mkstr(functor(atom_s("$clause"), 1), MKINT(cref(lastc)))); }
 B(b_cref) { return RET(1, mkstr(functor(atom_s("$clause"), 1), MKINT(cref((Clause *)(IVAL(ARG(0)) << 3))))); }	/* from number of '$clause'/3 */
 B(b_ref_src) { Clause *c = ref_clause(A[0]); if (!c->src) return false; Word t = instantiate(c->src), h = PTR(t)[1]; if (c->pred->mod) { Pred *p = c->pred; Word x = deref(h); if (is_atom(x)) x = FNAME(p->base->fun); h = mkstr(F_colon, p->mod, x); } return RET(1, h) && RET(2, PTR(t)[2]); }
+B(b_next_ref)	/* '$next_ref'(Head, Ref0, Ref): next clause with source. Ref0 is 0 at first */
+{
+    Word m = 0, h = strip_mod(A[0], &m); Clause *c = ARG(1) == MKINT(0) ? target(mpred(m, fun_of(h)))->first : ref_clause(A[1])->next;
+    while (c && (c->died != ~0UL || !c->src)) c = c->next;
+    return c && RET(2, mkstr(functor(atom_s("$clause"), 1), MKINT(cref(c))));
+}
 B(b_ref_erase) { Clause *c = ref_clause(A[0]); Pred *p = c->pred; erase_clause(c); if (p->kind == P_USER) sweep(p, M.B); return true; }
 B(b_asserta) { return add_dyn(A[0], false); }
 B(b_assertz) { return add_dyn(A[0], true); }
@@ -574,7 +580,7 @@ B(b_nb_del) { Word k = get_atom(A[0]); for (int i = 0; i < ngv; i++) if (gv[i].k
 B(b_op) /* '$op'(P,T,Name) checked in Prolog */ { return add_op(get_int(A[0]), get_atom(A[1]), get_atom(A[2])); }
 B(b_ops) { return RET(0, ops_list()); }
 B(b_optype) { OpDef *o = get_op(get_atom(A[0])); return RET(1, MKINT(o->pre)) && RET(2, MKINT(o->inf)) && RET(3, MKINT(o->post)); }
-B(b_flag) { int *f[] = { &fl_dq, &fl_unknown, &fl_occurs, &fl_iso, &fl_conv }; int *p = f[IVAL(ARG(0))]; Word v = ARG(1); if (is_var(v)) return RET(1, MKINT(*p)); *p = IVAL(v); return true; }
+B(b_flag) { int *f[] = { &fl_dq, &fl_unknown, &fl_occurs, &fl_iso, &fl_conv, &fl_src }; int *p = f[IVAL(ARG(0))]; Word v = ARG(1); if (is_var(v)) return RET(1, MKINT(*p)); *p = IVAL(v); return true; }
 
 /* ---- input output ---- */
 Word mkstream(int i) { return mkstr(functor(atom_s("$stream"), 1), MKINT(i)); }
@@ -637,6 +643,7 @@ B(b_sprops)
     static const char *ea[] = { "eof_code", "error", "reset" }; l = mkcons(prop("eof_action", atom_s(ea[s->eofact])), l);
     if (in) l = mkcons(prop("end_of_stream", atom_s(s->past ? "past" : !s->tty && s - streams > 2 && speekc(s) < 0 ? "at" : "not")), l);
     if (s->repos) l = mkcons(prop("position", posterm(s)), l);
+    if (s->tty) l = mkcons(prop("tty", ATOM(true)), l);
     return RET(1, l);
 }
 B(b_char_conv) { Word a = ARG(0), b = ARG(1); int x, y; u8_get(ANAME(a), &x); u8_get(ANAME(b), &y); if (x < 256) conv_tab[x] = y; return true; }
@@ -701,6 +708,13 @@ B(b_library) /* predicate that user can redefine */ { Word f = ARG(0); get_pred(
 B(b_getenv) { char *s = getenv(ANAME(get_atom(A[0]))); return s && RET(1, atom_s(s)); }
 B(b_exists) { FILE *f = fopen(text(A[0], "text")->s, "r"); if (!f) return false; fclose(f); return true; }
 B(b_gc) { M.hlim = M.heap; return true; }	/* at next call */
+B(b_shebang)	/* '$shebang'(S): skips first line if it begins with #! */
+{
+    Stream *s = in_stream(A[0]); int c = sgetc(s), d;
+    if (c != '#') { sungetc(s, c); return false; }
+    if ((d = sgetc(s)) != '!') { sungetc(s, d); sungetc(s, c); return false; }
+    while ((c = sgetc(s)) >= 0 && c != '\n') ; sungetc(s, c); return true;
+}
 B(b_tty) { return streams[0].tty; }
 
 void init_builtins(void)
@@ -721,7 +735,7 @@ void init_builtins(void)
 	{"set_input",1,b_set_in},{"set_output",1,b_set_out},{"$open",5,b_open},{"$put_byte",2,b_put_byte},{"set_stream_position",2,b_set_pos},{"$streams",1,b_streams},{"$sprops",2,b_sprops},{"$char_conv",2,b_char_conv},{"$get_conv",2,b_get_conv},{"close",1,b_close},{"flush_output",1,b_flush},{"$stream_info",6,b_stream_info},
 	{"write",1,b_write},{"writeq",1,b_writeq},{"print",1,b_print},{"$write",4,b_write_t},{"nl",0,b_nl},{"nl",1,b_nl1},{"$put",1,b_put},{"$put",2,b_put2},
 	{"$tab",2,b_tab},{"$getc",4,b_getc},{"$read",6,b_read},{"$ffloat",4,b_ffloat},{"$fillpad",2,b_fillpad},{"$cap_on",1,b_cap_on},{"$cap_off",1,b_cap_off},{"$halt",1,b_halt},{"$last_ref",1,b_last_ref},{"$cref",2,b_cref},{"$ref_src",3,b_ref_src},{"erase",1,b_ref_erase},{"$undef_on",0,b_undef_on},{"$gvars",1,b_gvars},{"nb_delete",1,b_nb_del},{"throw",1,b_throw},
-	{"$stat",2,b_stat},{"get_time",1,b_get_time},{"$choice",1,b_det},{"$scc_on",0,b_scc_on},{"cyclic_term",1,t_cyclic},{"acyclic_term",1,t_acyclic},{"$system",0,b_system},{"$library",1,b_library},{"getenv",2,b_getenv},{"exists_file",1,b_exists},{"$tty",0,b_tty},{"garbage_collect",0,b_gc},
+	{"$stat",2,b_stat},{"get_time",1,b_get_time},{"$choice",1,b_det},{"$scc_on",0,b_scc_on},{"cyclic_term",1,t_cyclic},{"acyclic_term",1,t_acyclic},{"$system",0,b_system},{"$library",1,b_library},{"getenv",2,b_getenv},{"exists_file",1,b_exists},{"$tty",0,b_tty},{"$shebang",1,b_shebang},{"$next_ref",3,b_next_ref},{"garbage_collect",0,b_gc},
     };
     for (size_t i = 0; i < sizeof d / sizeof *d; i++) defdet(d[i].n, d[i].a, d[i].f);
     defnd("arg", 3, b_arg); setlocale(LC_CTYPE, "C.UTF-8"); defnd("$split", 3, b_asplit); defnd("sub_atom", 5, b_asub); defnd("$ssplit", 3, b_ssplit); defnd("sub_string", 5, b_ssub); defnd("$clause", 3, b_clause); M.pclause = get_pred(functor(atom_s("$clause"), 3));

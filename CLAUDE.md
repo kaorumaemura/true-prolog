@@ -15,7 +15,7 @@
 | 2 | ISO の残り（入出力・エラー）、GC、消した節と findall のメモリ回収 | できた（12-27）。構文の適合テスト 366 問 OK |
 | 3 | 高速化: 第 1 引数の索引、命令の融合、テストで始まる節は選択点をあとで作る（`TRY_`） | できた（12-27） |
 | 4 | SWI の機能（モジュール・文字列・clpfd・循環する項・cleanup・tabling・ライブラリ） | できた（12-28）。ないもの: スレッド・dict・csv・settings・persistency・http など（`use_module` すると existence_error） |
-| 5 | 説明書と公開。GitHub のホームページ（Pages）で紹介し、ほかの処理系とのベンチマークも載せる。**マニュアルもホームページに加える**（カオルさんの指示 12-27。**完成してから**） | まだ |
+| 5 | 説明書と公開。GitHub のホームページ（Pages）で紹介し、ほかの処理系とのベンチマークも載せる。**マニュアルもホームページに加える**（カオルさんの指示 12-27。**完成してから**） | 説明書 `doc/`（13 章）ができた（12-28）。ホームページと公開はまだ |
 
 ## 中身
 `tp.h` 共通 ／ `term.c` 項・ユニファイ・比較・記録 ／ `arith.c` 計算（GMP）／ `stream.c` 入出力・演算子 ／ `read.c` ／ `write.c` ／ `compile.c` 節 → 命令 ／ `engine.c` 命令を動かす ／ `gc.c` ごみ集め ／ `index.c` 節の一覧と索引 ／ `builtins.c` 組み込み述語 ／ `cyclic.c` 循環する項と変種の表 ／ `table.c` tabling ／ `sys.c` ファイル・時刻など ／ `lib/` ライブラリ（`INDEX.pl` は make が作る。知らない述語を呼ぶとここから自動で読む） ／ `boot.pl` Prolog で書いた部分（C に埋めこむ）
@@ -44,6 +44,9 @@
 - 2 段目の索引（12-28。`index.c` の `deep_key`）: 第 1 引数がリストや構造のとき、先頭 48 個の中身のハッシュで節をさがす。同じ関数子の節が 8 個以上で、どの節にも変数がないときだけ作る。`run()` のふつうの道には判定を足さず、`ix_first`・`ix_next`・`look_miss` の中だけで使う。テストは `tests/index.pl`（ランダム）
 - `Clause` のよく使う項目は `code[]` のすぐ前に置く（はなすと `count` が 2 割おそくなった）
 - 分数（12-28。`K_RAT`）: `1r3`・`rdiv`・`rational`・`rationalize`・`numerator`・`denominator`。SWI に合わせた。`--iso` では `1r3` を読まない。`2^(-1)` は 0.5（SWI と同じ。12-28 カオルさんが決めた）、`--iso` では ISO どおりエラー。`prefer_rationals` は false のまま変えられない。`tests/rat.py` で Python の Fraction とくらべる。SWI 付属の simplex が動く
-- まだない: dict、スレッド
+- まだない: dict、スレッド。ほかに 12-28 に説明書を書いて分かったもの: `write_term` の `max_depth` と `variable_names`、`occurs_check` フラグ、`time/1` の推論数がおかしい（`doc/12-kimari.md` に書いた）
+- 説明書 `doc/`: 例の画面は本物。直したら `python3 doc/check.py`（端末と同じ形で動かしてくらべる。`fill 章` で答えを書きなおす → 目で確かめる）。述語を足したら 13 章にも書く（書かないと check がちがいを出す）
+- 起動の引数（12-28。`$scan`）: 最初のファイルのあとは、本当にある `.pl` だけ読み、残りは `argv`。`#!` のあるファイルは残りを全部わたす。`[user]` は `$load_file1` に `user` をわたす。`listing` のために、自分で書いた節（ライブラリのほか）は元の形も持つ（`fl_src`）。質問の画面の名前と制約は `$answer`。テストは `tests/cmdline.sh`
+- 12-28 に直した不具合: 端末で `;` が効かなかった（`$eol`）。属性つき変数を使ったあとに足した節で、`clause`・`listing`・`retract` の頭と体の変数が切れていた（`compile_clause` で `sbody` も写す。`tests/attclause.pl`）。`tests/` はパイプで動かすので、画面のことは `doc/check.py` で見る
 - clpfd のランダム試験: `./tpl -q tests/clpfd_rand.pl -g "go(1,2000)" -t halt`（`-g` がないと何も動かない）
 - `tests/arith.py` は計算の答えを Python で確かめる（SWI にたよらない）

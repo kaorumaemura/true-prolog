@@ -1,0 +1,95 @@
+0
+same
+:- dynamic p/1.
+
+p(A) :-
+    A == ao.
+
+:- dynamic q/2.
+
+q(A,B) :-
+    r(B),
+    \+A = B,
+    (   A = f(C)
+    ->  r(C)
+    ;   true
+    ).
+
+same
+gone
+1
+same
+:- dynamic p/1.
+
+p(A) :-
+    A == ao.
+
+:- dynamic q/2.
+
+q(A,B) :-
+    r(B),
+    \+A = B,
+    (   A = f(C)
+    ->  r(C)
+    ;   true
+    ).
+
+same
+gone
+2
+same
+:- dynamic p/1.
+
+p(A) :-
+    A == ao.
+
+:- dynamic q/2.
+
+q(A,B) :-
+    r(B),
+    \+A = B,
+    (   A = f(C)
+    ->  r(C)
+    ;   true
+    ).
+
+same
+gone
+3
+same
+:- dynamic p/1.
+
+p(A) :-
+    A == ao.
+
+:- dynamic q/2.
+
+q(A,B) :-
+    r(B),
+    \+A = B,
+    (   A = f(C)
+    ->  r(C)
+    ;   true
+    ).
+
+same
+gone
+4
+same
+:- dynamic p/1.
+
+p(A) :-
+    A == ao.
+
+:- dynamic q/2.
+
+q(A,B) :-
+    r(B),
+    \+A = B,
+    (   A = f(C)
+    ->  r(C)
+    ;   true
+    ).
+
+same
+gone

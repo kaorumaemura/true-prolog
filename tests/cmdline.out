@@ -1,0 +1,121 @@
+$ tpl a.pl x y
+[x,y]
+[0]
+$ tpl a.pl -- x y
+[x,y]
+[0]
+$ tpl a.pl b.pl -x --y=1
+['-x','--y=1']
+[0]
+$ tpl a.pl x -- y
+[x,--,y]
+[0]
+$ tpl a.pl data.txt b.pl
+['data.txt','b.pl']
+[0]
+$ tpl b.pl a.pl x
+[x]
+[0]
+$ tpl a.pl
+[]
+[0]
+$ ./s x -v -q b.pl
+[x,'-v','-q','b.pl']
+[0]
+$ ./s
+[]
+[0]
+$ tpl e.pl
+Error: foo_x/0: Unknown procedure foo_x/0
+[2]
+$ tpl f.pl
+Warning: goal failed: main
+[1]
+$ tpl h.pl
+[7]
+$ tpl -q m.pl -g m -t halt -- a b
+[a,b]
+[0]
+$ tpl -q -g fail
+Warning: goal failed: fail
+[1]
+$ tpl -q -g throw(x)
+Error: uncaught exception: x
+[2]
+$ tpl nofile.pl -q
+Error: source_sink `'nofile.pl'' does not exist
+[0]
+$ tpl -q l.pl -g listing(a/2) -t halt
+a(A,B) :-
+    b(A),
+    (   A > 1
+    ->  B = 2
+    ;   \+A = 3
+    ),
+    !.
+a(A,'Q z').
+
+[0]
+$ tpl -q l.pl -g listing(b) -t halt
+b(1).
+
+[0]
+$ tpl -q l.pl -g listing(g//0) -t halt
+g(A,B) :-
+    A = [x|C],
+    g(C,B).
+g(A,B) :-
+    A = B.
+
+[0]
+$ tpl -q l.pl -g listing(h/1) -t halt
+h(A) :-
+    !,
+    A = 1.
+
+[0]
+$ tpl -q l.pl -g listing(t/2) -t halt
+:- table t/2.
+
+t(A,B) :-
+    t(A,C),
+    b(C),
+    B = C.
+t(1,2).
+
+[0]
+$ tpl -q l.pl -g listing(d/1) -t halt
+:- dynamic d/1.
+
+d(1).
+
+[0]
+$ tpl -q l.pl -g listing(nai/1) -t halt
+[0]
+true.
+true.
+zz(1).
+zz(A) :-
+    A > 1,
+    A < 5.
+
+true.
+dif(X,a).
+freeze(X,write(a)).
+true.
+X in 4..5.
+Z = f(X),
+X#=Y+2.
+X = f(Z),
+dif(f(Z),Y).
+when(ground(X+Y),true).
+put_attr(X,foo,bar).
+Y = 1.
+when((nonvar(X);ground(Y+Z)),true).
+L = [A|_],
+A in 1..2.
+_X in 4..sup.
+X = f(Y,Z,Y).
+X = Y,
+Z = g(Y,_W).
+X = @(S_1,[S_1=f(S_1,Y)]).

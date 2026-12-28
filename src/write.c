@@ -98,6 +98,7 @@ static void wt(Buf *b, Word t, int fl, int prec)
 	if (TAG(i) == INT && IVAL(i) >= 0) {
 	    int k = snprintf(tmp, 64, "%c", (int)('A' + IVAL(i) % 26)); if (IVAL(i) >= 26) k += snprintf(tmp + k, 60, "%ld", (long)(IVAL(i) / 26));
 	    tok(b, tmp, k); return; }
+	if ((fl & W_NAMES) && is_atom(i)) { tok(b, ANAME(i), ALEN(i)); return; }
     }
     if (!(fl & W_IGNORE)) {
 	if (f == F_curly) { bputc(b, '{'); wt(b, p[1], fl, 1200); bputc(b, '}'); return; }

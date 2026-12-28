@@ -468,8 +468,10 @@ copy_term(T,C,Gs) :- term_attvars(T,Vs), ( Vs == [] -> Gs = [], copy_term(T,C) ;
 '$susp_goals'([],L,L).
 '$susp_goals'([s(D,G)|T],L0,L) :- ( D == done -> L0 = L1 ; D = done, '$susp_goal'(G,L0,L1) ), '$susp_goals'(T,L1,L).
 '$susp_goal'(dif(X,Y),L0,L) :- !, unifiable(X,Y,U), ( U = [A=B] -> ( ( var(X) ; var(Y) ) -> L0 = [dif(X,Y)|L] ; L0 = [dif(A,B)|L] ) ; '$pairs_eq'(U,As,Bs), A =.. [f|As], B =.. [f|Bs], L0 = [dif(A,B)|L] ).
+'$susp_goal'('$when'(_,G),L,L) :- '$when_done'(G), !.
 '$susp_goal'('$when'(C,G),[when(C1,G1)|L],L) :- !, '$when_goal'(G,C,C1,G1).
 '$susp_goal'(G,[G|L],L).
+'$when_done'(G) :- ( G = '$when'(_,G1) -> '$when_done'(G1) ; G = '$when_or'(D,_,_), D == done ).
 '$when_goal'('$when'(B,G),A,(A,C),G1) :- !, '$when_goal'(G,B,C,G1).
 '$when_goal'('$when_or'(done,C,G),_,C,G1) :- !, G1 = G.
 '$when_goal'(G,C,C,G).
@@ -678,7 +680,7 @@ close(S,O) :- '$opt_list'(O), '$copts'(O), close(S).
 '$copts'([]).
 '$copts'([H|T]) :- ( var(H) -> '$inst_error' ; H = force(X), ( var(X) -> '$inst_error' ; ( X == true ; X == false ) ) -> true ; '$dom_error'(close_option,H) ), '$copts'(T).
 stream_property(S,P) :- ( var(S) -> true ; S = '$stream'(_) -> true ; '$dom_error'(stream,S) ),
-    ( var(P) -> true ; atom(P), memberchk(P,[input,output]) -> true ; compound(P), functor(P,N,1), memberchk(N,[mode,alias,file_name,type,reposition,eof_action,end_of_stream,position]) -> true ; '$dom_error'(stream_property,P) ),
+    ( var(P) -> true ; atom(P), memberchk(P,[input,output]) -> true ; compound(P), functor(P,N,1), memberchk(N,[mode,alias,file_name,type,reposition,eof_action,end_of_stream,position,tty]) -> true ; '$dom_error'(stream_property,P) ),
     ( var(S) -> '$streams'(L), member(S,L) ; true ), '$sprops'(S,Ps), member(P,Ps).
 flush_output :- current_output(S), flush_output(S).
 write(S,T) :- '$write'(S,T,4,1200).
@@ -862,10 +864,10 @@ consult(L) :- '$strip_module'(L,user,M,L1), '$consult'(L1,M).
 '$consult'([H|T],M) :- !, '$consult'(H,M), '$consult'(T,M).
 '$consult'(L,M) :- '$known_lib'(L), !, M = M.
 '$consult'(F,M) :- '$file'(F,P), '$load_file'(P,M,Mod), ( Mod == M -> true ; '$mod_file'(Mod,_,Ex), '$import_all'(Ex,Mod,M) ).
-'$load_file'(P,M,Mod) :- '$flag'(3,Iso), ( '$libdir'(LD), sub_atom(P,0,_,_,LD) -> '$flag'(3,0), Dq1 = 0 ; Dq1 = keep ), ( catch('$load_file1'(P,M,Mod,Dq1),E,true) -> true ; true ), '$flag'(3,Iso), ( nonvar(E) -> throw(E) ; true ).
-'$load_file1'(P,M,Mod,Dq1) :- open(P,read,S), '$cur_load'(Old), '$curmod'(OldM), '$flag'(0,Dq), ( Dq1 == 0 -> '$flag'(0,0) ; true ), nb_getval('$init',I0), nb_getval('$path',P0),
+'$load_file'(P,M,Mod) :- '$flag'(3,Iso), '$flag'(5,Src), ( '$libdir'(LD), sub_atom(P,0,_,_,LD) -> '$flag'(3,0), '$flag'(5,0), Dq1 = 0 ; Dq1 = keep ), ( catch('$load_file1'(P,M,Mod,Dq1),E,true) -> true ; true ), '$flag'(3,Iso), '$flag'(5,Src), ( nonvar(E) -> throw(E) ; true ).
+'$load_file1'(P,M,Mod,Dq1) :- ( P == user -> S = user_input ; open(P,read,S), ( '$shebang'(S) -> true ; true ) ), '$cur_load'(Old), '$curmod'(OldM), '$flag'(0,Dq), ( Dq1 == 0 -> '$flag'(0,0) ; true ), nb_getval('$init',I0), nb_getval('$path',P0),
     '$load_id'(_), '$curmod'(M), nb_setval('$init',[]), nb_setval('$path',P), retractall('$loaded'(P,_)), assertz('$loaded'(P,M)),
-    ( catch('$load'(S,P),E,true) -> true ; true ), close(S), '$curmod'(Mod),
+    ( catch('$load'(S,P),E,true) -> true ; true ), ( P == user -> ( '$tty', line_position(user_output,Col), Col > 0 -> nl(user_output) ; true ) ; close(S) ), '$curmod'(Mod),
     '$load_id'(Old), ( nonvar(E) -> '$curmod'(OldM), '$flag'(0,Dq), nb_setval('$init',I0), nb_setval('$path',P0), throw(E) ; true ),
     nb_getval('$init',I), nb_setval('$init',[]), reverse(I,I1), '$inits'(I1),
     '$curmod'(OldM), '$flag'(0,Dq), nb_setval('$init',I0), nb_setval('$path',P0).
@@ -909,8 +911,8 @@ strip_module(T,M,P) :- '$strip_module'(T,user,M,P).
 % libraries whose predicates are all in the system
 '$known_lib'(L) :- nonvar(L), L = library(X), atom(X), memberchk(X,[between,system,format,when,dif,tabling,arithmetic,statistics,freeze,attvar,apply_macros,iso_ext,listing,prolog_stack,quintus,dialect,shell,filesex,sort,portray_text,make,check,edit,prolog_source]).
 '$lib_file'(X,P) :- '$libdir'(D), '$text_atom'(X,X1), atomic_list_concat([D,/,X1,'.pl'],P0), exists_file(P0), '$realpath'(P0,P).
-include(F) :- '$file'(F,P), open(P,read,S), ( catch('$load'(S,P),E,true) -> true ; true ), close(S), ( nonvar(E) -> throw(E) ; true ).
-'$file'(user,'/dev/stdin') :- !.
+include(F) :- '$file'(F,P), open(P,read,S), ( '$shebang'(S) -> true ; true ), ( catch('$load'(S,P),E,true) -> true ; true ), close(S), ( nonvar(E) -> throw(E) ; true ).
+'$file'(user,user) :- !.
 '$file'(F,_) :- var(F), !, '$inst_error'.
 '$file'(library(X),P) :- '$path_name'(X,X1), '$lib_file'(X1,P), !.
 '$file'(F,P) :- F \= library(_), ( atom(F) -> F1 = F ; string(F) -> '$text_atom'(F,F1) ; F = (_/_) -> '$path_name'(F,F1) ; '$type_error'(atom,F) ),
@@ -931,7 +933,7 @@ file_base_name(F,B) :- atom_codes(F,C), ( append(_,[0'/|Y],C), \+ memberchk(0'/,
 '$cond1'(endif,[_|I]) :- nb_setval('$if',I).
 '$cond_test'(G,Y) :- '$curmod'(M), ( catch(M:G,E,('$print_error'(E),fail)) -> Y = on ; Y = off ).
 '$load0'(S,P) :- repeat, catch('$load1'(S,P,T),E,('$print_error'(E),T=x)), T == end_of_file, !.
-'$load1'(S,P,T) :- '$read'(S,T,_,_,Si,L), ( T == end_of_file -> true ; nb_getval('$if',I), '$cond'(T,I) -> true ; nb_getval('$if',[X|_]), X \== on -> true ; '$singles'(Si,T,P,L), '$handle'(T,L) ).
+'$load1'(S,P,T) :- ( P == user, '$tty' -> write(user_output,'|: '), flush_output(user_output) ; true ), '$read'(S,T,_,_,Si,L), ( T == end_of_file -> true ; nb_getval('$if',I), '$cond'(T,I) -> true ; nb_getval('$if',[X|_]), X \== on -> true ; '$singles'(Si,T,P,L), '$handle'(T,L) ).
 '$begin_module'(M,Ex) :- '$must'(atom,M), '$must'(list,Ex), nb_getval('$path',P), retractall('$mod_file'(M,_,_)), assertz('$mod_file'(M,P,Ex)), retractall('$loaded'(P,_)), assertz('$loaded'(P,M)),
     '$curmod'(M), ( '$libdir'(D), sub_atom(P,0,_,_,D) -> '$sysmod'(M) ; true ), '$exp_ops'(Ex).
 '$exp_ops'([]).
@@ -983,12 +985,16 @@ file_base_name(F,B) :- atom_codes(F,C), ( append(_,[0'/|Y],C), \+ memberchk(0'/,
 '$no_rule'(H) :- throw(error(existence_error(matching_rule,H),_)).
 '$directive'(G,L) :- ( catch(G,E,('$print_error'(E),E=E)) -> true ; format(user_error,'Warning: line ~w: Goal (directive) failed: ~q~n',[L,G]) ), !.
 initialization(G) :- nb_getval('$init',L), nb_setval('$init',[G|L]).
-initialization(G,_) :- initialization(G).
+initialization(G,W) :- ( W == main -> nb_setval('$main_goal',[G]) ; W == now -> call(G) ; initialization(G) ).
 load_files(F,_) :- consult(F).
 expand_term(T,T2) :- ( '$pred'(term_expansion(_,_),K,_), K \== undefined, term_expansion(T,T1) -> true ; T1 = T ), ( nonvar(T1), T1 = (_-->_) -> dcg_translate_rule(T1,T2) ; T2 = T1 ).
 
 % ---- listing
+'$srcs'(P,R0,H,B) :- '$next_ref'(P,R0,R), ( '$ref_src'(R,H,B) ; '$srcs'(P,R,H,B) ).
 listing(S) :- '$strip_module'(S,user,M,P), '$listing'(P,M).
+'$listing'(N//A0,M) :- integer(A0), !, A is A0+2, '$listing'(N/A,M).
+'$listing'(N/A,M) :- '$tabled_pred'(N,A,M,N1), !, format(':- table ~q.~n~n',[N/A]), functor(H1,N1,A), ( clause(M:H1,B), H1 =.. [_|As], H =.. [N|As], portray_clause((H:-B)), fail ; nl ).
+'$listing'(N/A,M) :- functor(H,N,A), '$pred'(M:H,static,_), !, ( '$srcs'(M:H,0,H1,B), \+ B = '$no_rule'(_), ( H1 = _:H2 -> true ; H2 = H1 ), portray_clause((H2:-B)), fail ; nl ).
 '$listing'(N/A,M) :- !, functor(H,N,A), ( '$pred'(M:H,dynamic,_) -> format(':- dynamic ~q.~n~n',[N/A]), ( clause(M:H,B), portray_clause((H:-B)), fail ; nl ) ; true ).
 '$listing'(N,M) :- '$preds'(M,L), ( member(N/A,L), '$listing'(N/A,M), fail ; true ).
 portray_clause(C) :- \+ \+ ( numbervars(C,0,_), '$pc'(C) ).
@@ -1087,29 +1093,57 @@ time(G) :- '$stat'(inferences,I0), '$stat'(cputime,T0), ( catch(G,E,true) -> R =
 '$msgf'(resource_error(E)) :- !, format(user_error,'Resource error: ~w',[E]).
 '$msgf'(permission_error(A,T,C)) :- !, format(user_error,'No permission to ~w ~w `~q''',[A,T,C]).
 '$msgf'(F) :- writeq(user_error,F).
-'$main'(Args) :- nb_setval('$if',[]), nb_setval('$argv',[]), '$undef_on', nb_setval('$init',[]), nb_setval('$path',[]), '$args'(Args,true,Q), ( Q == quiet -> true ; Q == halt -> halt ; format('true-prolog 0.1 (64 bit)~n',[]) ), '$top'.
-'$args'([],Q,Q).
-'$args'(['-q'|T],_,Q) :- !, '$args'(T,quiet,Q).
-'$args'(['--iso'|T],Q0,Q) :- !, '$flag'(3,1), op(0,xfx,=>), op(0,xfx,:=), op(0,fx,$), op(0,fx,[volatile,thread_local,thread_initialization]), '$args'(T,Q0,Q).
-'$args'(['-g',G|T],_,Q) :- !, ( catch(( '$parse'(G,T0,_), call(T0) ),E,('$print_error'(E),halt(2))) -> true ; format(user_error,'Warning: goal failed: ~w~n',[G]), halt(1) ), '$args'(T,quiet,Q).
-'$args'(['-t',halt|T],_,Q) :- !, '$args'(T,halt,Q).
-'$args'(['--'|T],Q,Q) :- !, nb_setval('$argv',T).
-'$args'([F|T],Q0,Q) :- catch(consult(F),E,'$print_error'(E)), '$args'(T,Q0,Q).
+'$main'(Args) :- nb_setval('$if',[]), nb_setval('$argv',[]), '$undef_on', nb_setval('$init',[]), nb_setval('$path',[]), nb_setval('$main_goal',[]), '$flag'(5,1),
+    '$scan'(Args,none,Acts,Av), nb_setval('$argv',Av), '$acts'(Acts,true,Q), nb_getval('$main_goal',G), ( G = [G1] -> '$run_main'(G1) ; true ),
+    ( Q == quiet -> true ; Q == halt -> halt ; format('true-prolog 0.1 (64 bit)~n',[]) ), '$top'.
+% command line: options and files in the order of writing. the rest is for the program (flag argv).
+% after the first file, only *.pl files are loaded. a file that begins with #! takes all the rest
+'$scan'([],_,[],[]).
+'$scan'(['--'|T],_,[],T) :- !.
+'$scan'(['-q'|T],F,[quiet|A],R) :- !, '$scan'(T,F,A,R).
+'$scan'(['--iso'|T],F,[iso|A],R) :- !, '$scan'(T,F,A,R).
+'$scan'(['-g',G|T],F,[goal(G)|A],R) :- !, '$scan'(T,F,A,R).
+'$scan'(['-t',halt|T],F,[halt|A],R) :- !, '$scan'(T,F,A,R).
+'$scan'([H|T],none,[load(H)|A],R) :- !, ( H \== user, catch('$file'(H,P),_,fail) -> ( '$script'(P) -> A = [], R = T ; '$scan'(T,some,A,R) ) ; '$scan'(T,none,A,R) ).
+'$scan'([H|T],F,[load(H)|A],R) :- '$pl_name'(H), exists_file(H), !, ( '$script'(H) -> A = [], R = T ; '$scan'(T,F,A,R) ).
+'$scan'(R,_,[],R).
+'$pl_name'(H) :- member(E,['.pl','.pro','.prolog']), sub_atom(H,_,_,0,E), !.
+'$script'(P) :- open(P,read,S), ( '$shebang'(S) -> close(S) ; close(S), fail ).
+'$acts'([],Q,Q).
+'$acts'([H|T],Q0,Q) :- '$act'(H,Q0,Q1), !, '$acts'(T,Q1,Q).
+'$act'(quiet,_,quiet).
+'$act'(halt,_,halt).
+'$act'(iso,Q,Q) :- '$flag'(3,1), op(0,xfx,=>), op(0,xfx,:=), op(0,fx,$), op(0,fx,[volatile,thread_local,thread_initialization]).
+'$act'(goal(G),_,quiet) :- catch(( '$parse'(G,T0,_), call(T0) ),E,('$print_error'(E),halt(2))) -> true ; format(user_error,'Warning: goal failed: ~w~n',[G]), halt(1).
+'$act'(load(F),Q,Q) :- catch(consult(F),E,'$print_error'(E)).
+'$run_main'(G) :- catch(G,E,('$print_error'(E),halt(2))) -> halt ; format(user_error,'Warning: goal failed: ~q~n',[G]), halt(1).
 '$top' :- repeat, catch('$query',E,('$print_error'(E),fail)), fail.
-'$query' :- ( '$tty' -> write('?- '), flush_output ; true ), '$read'(user_input,G,N,_,_,_), ( G == end_of_file -> ( '$tty' -> nl ; true ), halt ; true ), '$run'(G,N).
-'$run'(G,N) :- '$visible'(N,N1), '$choice'(C0), ( '$ask'(G,D), '$answer'(N1), ( D == det -> write('.'), nl ; '$more' ) -> true ; write('false.'), nl ), C0 = C0, flush_output.
+'$query' :- ( '$tty' -> write('?- '), flush_output ; true ), '$read'(user_input,G,N,_,_,_), ( G == end_of_file -> ( '$tty' -> nl ; true ), halt ; true ), ( '$tty' -> '$eol' ; true ), '$run'(G,N).
+% drop the rest of the line after the query, so that '$more' waits for a new line
+'$eol' :- '$getc'(user_input,C,1,0), ( C == 10 -> '$getc'(user_input,_,0,0) ; C == 0'% -> '$skip' ; ( C == 32 ; C == 9 ) -> '$getc'(user_input,_,0,0), '$eol' ; true ).
+'$run'(G,N) :- '$choice'(C0), ( '$ask'(G,D), \+ \+ '$answer'(N), ( D == det -> write('.'), nl ; '$more' ) -> true ; write('false.'), nl ), C0 = C0, flush_output.
 '$ask'(G,D) :- '$choice'(B0), call(G), '$choice'(B1), ( B0 == B1 -> D = det ; D = nondet ).
 '$visible'([],[]).
 '$visible'([N=V|T],R) :- ( sub_atom(N,0,1,_,'_') -> R = R1 ; R = [N=V|R1] ), '$visible'(T,R1).
-'$answer'(L) :- '$bound'(L,B), ( B == [] -> write(true) ; '$pr'(B) ).
+% variables are written with the names in the query. constraints that are left are written after the bindings
+'$answer'(N0) :- term_attvars(N0,Vs), ( Vs == [] -> N = N0, Gs = [] ; copy_term(N0,N,Gs) ), '$visible'(N,N1), '$bound'(N1,B), '$name_vars'(N), ( B == [], Gs == [] -> write(true) ; '$pr'(B), ( B \== [], Gs \== [] -> write(','), nl ; true ), '$pr_goals'(Gs) ).
+'$name_vars'([]).
+'$name_vars'([N=V|T]) :- '$name_vars'(T), ( var(V) -> V = '$VAR'(N) ; true ).
+'$pr_goals'([]).
+'$pr_goals'([G|T]) :- '$no_mod'(G,G1), '$write'([],G1,21,999), ( T == [] -> true ; write(','), nl, '$pr_goals'(T) ).
+'$no_mod'(M:G,G1) :- atom(M), !, '$no_mod'(G,G1).
+'$no_mod'(freeze(V,G),freeze(V,G1)) :- !, '$no_mod'(G,G1).
+'$no_mod'(when(V,G),when(V,G1)) :- !, '$no_mod'(G,G1).
+'$no_mod'(G,G).
 '$bound'([],[]).
 '$bound'([N=V|T],R) :- ( var(V) -> ( '$same'(T,V,M) -> R = [N=M|R1] ; R = R1 ) ; R = [N=V|R1] ), '$bound'(T,R1).
 '$same'([N=W|T],V,M) :- ( V == W -> M = '$name'(N) ; '$same'(T,V,M) ).
+'$pr'([]).
 '$pr'([X]) :- !, '$pr1'(X).
 '$pr'([X|T]) :- '$pr1'(X), write(','), nl, '$pr'(T).
 '$pr1'(N='$name'(M)) :- !, write(N), write(' = '), write(M).
-'$pr1'(N=V) :- write(N), write(' = '), ( atom(V), '$optype'(V,P,I,S), P+I+S > 0 -> write('('), writeq(V), write(')') ; '$write'([],V,5,699) ).
-'$more' :- ( '$tty' -> flush_output, '$line'(C), ( C == 0'; -> fail ; true ) ; write(' ;'), nl, write('...'), nl ).
+'$pr1'(N=V) :- write(N), write(' = '), ( atom(V), '$optype'(V,P,I,S), P+I+S > 0 -> write('('), writeq(V), write(')') ; '$write'([],V,21,699) ).
+'$more' :- ( '$tty' -> write(' '), flush_output, '$line'(C), ( C == 0'; -> fail ; true ) ; write(' ;'), nl, write('...'), nl ).
 '$line'(C) :- '$getc'(user_input,C,0,0), ( C == 10 -> true ; C == -1 -> true ; '$skip' ).
 '$skip' :- '$getc'(user_input,C,0,0), ( C == 10 -> true ; C == -1 -> true ; '$skip' ).
 :- '$system'.

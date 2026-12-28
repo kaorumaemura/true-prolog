@@ -277,6 +277,7 @@ int  speekc(Stream *s);
 void sput(Stream *s, const char *p, size_t n);
 int  new_stream(void);
 void init_streams(void);
+extern int fl_src;	/* keep source of static clauses, for listing */
 extern int fl_conv, conv_tab[256];	/* char_conversion */
 Word mkstream(int i); void chk_type(Stream *s, bool binary);
 Stream *out_stream(Word w); Stream *in_stream(Word w);
@@ -290,7 +291,7 @@ extern Word read_names, read_vars, read_single; extern long read_line;
 Word read_term(Stream *s);	/* sets read_names etc. */
 Word parse_string(const char *p, size_t n);
 extern int fl_dq, fl_unknown, fl_occurs, fl_iso;	/* fl_iso: no extension of syntax */
-enum { W_QUOTE = 1, W_IGNORE = 2, W_NUMVAR = 4, W_SPACE = 8 };
+enum { W_QUOTE = 1, W_IGNORE = 2, W_NUMVAR = 4, W_SPACE = 8, W_NAMES = 16 /* '$VAR'(Atom) is the name */ };
 void write_term(Buf *b, Word t, int flags, int prec);
 void write_atom(Buf *b, Word a, int flags);
 

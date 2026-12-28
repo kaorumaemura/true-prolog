@@ -29,7 +29,7 @@ int sgetc(Stream *s)
 	else if (s->binary) c = (unsigned char)s->mem[s->mpos++];
 	else s->mpos += u8_get(s->mem + s->mpos, &c);
     } else {
-	c = getc(s->f);
+	c = getc(s->f); if (c == '\n' && s->tty) streams[1].col = 0;	/* echo of enter moves the cursor */
 	if (c >= 0xc2 && !s->binary) {
 	    char t[5] = { c }; int n = c < 0xe0 ? 2 : c < 0xf0 ? 3 : 4;
 	    for (int i = 1; i < n; i++) { int d = getc(s->f); if ((d & 0xc0) != 0x80) { if (d != EOF) ungetc(d, s->f); break; } t[i] = d; }

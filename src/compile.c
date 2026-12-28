@@ -476,15 +476,16 @@ void check_body(Word b, Word whole)
 	else return;
     }
 }
+int fl_src;
 Clause *compile_clause(Word head, Word bd, bool dyn, Word mod, Word sbody)
 {
     bd = expand_body(bd, mod);
-    if (M.anyatt) { Word t = copy_term(mkstr(F_neck, head, bd), false); head = PTR(t)[1]; bd = PTR(t)[2]; }
+    if (M.anyatt) { Word t = copy_term(mkstr(F_neck, mkstr(F_neck, head, bd), sbody), false), u = deref(PTR(t)[1]); head = PTR(u)[1]; bd = PTR(u)[2]; sbody = PTR(t)[2]; }	/* all together: they share variables */
     DEREF(head); DEREF(bd);
     int ar = is_atom(head) ? 0 : TAG(head) == LST ? 2 : FARITY(*PTR(head)); Word *ha = PTR(head) + (TAG(head) == STR);
     check_body(bd, bd);
     Record *src = NULL;
-    if (dyn) { Word *h = M.H; src = record(mkstr(F_neck, head, sbody), false); M.H = h; if (rec_cyc) { free(src); rep_err("cyclic_term"); } }
+    if (dyn || fl_src) { Word *h = M.H; src = record(mkstr(F_neck, head, sbody), false); M.H = h; if (rec_cyc) { free(src); rep_err("cyclic_term"); } }
     nv = 0; nc = 0; chunk = 0; depth = 0; construct = 0; nlev = 0; lim = ar; maxreg = 0;
     called = needlev = anycall = anylast = false;
     Word key = 0, dkey = 0;
