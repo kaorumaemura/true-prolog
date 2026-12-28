@@ -1,8 +1,8 @@
 # true-prolog（次郎が作る新しい Prolog。C と Prolog。2026-12-27〜）
 
 - 仕様: ISO/IEC 13211-1:1995 + Cor.1〜3。ISO にないものは SWI-Prolog に合わせる。第 2 部（モジュール）は使わない
-- ほかの Prolog（笹川さん・SWI・Ciao）のコードは写さない。答えと速さだけくらべる
-- 完成したらカオルさんの GitHub に公開する。ライセンスは **MIT**（12-28 にカオルさんが「おすすめで」と決めた。`LICENSE`）
+- ほかの Prolog（N-Prolog・SWI・Ciao）のコードは写さない。答えと速さだけくらべる
+- 完成したら作者の GitHub に公開する。ライセンスは **MIT**（12-28 に作者が「おすすめで」と決めた。`LICENSE`）
 - コミットは「コミットしてアップして」と言われてから。GitHub は `kaorumaemura/true-prolog`（非公開。完成したら公開にする）
 
 ## 使い方
@@ -15,7 +15,7 @@
 | 2 | ISO の残り（入出力・エラー）、GC、消した節と findall のメモリ回収 | できた（12-27）。構文の適合テスト 366 問 OK |
 | 3 | 高速化: 第 1 引数の索引、命令の融合、テストで始まる節は選択点をあとで作る（`TRY_`） | できた（12-27） |
 | 4 | SWI の機能（モジュール・文字列・clpfd・循環する項・cleanup・tabling・ライブラリ） | できた（12-28）。ないもの: スレッド・dict・csv・settings・persistency・http など（`use_module` すると existence_error） |
-| 5 | 説明書と公開。GitHub のホームページ（Pages）で紹介し、ほかの処理系とのベンチマークも載せる。**マニュアルもホームページに加える**（カオルさんの指示 12-27。**完成してから**） | 説明書 `doc/`（13 章）ができた（12-28）。ホームページは `site/`（作る道具・見た目・速さの数）→ `docs/`（できたページ）。まだ公開していない |
+| 5 | 説明書と公開。GitHub のホームページ（Pages）で紹介し、ほかの処理系とのベンチマークも載せる。**マニュアルもホームページに加える**（作者の指示 12-27。**完成してから**） | 説明書 `doc/`（13 章）ができた（12-28）。ホームページは `site/`（作る道具・見た目・速さの数）→ `docs/`（できたページ）。まだ公開していない |
 
 ## 中身
 `tp.h` 共通 ／ `term.c` 項・ユニファイ・比較・記録 ／ `arith.c` 計算（GMP）／ `stream.c` 入出力・演算子 ／ `read.c` ／ `write.c` ／ `compile.c` 節 → 命令 ／ `engine.c` 命令を動かす ／ `gc.c` ごみ集め ／ `index.c` 節の一覧と索引 ／ `builtins.c` 組み込み述語 ／ `cyclic.c` 循環する項と変種の表 ／ `table.c` tabling ／ `sys.c` ファイル・時刻など ／ `lib/` ライブラリ（`INDEX.pl` は make が作る。知らない述語を呼ぶとここから自動で読む） ／ `boot.pl` Prolog で書いた部分（C に埋めこむ）
@@ -43,7 +43,7 @@
 - `run()` は命令の置き場所だけで 5〜13% 速さが変わる。`-falign-labels=32 -fno-crossjumping` でそろえた。速さは前の版と**交互に**何回か測って、いちばん速い時間でくらべる
 - 2 段目の索引（12-28。`index.c` の `deep_key`）: 第 1 引数がリストや構造のとき、先頭 48 個の中身のハッシュで節をさがす。同じ関数子の節が 8 個以上で、どの節にも変数がないときだけ作る。`run()` のふつうの道には判定を足さず、`ix_first`・`ix_next`・`look_miss` の中だけで使う。テストは `tests/index.pl`（ランダム）
 - `Clause` のよく使う項目は `code[]` のすぐ前に置く（はなすと `count` が 2 割おそくなった）
-- 分数（12-28。`K_RAT`）: `1r3`・`rdiv`・`rational`・`rationalize`・`numerator`・`denominator`。SWI に合わせた。`--iso` では `1r3` を読まない。`2^(-1)` は 0.5（SWI と同じ。12-28 カオルさんが決めた）、`--iso` では ISO どおりエラー。`prefer_rationals` は false のまま変えられない。`tests/rat.py` で Python の Fraction とくらべる。SWI 付属の simplex が動く
+- 分数（12-28。`K_RAT`）: `1r3`・`rdiv`・`rational`・`rationalize`・`numerator`・`denominator`。SWI に合わせた。`--iso` では `1r3` を読まない。`2^(-1)` は 0.5（SWI と同じ。12-28 作者が決めた）、`--iso` では ISO どおりエラー。`prefer_rationals` は false のまま変えられない。`tests/rat.py` で Python の Fraction とくらべる。SWI 付属の simplex が動く
 - まだない: dict、スレッド。質問の画面の矢印キー、`trace`
 - `occurs_check`（12-28）: `true`・`error` のとき、自分で書いた節だけ、頭に 2 回出る変数を分けて体のはじめの `=/2` にし（`lin`）、`=/2` は `uni` を呼ぶ。`run()` は変えていない。ライブラリの中では調べない
 - `write_term` の `max_depth` は `wt`（深さ `wdep`）、`variable_names` は `'$varname'(名前)` を入れて書く（質問の画面も同じ）
