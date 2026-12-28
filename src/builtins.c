@@ -54,11 +54,19 @@ static Word num_of(const char *s, size_t n)	/* 0 = not number */
 }
 
 /* ---- terms ---- */
-B(b_unify) { return unify(A[0], A[1]); }
+/* flag occurs_check: 0 false, 1 true, 2 error */
+static bool uni(Word a, Word b)
+{
+    if (!fl_occurs) return unify(a, b);
+    Word **tr = M.TR, *hb = M.HB; M.HB = M.H; bool r = unify_oc(a, b);
+    if (!r && fl_occurs == 2) { undo(tr); bool c = unify(a, b); undo(tr); M.HB = hb; if (c) err(mkstr(functor(atom_s("occurs_check"), 2), a, b)); }
+    M.HB = hb; return r;
+}
+B(b_unify) { return uni(A[0], A[1]); }
 B(b_unify_oc) { return unify_oc(A[0], A[1]); }
 B(b_nunify)
 {
-    Word **tr = M.TR, *hb = M.HB; M.HB = M.H; bool r = unify(A[0], A[1]); M.HB = hb;
+    Word **tr = M.TR, *hb = M.HB; M.HB = M.H; bool r = uni(A[0], A[1]); M.HB = hb;
     if (r && M.nwk) {	/* goals of attributed variables decide */
 	Word *h = M.H; Word l = wake_list(); int s = solve(mkstr(functor(atom_s("$wakeup"), 1), l)); undo(tr); M.H = h; if (s < 0) throw_term(instantiate(M.ball)); return !s; }
     undo(tr); return !r;

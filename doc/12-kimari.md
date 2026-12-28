@@ -18,7 +18,6 @@
 | `"abc"` のはじめの意味 | 文字コードのリスト | 文字列 |
 | `[]` と `'[]'` | 同じもの | ちがうもの |
 | リストの中の形 | `'.'(H,T)` | `'[|]'(H,T)` |
-| `write_term/2` の `max_depth` | 効かない（全部書く） | とちゅうで `...` になる |
 | 質問の画面の長い答え | 全部出す | とちゅうで `...` になる |
 
 ```
@@ -55,14 +54,20 @@ X = [a].
 |---|---|---|
 | `double_quotes` | `codes` | `"…"` の意味（`codes`・`chars`・`atom`・`string`） |
 | `unknown` | `error` | ない述語を呼んだとき（`error`・`fail`） |
-| `occurs_check` | `false` | 変えられない。調べたいときは `unify_with_occurs_check/2` を使う |
+| `occurs_check` | `false` | `true` にすると `X = f(X)` が失敗する。`error` ならエラーになる |
 | `bounded` | `false` | 整数に上限がないという印（変えられない） |
 | `iso` | `false` | `--iso` を付けると `true` |
 
 ```
 ?- current_prolog_flag(bounded, X).
 X = false
+?- set_prolog_flag(occurs_check, true).
+true.
+?- X = f(X).
+false.
 ```
+
+`occurs_check` は、変えた**あと**に読みこんだプログラムと質問で効きます。`append/3` などライブラリの中では調べません。
 
 ## 速さ
 くわしい表は [`bench/README.md`](../bench/README.md) にあります。同じパソコン（2026-12-27）で測ったミリ秒です。小さいほど速いです。

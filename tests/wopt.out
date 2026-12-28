@@ -1,0 +1,65 @@
+0: [1,2,3,4,5,6,7,8,9,10,11,12]
+1: [...|...]
+2: [1|...]
+3: [1,2|...]
+4: [1,2,3|...]
+5: [1,2,3,4|...]
+8: [1,2,3,4,5,6,7|...]
+11: [1,2,3,4,5,6,7,8,9,10|...]
+12: [1,2,3,4,5,6,7,8,9,10,11|...]
+13: [1,2,3,4,5,6,7,8,9,10,11,12]
+20: [1,2,3,4,5,6,7,8,9,10,11,12]
+1: f(...,...,...)
+2: f(g(...),[...|...],x)
+3: f(g(h(...)),[a|...],x)
+4: f(g(h(i(...))),[a,[...|...]],x)
+5: f(g(h(i(j))),[a,[b|...]],x)
+1: ... + ...
+2: ... + ... +5
+3: ... + ... +4+5
+4: ... + ... +3+4+5
+5: 1+2+3+4+5
+6: 1+2+3+4+5
+1: [...|...]
+2: [a|...]
+3: [a,b|...]
+4: [a,b|c]
+5: [a,b|c]
+1: [...]
+2: [f(...)]
+3: [f(x)]
+4: [f(x)]
+1: - ...
+2: - - ...
+3: - - - ...
+4: - - -a
+1: {...}
+2: {...,...}
+3: {a,b}
+2: [[...|...]|...]
+3: [[1|...],[...|...]|...]
+4: [[1,2|...],[1|...],[...|...]|...]
+1: [...|...]
+2: [97|...]
+3: f(a,b,c,d,e,f,g)
+4: f(a,b,c,d,e,f,g)
+5: f(a,b,c,d,e,f,g)
+f(X,Y,X)
+f(X,'$VAR'('Foo'),'$VAR'(1))
+f(X)
+X+ -X- -X
+f(_)
+instantiation_error
+domain_error(write_option,variable_names([x=_]))
+domain_error(write_option,variable_names([1=_]))
+domain_error(write_option,variable_names(['X']))
+domain_error(write_option,variable_names(foo))
+instantiation_error
+instantiation_error
+domain_error(write_option,variable_names(['a b'=_]))
+type_error(integer,a)
+f(X)
+instantiation_error
+domain_error(write_option,quoted(foo))
+instantiation_error
+A b

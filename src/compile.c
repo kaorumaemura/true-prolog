@@ -69,6 +69,7 @@ static void scan(Word t)
 	t = *p;
     }
 }
+#define OCCURS (fl_occurs && fl_src)	/* in user's programs */
 enum { G_CONJ, G_DISJ, G_ITE, G_SOFT, G_NOT, G_TRUE, G_CUT, G_FAIL, G_UNIFY, G_TEST, G_CMP, G_IS, G_ARG, G_BUILTIN, G_CALL, G_CALLV };
 static struct { const char *n; int ar, op; Word f; } tests[] = {
     {"var",1,T_VAR,0},{"nonvar",1,T_NONVAR,0},{"atom",1,T_ATOM,0},{"integer",1,T_INTEGER,0},{"atomic",1,T_ATOMIC,0},{"compound",1,T_COMPOUND,0},
@@ -107,7 +108,7 @@ static int classify(Word g, int *op)
 	    if (TAG(c) == STR && *PTR(c) == F_soft) return G_SOFT;
 	    return G_DISJ;
 	}
-	if (f == F_eq) return G_UNIFY;
+	if (f == F_eq) return OCCURS ? G_BUILTIN : G_UNIFY;
 	if (f == F_is && arith_ok(p[2])) return G_IS;
 	static Word f_arg; if (!f_arg) f_arg = functor(atom_s("arg"), 3);
 	if (f == f_arg) return G_ARG;
@@ -477,6 +478,22 @@ void check_body(Word b, Word whole)
     }
 }
 int fl_src;
+/* flag occurs_check: a variable that is found again in the head gets a new name, and is unified by =/2 at the beginning of the body */
+static Word *lin_v; static int lin_n, lin_c; static Word lin_g;
+static Word lin(Word t)
+{
+    check_c(); DEREF(t);
+    if (is_var(t)) {
+	for (int i = 0; i < lin_n; i++) if (lin_v[i] == t) { Word v = mkvar(), e = mkstr(F_eq, v, t); lin_g = lin_g ? mkstr(F_comma, lin_g, e) : e; return v; }
+	if (lin_n == lin_c) lin_v = realloc(lin_v, (lin_c = lin_c * 2 + 32) * sizeof *lin_v); lin_v[lin_n++] = t; return t;
+    }
+    if (TAG(t) == LST) { Word h = lin(PTR(t)[0]), r = lin(PTR(t)[1]); return mkcons(h, r); }
+    if (TAG(t) != STR) return t;
+    int n = FARITY(*PTR(t)); Word f = *PTR(t); need(n + 1); Word *p = M.H; M.H += n + 1; p[0] = f;
+    for (int i = 1; i <= n; i++) p[i] = MK(p + i, REF);
+    for (int i = 1; i <= n; i++) p[i] = lin(PTR(t)[i]);
+    return MK(p, STR);
+}
 Clause *compile_clause(Word head, Word bd, bool dyn, Word mod, Word sbody)
 {
     bd = expand_body(bd, mod);
@@ -486,6 +503,7 @@ Clause *compile_clause(Word head, Word bd, bool dyn, Word mod, Word sbody)
     check_body(bd, bd);
     Record *src = NULL;
     if (dyn || fl_src) { Word *h = M.H; src = record(mkstr(F_neck, head, sbody), false); M.H = h; if (rec_cyc) { free(src); rep_err("cyclic_term"); } }
+    if (OCCURS && ar) { lin_n = 0; lin_g = 0; head = lin(head); ha = PTR(head) + (TAG(head) == STR); if (lin_g) bd = mkstr(F_comma, lin_g, bd); }
     nv = 0; nc = 0; chunk = 0; depth = 0; construct = 0; nlev = 0; lim = ar; maxreg = 0;
     called = needlev = anycall = anylast = false;
     Word key = 0, dkey = 0;

@@ -14,10 +14,16 @@ A b
 'A b'
 true.
 ?- writeq(f(X, 'B', [1,2|T], -(1), 1 - 2)), nl.
-f(_G32,'B',[1,2|_G33],- (1),1-2)
+f(_G51,'B',[1,2|_G52],- (1),1-2)
 true.
 ?- write_canonical([a, 1+2]), nl.
 [a,+(1,2)]
+true.
+?- write_term([1,2,3,4,5,6,7,8,9], [max_depth(4)]), nl.
+[1,2,3|...]
+true.
+?- write_term(f(X, 'B', Y), [quoted(true), variable_names(['X'=X, 'Y'=Y])]), nl.
+f(X,'B',Y)
 true.
 ```
 

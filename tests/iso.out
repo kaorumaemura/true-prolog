@@ -68,7 +68,7 @@ write(user_input,a)  ==> err permission_error(output,stream,user_input)
 writeq(foo_s,a)  ==> err existence_error(stream,foo_s)
 write_term(user_output,a,[quoted(true)|_])  ==> err instantiation_error
 write_term(user_output,a,[quoted(true),_])  ==> err instantiation_error
-write_term(a,[max_depth(_)])  ==> aA ; no
+write_term(a,[max_depth(_)])  ==> err instantiation_error
 nl(user_input)  ==> err permission_error(output,stream,user_input)
 put_char(_,a)  ==> err instantiation_error
 put_char(user_output,_)  ==> err instantiation_error

@@ -44,7 +44,9 @@
 - 2 段目の索引（12-28。`index.c` の `deep_key`）: 第 1 引数がリストや構造のとき、先頭 48 個の中身のハッシュで節をさがす。同じ関数子の節が 8 個以上で、どの節にも変数がないときだけ作る。`run()` のふつうの道には判定を足さず、`ix_first`・`ix_next`・`look_miss` の中だけで使う。テストは `tests/index.pl`（ランダム）
 - `Clause` のよく使う項目は `code[]` のすぐ前に置く（はなすと `count` が 2 割おそくなった）
 - 分数（12-28。`K_RAT`）: `1r3`・`rdiv`・`rational`・`rationalize`・`numerator`・`denominator`。SWI に合わせた。`--iso` では `1r3` を読まない。`2^(-1)` は 0.5（SWI と同じ。12-28 カオルさんが決めた）、`--iso` では ISO どおりエラー。`prefer_rationals` は false のまま変えられない。`tests/rat.py` で Python の Fraction とくらべる。SWI 付属の simplex が動く
-- まだない: dict、スレッド。ほかに 12-28 に説明書を書いて分かったもの: `write_term` の `max_depth` と `variable_names`、`occurs_check` フラグ、`time/1` の推論数がおかしい（`doc/12-kimari.md` に書いた）
+- まだない: dict、スレッド。質問の画面の矢印キー、`trace`
+- `occurs_check`（12-28）: `true`・`error` のとき、自分で書いた節だけ、頭に 2 回出る変数を分けて体のはじめの `=/2` にし（`lin`）、`=/2` は `uni` を呼ぶ。`run()` は変えていない。ライブラリの中では調べない
+- `write_term` の `max_depth` は `wt`（深さ `wdep`）、`variable_names` は `'$varname'(名前)` を入れて書く（質問の画面も同じ）
 - 説明書 `doc/`: 例の画面は本物。直したら `python3 doc/check.py`（端末と同じ形で動かしてくらべる。`fill 章` で答えを書きなおす → 目で確かめる）。述語を足したら 13 章にも書く（書かないと check がちがいを出す）
 - 起動の引数（12-28。`$scan`）: 最初のファイルのあとは、本当にある `.pl` だけ読み、残りは `argv`。`#!` のあるファイルは残りを全部わたす。`[user]` は `$load_file1` に `user` をわたす。`listing` のために、自分で書いた節（ライブラリのほか）は元の形も持つ（`fl_src`）。質問の画面の名前と制約は `$answer`。テストは `tests/cmdline.sh`
 - 12-28 に直した不具合: 端末で `;` が効かなかった（`$eol`）。属性つき変数を使ったあとに足した節で、`clause`・`listing`・`retract` の頭と体の変数が切れていた（`compile_clause` で `sbody` も写す。`tests/attclause.pl`）。`tests/` はパイプで動かすので、画面のことは `doc/check.py` で見る

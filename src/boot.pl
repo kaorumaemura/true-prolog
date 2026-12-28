@@ -644,7 +644,7 @@ current_prolog_flag(F,V) :- ( var(F) -> true ; atom(F) -> true ; '$type_error'(a
 '$flagv'(F,V) :- '$uflag'(F,V).
 '$flagv'(argv,V) :- nb_getval('$argv',V).
 '$flagv'(version,90209).
-'$flagv'(occurs_check,V) :- '$flag'(2,N), '$nth'(N,[false,true],V).
+'$flagv'(occurs_check,V) :- '$flag'(2,N), '$nth'(N,[false,true,error],V).
 '$flagv'(iso,V) :- '$flag'(3,N), '$nth'(N,[false,true],V).
 '$flagv'(double_quotes,V) :- '$flag'(0,N), '$nth'(N,[codes,chars,atom,string],V).
 '$flagv'(unknown,V) :- '$flag'(1,N), '$nth'(N,[error,fail],V).
@@ -655,6 +655,7 @@ create_prolog_flag(F,V,O) :- '$must'(atom,F), ( '$uflag'(F,_), is_list(O), membe
 '$setflag'(F,V) :- '$uflag'(F,_), !, retractall('$uflag'(F,_)), assertz('$uflag'(F,V)).
 '$setflag'(double_quotes,V) :- !, ( nth0(N,[codes,chars,atom,string],V) -> '$flag'(0,N) ; '$dom_error'(flag_value,double_quotes+V) ).
 '$setflag'(unknown,V) :- !, ( nth0(N,[error,fail],V) -> '$flag'(1,N) ; '$dom_error'(flag_value,unknown+V) ).
+'$setflag'(occurs_check,V) :- !, ( nth0(N,[false,true,error],V) -> '$flag'(2,N) ; '$dom_error'(flag_value,occurs_check+V) ).
 '$setflag'(char_conversion,V) :- !, ( nth0(N,[off,on],V) -> '$flag'(4,N) ; '$dom_error'(flag_value,char_conversion+V) ).
 '$setflag'(iso,V) :- !, ( nth0(N,[false,true],V) -> '$flag'(3,N) ; '$dom_error'(flag_value,iso+V) ).
 '$setflag'(F,V) :- ( '$flagv'(F,_) -> ( F == debug -> ( memberchk(V,[on,off]) -> true ; '$dom_error'(flag_value,F+V) ) ; throw(error(permission_error(modify,flag,F),_)) ) ; V = V, '$dom_error'(prolog_flag,F) ).
@@ -691,7 +692,18 @@ writeln(S,T) :- write(S,T), nl(S).
 write_canonical(T) :- write_canonical([],T).
 write_canonical(S,T) :- '$write'(S,T,3,1200).
 write_term(T,O) :- write_term([],T,O).
-write_term(S,T,O) :- '$wopt'(O,0,F,1200,P), '$write'(S,T,F,P).
+write_term(S,T,O) :- '$wopt'(O,0,F,1200,P), ( '$wnames'(O,[],L), L \== [] -> \+ \+ '$write_named'(S,T,F,P,L) ; '$write'(S,T,F,P) ).
+'$wnames'([],L,L).
+'$wnames'([H|T],L0,L) :- ( H = variable_names(L1) -> true ; L1 = L0 ), '$wnames'(T,L1,L).
+'$write_named'(S,T,F,P,L) :- ( term_attvars(T-L,[]) -> C = T-L ; copy_term_nat(T-L,C) ), C = T1-L1, '$name_first'(L1), F1 is F\/16, '$write'(S,T1,F1,P).
+'$name_first'([]).
+'$name_first'([N=V|T]) :- ( var(V) -> V = '$varname'(N) ; true ), '$name_first'(T).
+'$chk_names'(L,_) :- var(L), !, '$inst_error'.
+'$chk_names'([],_) :- !.
+'$chk_names'([H|T],A) :- ( var(H) ; H = (N=_), var(N) ), !, T = T, A = A, '$inst_error'.
+'$chk_names'([N=_|T],A) :- atom(N), '$var_name'(N), !, '$chk_names'(T,A).
+'$chk_names'(_,A) :- '$dom_error'(write_option,variable_names(A)).
+'$var_name'(N) :- atom_codes(N,[C|T]), ( C == 0'_ -> true ; code_type(C,upper) ), \+ ( member(X,T), \+ code_type(X,csym) ), !.
 '$wopt'(L,_,_,_,_) :- var(L), !, '$inst_error'.
 '$wopt'([],F,F,P,P) :- !.
 '$wopt'([H|T],F0,F,P0,P) :- !, ( var(H) -> '$inst_error' ; '$wopt1'(H,F0,F1,P0,P1) -> true ; '$dom_error'(write_option,H) ), '$wopt'(T,F1,F,P1,P).
@@ -704,7 +716,7 @@ write_term(S,T,O) :- '$wopt'(O,0,F,1200,P), '$write'(S,T,F,P).
 '$wopt1'(attributes(_),F,F,P,P).
 '$wopt1'(fullstop(_),F,F,P,P).
 '$wopt1'(nl(_),F,F,P,P).
-'$wopt1'(variable_names(_),F,F,P,P).
+'$wopt1'(variable_names(L),F,F,P,P) :- '$chk_names'(L,L).
 '$wopt1'(partial(_),F,F,P,P).
 '$wopt1'(quote_non_ascii(_),F,F,P,P).
 '$wopt1'(brace_terms(_),F,F,P,P).
@@ -714,9 +726,10 @@ write_term(S,T,O) :- '$wopt'(O,0,F,1200,P), '$write'(S,T,F,P).
 '$wopt1'(blobs(_),F,F,P,P).
 '$wopt1'(portrayed(_),F,F,P,P).
 '$wopt1'(no_lists(_),F,F,P,P).
-'$wopt1'(max_depth(_),F,F,P,P).
+'$wopt1'(max_depth(N),F,G,P,P) :- '$must'(integer,N), G is F/\255 \/ min(max(N,0),1000000)<<8.
 '$wopt1'(portray(_),F,F,P,P).
 '$wopt1'(spacing(_),F,F,P,P).
+'$bit'(B,_,_,_) :- var(B), !, '$inst_error'.
 '$bit'(true,N,F,G) :- G is F \/ N.
 '$bit'(false,N,F,G) :- G is F /\ \ N.
 put_char(C) :- ( var(C) -> '$inst_error' ; atom(C) -> '$put'(C) ; '$type_error'(character,C) ).
@@ -1074,7 +1087,7 @@ format_time(Out,F,T) :- ( number(T) -> stamp_date_time(T,D,local) ; T = date(Y,M
 % ---- system
 statistics(K,V) :- ( K == runtime -> '$stat'(runtime,T), V = [T,0] ; K == cputime -> '$stat'(cputime,V) ; K == process_cputime -> '$stat'(cputime,V) ; ( K == walltime ; K == real_time ) -> '$stat'(walltime,T), V = [T,0] ; '$stat'(K,V) ).
 time(G) :- '$stat'(inferences,I0), '$stat'(cputime,T0), ( catch(G,E,true) -> R = yes ; R = no ), '$stat'(cputime,T1), '$stat'(inferences,I1),
-    T is T1-T0, I is I1-I0-5, ( T > 0 -> Li is truncate(I/T) ; Li = 0 ), format(user_error,'% ~D inferences, ~3f CPU (~D Lips)~n',[I,T,Li]), ( nonvar(E) -> throw(E) ; R == yes ).
+    T is T1-T0, I is I1-I0-2, ( T > 0 -> Li is truncate(I/T) ; Li = 0 ), format(user_error,'% ~D inferences, ~3f CPU (~D Lips)~n',[I,T,Li]), ( nonvar(E) -> throw(E) ; R == yes ).
 
 % ---- top level
 '$print_error'(E) :- flush_output, '$msg'(E), flush_output(user_error).
@@ -1128,7 +1141,7 @@ time(G) :- '$stat'(inferences,I0), '$stat'(cputime,T0), ( catch(G,E,true) -> R =
 % variables are written with the names in the query. constraints that are left are written after the bindings
 '$answer'(N0) :- term_attvars(N0,Vs), ( Vs == [] -> N = N0, Gs = [] ; copy_term(N0,N,Gs) ), '$visible'(N,N1), '$bound'(N1,B), '$name_vars'(N), ( B == [], Gs == [] -> write(true) ; '$pr'(B), ( B \== [], Gs \== [] -> write(','), nl ; true ), '$pr_goals'(Gs) ).
 '$name_vars'([]).
-'$name_vars'([N=V|T]) :- '$name_vars'(T), ( var(V) -> V = '$VAR'(N) ; true ).
+'$name_vars'([N=V|T]) :- '$name_vars'(T), ( var(V) -> V = '$varname'(N) ; true ).
 '$pr_goals'([]).
 '$pr_goals'([G|T]) :- '$no_mod'(G,G1), '$write'([],G1,21,999), ( T == [] -> true ; write(','), nl, '$pr_goals'(T) ).
 '$no_mod'(M:G,G1) :- atom(M), !, '$no_mod'(G,G1).

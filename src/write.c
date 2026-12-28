@@ -73,7 +73,15 @@ static void operand(Buf *b, Word t, int fl, int prec)	/* atom that is an operato
 static void left(Buf *b, Word t, int fl, int prec, int q)
 { if (absorb(t, fl, q)) { open_par(b); wt(b, t, fl, 1200); bputc(b, ')'); } else operand(b, t, fl, prec); }
 static Word cyc_name;
+static int wmax, wdep;	/* option max_depth: 0 is no limit */
+static void wt1(Buf *b, Word t, int fl, int prec);
 static void wt(Buf *b, Word t, int fl, int prec)
+{
+    if (!wmax) { wt1(b, t, fl, prec); return; }
+    int d = wdep; if (++wdep > wmax) tok(b, "...", 3); else wt1(b, t, fl, prec);
+    wdep = d;
+}
+static void wt1(Buf *b, Word t, int fl, int prec)
 {
     check_c(); DEREF(t);
     char tmp[64];
@@ -85,6 +93,7 @@ static void wt(Buf *b, Word t, int fl, int prec)
 	bputc(b, '[');
 	for (;;) {
 	    Word *p = PTR(t); warg(b, p[0], fl); t = deref(p[1]);
+	    if (wmax && ++wdep >= wmax && t != NIL) { bputs(b, "|...]"); return; }
 	    if (TAG(t) != LST) break;
 	    bputc(b, ',');
 	}
@@ -98,8 +107,8 @@ static void wt(Buf *b, Word t, int fl, int prec)
 	if (TAG(i) == INT && IVAL(i) >= 0) {
 	    int k = snprintf(tmp, 64, "%c", (int)('A' + IVAL(i) % 26)); if (IVAL(i) >= 26) k += snprintf(tmp + k, 60, "%ld", (long)(IVAL(i) / 26));
 	    tok(b, tmp, k); return; }
-	if ((fl & W_NAMES) && is_atom(i)) { tok(b, ANAME(i), ALEN(i)); return; }
     }
+    if ((fl & W_NAMES) && ar == 1 && n == atom_s("$varname")) { Word i = deref(p[1]); tok(b, ANAME(i), ALEN(i)); return; }
     if (!(fl & W_IGNORE)) {
 	if (f == F_curly) { bputc(b, '{'); wt(b, p[1], fl, 1200); bputc(b, '}'); return; }
 	OpDef *o = get_op(n);
@@ -148,4 +157,4 @@ static void wt(Buf *b, Word t, int fl, int prec)
     for (int i = 1; i <= ar; i++) { if (i > 1) bputc(b, ','); warg(b, p[i], fl); }
     bputc(b, ')');
 }
-void write_term(Buf *b, Word t, int flags, int prec) { if (is_cyclic(t)) cyc_name = atom_s("$CYC"), t = cyc_factor(t, flags & W_NUMVAR); wt(b, t, flags, prec); }
+void write_term(Buf *b, Word t, int flags, int prec) { wmax = flags >> 8; wdep = 0; flags &= 255; if (is_cyclic(t)) cyc_name = atom_s("$CYC"), t = cyc_factor(t, flags & W_NUMVAR); wt(b, t, flags, prec); }
