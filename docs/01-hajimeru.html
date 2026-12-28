@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>1 はじめに — true-prolog の説明書</title><meta name="description" content="true-prolog の説明書 1 はじめに"><meta name="color-scheme" content="light dark">
+<link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="stylesheet" href="style.css"></head>
+<body><a class="skip" href="#main">本文へ</a>
+<header class="top"><div class="wrap"><a class="name" href="index.html">true-prolog</a><a href="manual.html" aria-current=page>説明書</a><a href="13-ichiran.html">述語の一覧</a><a href="bench.html">速さ</a><a href="https://github.com/kaorumaemura/true-prolog">GitHub</a></div></header>
+<main id="main"><div class="wrap man"><nav aria-label="章"><ol><li><a href="manual.html">もくじ</a></li><li><a href="01-hajimeru.html" aria-current=page>1 はじめに</a></li><li><a href="02-program.html">2 プログラムを動かす</a></li><li><a href="03-moji.html">3 項と文字</a></li><li><a href="04-keisan.html">4 計算</a></li><li><a href="05-list.html">5 リストと「集める」</a></li><li><a href="06-oboeru.html">6 おぼえる</a></li><li><a href="07-nagare.html">7 流れとエラー</a></li><li><a href="08-nyushutsuryoku.html">8 入出力</a></li><li><a href="09-dcg.html">9 文を読む（DCG）</a></li><li><a href="10-seiyaku.html">10 制約</a></li><li><a href="11-module.html">11 モジュール</a></li><li><a href="12-kimari.html">12 決まりと上限</a></li><li><a href="13-ichiran.html">13 述語の一覧</a></li></ol></nav><article><h1 id="s1">1 はじめに</h1>
+<p>true-prolog は、C で書いた Prolog 処理系です。ISO の規格（ISO/IEC 13211-1）に合わせ、規格にないものは SWI-Prolog に合わせています。</p>
+<h2 id="s2">用意するもの</h2>
+<p>Linux と、<code>gcc</code>・<code>make</code>・GMP（大きい数を計算する部品）が要ります。64 ビット用です。</p>
+<pre tabindex="0"><code>sudo apt install gcc make libgmp-dev</code></pre>
+<p>パソコン（x86-64 の Debian 13）と、ラズパイ 5（64 ビット）で動くことを確かめています。Windows と Mac では試していません。</p>
+<h2 id="s3">作る</h2>
+<pre tabindex="0"><code>cd true-prolog
+make          # tpl ができる
+make test     # 正しく動くかの試験（全部 OK と出ればよい）</code></pre>
+<ul>
+<li>できた <code>tpl</code> は、<code>lib/</code> フォルダと同じ場所に置いて使います（<code>lib/</code> にライブラリがあります）</li>
+<li>どこからでも <code>tpl</code> で呼びたいときは、リンクを作ります。リンクなら <code>lib/</code> も見つかります</li>
+</ul>
+<pre tabindex="0"><code>ln -s ~/true-prolog/tpl ~/.local/bin/tpl</code></pre>
+<h2 id="s4">起動して質問する</h2>
+<p>つぎの中身を <code>rei.pl</code> という名前で保存します。</p>
+<pre tabindex="0"><code>parent(taro, ichiro).
+parent(taro, hanako).
+parent(ichiro, ken).
+
+grandparent(X, Z) :- parent(X, Y), parent(Y, Z).</code></pre>
+<p><code>./tpl rei.pl</code> で起動すると、<code>?- </code> が出ます。質問を書いて、最後に <code>.</code> を付けて Enter を押します。</p>
+<pre class="gamen" tabindex="0"><b>?- parent(taro, ichiro).</b>
+true
+<b>?- parent(taro, X).</b>
+X = ichiro ;
+X = hanako.
+<b>?- grandparent(taro, Z).</b>
+Z = ken
+<b>?- parent(ken, X).</b>
+false.</pre>
+<div class="scroll"><table><thead><tr><th scope="col">画面</th><th scope="col">意味</th></tr></thead><tbody><tr><td><code>true.</code></td><td>はい</td></tr>
+<tr><td><code>false.</code></td><td>いいえ（または、もう答えがない）</td></tr>
+<tr><td><code>X = ichiro</code> で止まる</td><td>ほかにも答えがあるかもしれない。つぎを見るなら <code>;</code> と Enter、もういいなら Enter だけ</td></tr>
+<tr><td><code>true</code> で止まる</td><td>はい。ほかの道も残っている。同じように <code>;</code> か Enter</td></tr></tbody></table></div>
+<ul>
+<li>質問の終わりの <code>.</code> を忘れると、つづきを待ちます。あわてずに <code>.</code> と Enter を押します</li>
+<li>大文字か <code>_</code> で始まる名前は変数です。<code>_</code> で始まる変数は、答えに出ません</li>
+</ul>
+<h2 id="s5">止める・終わる</h2>
+<div class="scroll"><table><thead><tr><th scope="col">したいこと</th><th scope="col">やり方</th></tr></thead><tbody><tr><td>終わる</td><td><code>halt.</code> か Ctrl-D</td></tr>
+<tr><td>動きつづけるのを止める</td><td>Ctrl-C（<code>% interrupted</code> と出て <code>?- </code> にもどる）</td></tr></tbody></table></div>
+<p>矢印キーで前の質問を呼びもどす機能は、まだありません。</p><div class="next"><a href="manual.html">← もくじ</a><a href="02-program.html">2 プログラムを動かす →</a></div></article></div></main>
+<footer><div class="wrap"><p>true-prolog 0.1　MIT ライセンス　<a href="https://github.com/kaorumaemura/true-prolog">ソースコード</a></p><p>作った人: kaorumaemura。プログラムと説明書は、AI の Claude Code といっしょに作りました。</p></div></footer>
+<script src="app.js"></script></body></html>

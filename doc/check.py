@@ -111,8 +111,9 @@ def names():
     if miss: print(f'13 章にない述語 {len(miss)}:', ' '.join(f'{n}/{a}' for n, a in miss)); bad += 1
     print(f'述語 {len(have)} 個、説明あり {len(have & listed)}'); return bad
 
-a = sys.argv[1:]; fill = a[:1] == ['fill']; a = a[fill:]
-fs = [f for f in sorted(glob.glob(DOC + '/*.md')) if not a or any(os.path.basename(f).startswith(x) for x in a)]
-r = sum(chapter(f, fill) for f in fs)
-if not a or '13' in a: r += names()
-sys.exit(r > 0)
+if __name__ == '__main__':
+    a = sys.argv[1:]; fill = a[:1] == ['fill']; a = a[fill:]
+    fs = [f for f in sorted(glob.glob(DOC + '/*.md')) if not a or any(os.path.basename(f).startswith(x) for x in a)]
+    r = sum(chapter(f, fill) for f in fs)
+    if not a or '13' in a: r += names()
+    sys.exit(r > 0)

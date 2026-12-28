@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>5 リストと「集める」 — true-prolog の説明書</title><meta name="description" content="true-prolog の説明書 5 リストと「集める」"><meta name="color-scheme" content="light dark">
+<link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="stylesheet" href="style.css"></head>
+<body><a class="skip" href="#main">本文へ</a>
+<header class="top"><div class="wrap"><a class="name" href="index.html">true-prolog</a><a href="manual.html" aria-current=page>説明書</a><a href="13-ichiran.html">述語の一覧</a><a href="bench.html">速さ</a><a href="https://github.com/kaorumaemura/true-prolog">GitHub</a></div></header>
+<main id="main"><div class="wrap man"><nav aria-label="章"><ol><li><a href="manual.html">もくじ</a></li><li><a href="01-hajimeru.html">1 はじめに</a></li><li><a href="02-program.html">2 プログラムを動かす</a></li><li><a href="03-moji.html">3 項と文字</a></li><li><a href="04-keisan.html">4 計算</a></li><li><a href="05-list.html" aria-current=page>5 リストと「集める」</a></li><li><a href="06-oboeru.html">6 おぼえる</a></li><li><a href="07-nagare.html">7 流れとエラー</a></li><li><a href="08-nyushutsuryoku.html">8 入出力</a></li><li><a href="09-dcg.html">9 文を読む（DCG）</a></li><li><a href="10-seiyaku.html">10 制約</a></li><li><a href="11-module.html">11 モジュール</a></li><li><a href="12-kimari.html">12 決まりと上限</a></li><li><a href="13-ichiran.html">13 述語の一覧</a></li></ol></nav><article><h1 id="s1">5 リストと「集める」</h1>
+<h2 id="s2">リスト</h2>
+<pre class="gamen" tabindex="0"><b>?- append([a,b], [c], L).</b>
+L = [a,b,c].
+<b>?- append(X, Y, [1,2]).</b>
+X = [],
+Y = [1,2] ;
+X = [1],
+Y = [2] ;
+X = [1,2],
+Y = []
+<b>?- member(X, [a,b]).</b>
+X = a ;
+X = b.
+<b>?- length(L, 2).</b>
+L = [_G59,_G61].
+<b>?- nth0(0, [a,b,c], X), nth1(1, [a,b,c], Y), last([a,b,c], Z).</b>
+X = a,
+Y = a,
+Z = c.
+<b>?- reverse([1,2,3], R), sum_list([1,2,3], S), max_list([1,2,3], M).</b>
+R = [3,2,1],
+S = 6,
+M = 3.
+<b>?- numlist(1, 5, L), exclude([X]&gt;&gt;(X mod 2 =:= 0), L, K).</b>
+L = [1,2,3,4,5],
+K = [1,3,5]
+<b>?- select(b, [a,b,c], R).</b>
+R = [a,c]
+<b>?- subtract([a,b,c], [b], R), union([a,b], [b,c], U), intersection([a,b], [b,c], I).</b>
+R = [a,c],
+U = [a,b,c],
+I = [b].</pre>
+<h2 id="s3">1 つずつ同じことをする</h2>
+<p><code>[X,Y]&gt;&gt;ゴール</code> は、その場で作る名前のない述語です。</p>
+<pre class="gamen" tabindex="0"><b>?- maplist([X,Y]&gt;&gt;(Y is X * 2), [1,2,3], L).</b>
+L = [2,4,6].
+<b>?- maplist(atom_length, [a, bb, ccc], L).</b>
+L = [1,2,3].
+<b>?- foldl([X,A,B]&gt;&gt;(B is A + X), [1,2,3], 0, S).</b>
+S = 6.
+<b>?- partition([X]&gt;&gt;(X &gt; 2), [1,2,3,4], In, Out).</b>
+In = [3,4],
+Out = [1,2]
+<b>?- forall(member(X, [1,2,3]), X &gt; 0).</b>
+true.</pre>
+<h2 id="s4">答えを集める</h2>
+<pre tabindex="0"><code>nenrei(taro, 40).
+nenrei(hanako, 38).
+nenrei(ken, 12).
+nenrei(yuki, 12).</code></pre>
+<pre class="gamen" tabindex="0"><b>?- findall(N, nenrei(N, _), L).</b>
+L = [taro,hanako,ken,yuki].
+<b>?- findall(N, nenrei(N, 99), L).</b>
+L = [].
+<b>?- setof(N, nenrei(N, 12), L).</b>
+L = [ken,yuki].
+<b>?- bagof(N, nenrei(N, 99), L).</b>
+false.
+<b>?- setof(A-N, nenrei(N, A), L).</b>
+L = [12-ken,12-yuki,38-hanako,40-taro].
+<b>?- setof(A, N^nenrei(N, A), L).</b>
+L = [12,38,40].
+<b>?- bagof(N, nenrei(N, A), L).</b>
+A = 12,
+L = [ken,yuki] ;
+A = 38,
+L = [hanako] ;
+A = 40,
+L = [taro].
+<b>?- aggregate_all(count, nenrei(_, _), C).</b>
+C = 4.
+<b>?- aggregate_all(sum(A), nenrei(_, A), S).</b>
+S = 102.
+<b>?- aggregate_all(max(A, N), nenrei(N, A), M).</b>
+M = max(40,taro).</pre>
+<div class="scroll"><table><thead><tr><th scope="col">述語</th><th scope="col">答えがないとき</th><th scope="col">特ちょう</th></tr></thead><tbody><tr><td><code>findall/3</code></td><td><code>[]</code></td><td>見つけた順にそのまま集める</td></tr>
+<tr><td><code>bagof/3</code></td><td>失敗</td><td>集めていない変数の値ごとに分ける</td></tr>
+<tr><td><code>setof/3</code></td><td>失敗</td><td><code>bagof</code> に加えて、並べかえて重なりを消す</td></tr>
+<tr><td><code>aggregate_all/3</code></td><td>場合による</td><td>数える・合計・最大・最小</td></tr></tbody></table></div>
+<p><code>N^</code> は「<code>N</code> では分けない」という意味です。</p>
+<p>ほしい数だけ取るには <code>limit/2</code>、順番を決めるには <code>order_by/2</code> があります。</p>
+<pre class="gamen" tabindex="0"><b>?- findall(N, limit(2, nenrei(N, _)), L).</b>
+L = [taro,hanako].
+<b>?- findall(N-A, order_by([desc(A)], nenrei(N, A)), L).</b>
+L = [taro-40,hanako-38,ken-12,yuki-12].</pre>
+<h2 id="s5">並べかえる</h2>
+<pre class="gamen" tabindex="0"><b>?- sort([c,a,b,a], L).</b>
+L = [a,b,c].
+<b>?- msort([c,a,b,a], L).</b>
+L = [a,a,b,c].
+<b>?- sort(0, @&gt;=, [1,3,2,3], L).</b>
+L = [3,3,2,1].
+<b>?- sort(1, @=&lt;, [p(2,x),p(1,y)], L).</b>
+L = [p(1,y),p(2,x)].
+<b>?- keysort([2-b, 1-a, 2-a], L).</b>
+L = [1-a,2-b,2-a].
+<b>?- predsort([O,A,B]&gt;&gt;(atom_length(A,X), atom_length(B,Y), compare(O,X,Y)), [ccc,a,bb], L).</b>
+L = [a,bb,ccc].</pre>
+<div class="scroll"><table><thead><tr><th scope="col">述語</th><th scope="col">重なり</th></tr></thead><tbody><tr><td><code>sort/2</code></td><td>消す</td></tr>
+<tr><td><code>msort/2</code>・<code>keysort/2</code></td><td>残す</td></tr>
+<tr><td><code>sort/4</code></td><td><code>@&lt;</code>・<code>@&gt;</code> は消す、<code>@=&lt;</code>・<code>@&gt;=</code> は残す</td></tr>
+<tr><td><code>predsort/3</code></td><td>くらべた答えが <code>=</code> なら消す</td></tr></tbody></table></div>
+<p>順番は「変数 → 数 → アトム → 文字列 → 複合項」です。</p>
+<h2 id="s6">名前と値の表</h2>
+<pre class="gamen" tabindex="0"><b>?- list_to_assoc([a-1, b-2], _T), put_assoc(c, _T, 3, _T2), get_assoc(c, _T2, V), assoc_to_list(_T2, L).</b>
+V = 3,
+L = [a-1,b-2,c-3]
+<b>?- pairs_keys_values(P, [a,b], [1,2]).</b>
+P = [a-1,b-2]</pre>
+<div class="scroll"><table><thead><tr><th scope="col">ライブラリ</th><th scope="col">使いどころ</th></tr></thead><tbody><tr><td><code>assoc</code></td><td>名前から値を引く表</td></tr>
+<tr><td><code>rbtrees</code></td><td>同じ。消す・順にたどるのも得意</td></tr>
+<tr><td><code>heaps</code></td><td>いちばん小さいものから取り出す</td></tr>
+<tr><td><code>ordsets</code></td><td>並んだリストで作る集まり</td></tr>
+<tr><td><code>nb_set</code></td><td>後もどりしても消えない集まり</td></tr>
+<tr><td><code>ugraphs</code></td><td>点と線のグラフ</td></tr></tbody></table></div><div class="next"><a href="04-keisan.html">← 4 計算</a><a href="06-oboeru.html">6 おぼえる →</a></div></article></div></main>
+<footer><div class="wrap"><p>true-prolog 0.1　MIT ライセンス　<a href="https://github.com/kaorumaemura/true-prolog">ソースコード</a></p><p>作った人: kaorumaemura。プログラムと説明書は、AI の Claude Code といっしょに作りました。</p></div></footer>
+<script src="app.js"></script></body></html>

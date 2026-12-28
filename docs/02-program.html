@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>2 プログラムを動かす — true-prolog の説明書</title><meta name="description" content="true-prolog の説明書 2 プログラムを動かす"><meta name="color-scheme" content="light dark">
+<link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="stylesheet" href="style.css"></head>
+<body><a class="skip" href="#main">本文へ</a>
+<header class="top"><div class="wrap"><a class="name" href="index.html">true-prolog</a><a href="manual.html" aria-current=page>説明書</a><a href="13-ichiran.html">述語の一覧</a><a href="bench.html">速さ</a><a href="https://github.com/kaorumaemura/true-prolog">GitHub</a></div></header>
+<main id="main"><div class="wrap man"><nav aria-label="章"><ol><li><a href="manual.html">もくじ</a></li><li><a href="01-hajimeru.html">1 はじめに</a></li><li><a href="02-program.html" aria-current=page>2 プログラムを動かす</a></li><li><a href="03-moji.html">3 項と文字</a></li><li><a href="04-keisan.html">4 計算</a></li><li><a href="05-list.html">5 リストと「集める」</a></li><li><a href="06-oboeru.html">6 おぼえる</a></li><li><a href="07-nagare.html">7 流れとエラー</a></li><li><a href="08-nyushutsuryoku.html">8 入出力</a></li><li><a href="09-dcg.html">9 文を読む（DCG）</a></li><li><a href="10-seiyaku.html">10 制約</a></li><li><a href="11-module.html">11 モジュール</a></li><li><a href="12-kimari.html">12 決まりと上限</a></li><li><a href="13-ichiran.html">13 述語の一覧</a></li></ol></nav><article><h1 id="s1">2 プログラムを動かす</h1>
+<h2 id="s2">読みこむ</h2>
+<div class="scroll"><table><thead><tr><th scope="col">書き方</th><th scope="col">動き</th></tr></thead><tbody><tr><td><code>./tpl a.pl b.pl</code></td><td>起動するときに読みこむ</td></tr>
+<tr><td><code>?- consult(&#x27;a.pl&#x27;).</code></td><td>あとから読みこむ。もう一度読むと、前の中身と入れかわる</td></tr>
+<tr><td><code>?- [a].</code></td><td>同じ。<code>.pl</code> は書かなくてよい</td></tr>
+<tr><td><code>?- [user].</code></td><td>画面から節を書く。<code>end_of_file.</code> か Ctrl-D で終わる</td></tr>
+<tr><td><code>:- ensure_loaded(a).</code></td><td>まだのときだけ読みこむ</td></tr>
+<tr><td><code>:- include(a).</code></td><td>そのファイルの中身を、その場所に書いたのと同じにする</td></tr></tbody></table></div>
+<pre class="gamen" tabindex="0"><b>?- [user].</b>
+<b>|: suki(taro, ringo).</b>
+<b>|: suki(hanako, mikan).</b>
+<b>|: end_of_file.</b>
+true.
+<b>?- suki(X, mikan).</b>
+X = hanako.</pre>
+<ul>
+<li>ファイルの字は UTF-8 です。日本語の名前も使えます（<code>&#x27;東京&#x27;</code>、<code>東京</code> のどちらでも）</li>
+<li>直したら、もう一度 <code>?- [a].</code> で読みなおします</li>
+</ul>
+<h2 id="s3">起動のオプション</h2>
+<div class="scroll"><table><thead><tr><th scope="col">オプション</th><th scope="col">意味</th></tr></thead><tbody><tr><td><code>-q</code></td><td>はじめの版の表示を出さない</td></tr>
+<tr><td><code>-g ゴール</code></td><td>そのゴールを動かす</td></tr>
+<tr><td><code>-t halt</code></td><td>動かしたあと、質問の画面にしないで終わる</td></tr>
+<tr><td><code>--iso</code></td><td>規格どおりのきびしい読み方にする（<a href="12-kimari.html">12 章</a>）</td></tr></tbody></table></div>
+<p><strong>書いた順に動きます。</strong> ファイルは <code>-g</code> より前に、<code>--iso</code> はファイルより前に書きます。</p>
+<pre tabindex="0"><code>./tpl -q rei.pl -g main -t halt</code></pre>
+<p><code>-t</code> のうしろに書けるのは <code>halt</code> だけです。</p>
+<h2 id="s4">プログラムに引数をわたす</h2>
+<p><code>:- initialization(main, main).</code> と書くと、全部読みおわってから <code>main</code> を動かして終わります。<code>main</code> を引数 1 個で作ると、引数がアトムのリストで届きます。</p>
+<pre tabindex="0"><code>:- initialization(main, main).
+
+main(Args) :- format("引数は ~w です~n", [Args]).</code></pre>
+<pre tabindex="0"><code>./tpl aisatsu.pl taro 3      # 引数は [taro,3] です</code></pre>
+<ul>
+<li>最初のファイルのあとに書いたものが引数です。<code>.pl</code> で終わる、本当にあるファイルは読みこまれます</li>
+<li><code>-q</code>・<code>-g</code>・<code>-t</code>・<code>--iso</code> は tpl が使います。引数としてわたすときは、前に <code>--</code> を書きます（<code>./tpl a.pl -- -q</code>）</li>
+<li>どこからでも <code>current_prolog_flag(argv, X)</code> で見られます</li>
+<li>数もアトムで届きます。<code>atom_number/2</code> で数にします</li>
+<li><code>--name=taro</code> のような引数を分けるには <code>argv_options/3</code> があります</li>
+</ul>
+<h2 id="s5">スクリプトにする</h2>
+<p>1 行目に <code>#!</code> を書いて <code>chmod +x</code> すると、そのまま動かせます。<code>tpl</code> が PATH にあることが必要です（<a href="01-hajimeru.html">1 章</a>のリンク）。</p>
+<pre tabindex="0"><code>#!/usr/bin/env tpl
+:- initialization(main, main).
+
+main(Args) :- format("引数は ~w です~n", [Args]).</code></pre>
+<pre tabindex="0"><code>chmod +x aisatsu
+./aisatsu taro -q            # 引数は [taro,-q] です</code></pre>
+<p><code>#!</code> のあるファイルのあとに書いたものは、<code>-q</code> なども全部プログラムに届きます。</p>
+<h2 id="s6">終了コード</h2>
+<div class="scroll"><table><thead><tr><th scope="col">数</th><th scope="col">意味</th></tr></thead><tbody><tr><td>0</td><td>ふつうに終わった</td></tr>
+<tr><td>1</td><td><code>-g</code> のゴールか <code>main</code> が失敗した</td></tr>
+<tr><td>2</td><td><code>-g</code> のゴールか <code>main</code> でエラーが起きた</td></tr>
+<tr><td>n</td><td><code>halt(n)</code> で終わった</td></tr></tbody></table></div>
+<h2 id="s7">ファイルの中の命令</h2>
+<p><code>:-</code> で始まる行は、読みこみの途中で動きます。</p>
+<pre tabindex="0"><code>:- dynamic kazu/1.
+:- initialization(aisatsu).
+
+kazu(1).
+
+aisatsu :- write('読みこみが終わりました'), nl.</code></pre>
+<pre class="gamen" tabindex="0">読みこみが終わりました
+<b>?- kazu(X).</b>
+X = 1.</pre>
+<div class="scroll"><table><thead><tr><th scope="col">命令</th><th scope="col">意味</th></tr></thead><tbody><tr><td><code>:- dynamic kazu/1.</code></td><td>動いている間に足したり消したりする述語</td></tr>
+<tr><td><code>:- discontiguous kazu/1.</code></td><td>同じ述語の節を、はなれた場所に書く</td></tr>
+<tr><td><code>:- initialization(G).</code></td><td>ファイルを読みおわってから <code>G</code> を動かす</td></tr>
+<tr><td><code>:- initialization(main, main).</code></td><td>全部読みおわってから <code>main</code> を動かして、終わる</td></tr>
+<tr><td><code>:- use_module(library(clpfd)).</code></td><td>ライブラリを使う</td></tr>
+<tr><td><code>:- set_prolog_flag(F, V).</code></td><td>設定を変える（<a href="12-kimari.html">12 章</a>）</td></tr>
+<tr><td><code>:- op(P, T, 名前).</code></td><td>演算子を作る</td></tr>
+<tr><td><code>:- if(G).</code> <code>:- elif(G).</code> <code>:- else.</code> <code>:- endif.</code></td><td>条件で読む場所をえらぶ</td></tr></tbody></table></div>
+<p><code>append/3</code> や <code>maplist/3</code> などは、<code>use_module</code> を書かなくても、呼んだときに自動で読みこまれます。自動で読まれないのは <code>clpfd</code>・<code>dcg/basics</code>・<code>dcg/high_order</code> です。</p>
+<h2 id="s8">注意が出たとき</h2>
+<pre tabindex="0"><code>Warning: rei.pl:4: Singleton variables: [Y]</code></pre>
+<p><strong>1 回しか使っていない変数がある</strong>という意味です。書きまちがいのことが多いので、確かめます。わざとなら <code>_Y</code> か <code>_</code> にすると出なくなります。</p>
+<h2 id="s9">中身を見る・時間を測る</h2>
+<pre class="gamen" tabindex="0">読みこみが終わりました
+<b>?- assertz(iro(aka)), assertz((iro(X) :- X == ao)), listing(iro/1).</b>
+:- dynamic iro/1.
+
+iro(aka).
+iro(A) :-
+    A == ao.
+
+true.
+<b>?- current_op(P, T, mod).</b>
+P = 400,
+T = yfx</pre>
+<ul>
+<li><code>listing/1</code> は、自分で書いた述語を見せます。組み込みやライブラリの述語では何も出ません。変数の名前は <code>A</code>・<code>B</code> に変わります</li>
+<li>時間は <code>time(ゴール)</code> で見ます。推論の数・秒・1 秒あたりの推論の数（Lips）が出ます</li>
+<li>プログラムの中で時間を使うときは <code>statistics(runtime, [T|_])</code> で測ります（始めてからのミリ秒）。前とあとの差をとります</li>
+</ul><div class="next"><a href="01-hajimeru.html">← 1 はじめに</a><a href="03-moji.html">3 項と文字 →</a></div></article></div></main>
+<footer><div class="wrap"><p>true-prolog 0.1　MIT ライセンス　<a href="https://github.com/kaorumaemura/true-prolog">ソースコード</a></p><p>作った人: kaorumaemura。プログラムと説明書は、AI の Claude Code といっしょに作りました。</p></div></footer>
+<script src="app.js"></script></body></html>

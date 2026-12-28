@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>11 モジュール — true-prolog の説明書</title><meta name="description" content="true-prolog の説明書 11 モジュール"><meta name="color-scheme" content="light dark">
+<link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="stylesheet" href="style.css"></head>
+<body><a class="skip" href="#main">本文へ</a>
+<header class="top"><div class="wrap"><a class="name" href="index.html">true-prolog</a><a href="manual.html" aria-current=page>説明書</a><a href="13-ichiran.html">述語の一覧</a><a href="bench.html">速さ</a><a href="https://github.com/kaorumaemura/true-prolog">GitHub</a></div></header>
+<main id="main"><div class="wrap man"><nav aria-label="章"><ol><li><a href="manual.html">もくじ</a></li><li><a href="01-hajimeru.html">1 はじめに</a></li><li><a href="02-program.html">2 プログラムを動かす</a></li><li><a href="03-moji.html">3 項と文字</a></li><li><a href="04-keisan.html">4 計算</a></li><li><a href="05-list.html">5 リストと「集める」</a></li><li><a href="06-oboeru.html">6 おぼえる</a></li><li><a href="07-nagare.html">7 流れとエラー</a></li><li><a href="08-nyushutsuryoku.html">8 入出力</a></li><li><a href="09-dcg.html">9 文を読む（DCG）</a></li><li><a href="10-seiyaku.html">10 制約</a></li><li><a href="11-module.html" aria-current=page>11 モジュール</a></li><li><a href="12-kimari.html">12 決まりと上限</a></li><li><a href="13-ichiran.html">13 述語の一覧</a></li></ol></nav><article><h1 id="s1">11 モジュール</h1>
+<p>ファイルごとに名前を分けるしくみです。中だけで使う述語が、ほかのファイルとぶつかりません。SWI-Prolog と同じ書き方です（ISO の第 2 部の形ではありません）。</p>
+<p><code>kazu.pl</code>:</p>
+<pre tabindex="0"><code>:- module(kazu, [nibai/2]).
+
+nibai(X, Y) :- kakeru(X, 2, Y).
+kakeru(X, Y, Z) :- Z is X * Y.     % 外からは見えない</code></pre>
+<p>使う方:</p>
+<pre tabindex="0"><code>:- use_module(kazu).
+
+main :- nibai(21, X), print(X), nl.</code></pre>
+<div class="scroll"><table><thead><tr><th scope="col">書き方</th><th scope="col">意味</th></tr></thead><tbody><tr><td><code>:- module(名前, [公開する述語])</code></td><td>ファイルの<strong>最初</strong>に書く</td></tr>
+<tr><td><code>:- use_module(kazu).</code></td><td>公開したものを全部使う</td></tr>
+<tr><td><code>:- use_module(kazu, [nibai/2]).</code></td><td>決めたものだけ使う</td></tr>
+<tr><td><code>:- use_module(library(clpfd)).</code></td><td><code>lib/</code> にあるライブラリを使う</td></tr>
+<tr><td><code>:- reexport(kazu).</code></td><td>使って、さらに外へも公開する</td></tr>
+<tr><td><code>kazu:kakeru(1, 2, X)</code></td><td>公開していないものを、名前を付けて呼ぶ</td></tr></tbody></table></div>
+<ul>
+<li>何も書かないファイルは <code>user</code> モジュールに入ります</li>
+<li>引数にゴールを受けとる述語を公開するときは <code>:- meta_predicate yaru(0).</code> を書きます。<code>0</code> は「呼ぶゴール」、<code>1</code> は「引数を 1 つ足して呼ぶ」、<code>?</code> はふつうの引数です</li>
+<li>自分のファイルで <code>append/3</code> のような名前を作っても大丈夫です。自分のファイルでは自分のものが使われ、ライブラリの中は元のものを使いつづけます</li>
+</ul>
+<h2 id="s2">いつものライブラリ</h2>
+<div class="scroll"><table><thead><tr><th scope="col">名前</th><th scope="col">中身</th></tr></thead><tbody><tr><td><code>lists</code>・<code>apply</code>・<code>yall</code></td><td>リスト・<code>maplist</code> の仲間・<code>&gt;&gt;</code></td></tr>
+<tr><td><code>aggregate</code>・<code>solution_sequences</code></td><td>数える・最初の n 個など</td></tr>
+<tr><td><code>assoc</code>・<code>rbtrees</code>・<code>pairs</code>・<code>heaps</code>・<code>ordsets</code>・<code>nb_set</code>・<code>ugraphs</code></td><td>表・集まり・グラフ</td></tr>
+<tr><td><code>readutil</code>・<code>pure_input</code>・<code>strings</code>・<code>dcg/basics</code>・<code>dcg/high_order</code></td><td>読む</td></tr>
+<tr><td><code>clpfd</code></td><td>整数の制約</td></tr>
+<tr><td><code>random</code>・<code>date</code>・<code>gensym</code>・<code>base64</code>・<code>ansi_term</code></td><td>乱数・日付・名前作り・変換・色</td></tr>
+<tr><td><code>option</code>・<code>error</code>・<code>debug</code>・<code>main</code></td><td>プログラムを書く助け</td></tr>
+<tr><td><code>terms</code>・<code>occurs</code>・<code>varnumbers</code>・<code>prolog_code</code>・<code>ctypes</code></td><td>項や文字を調べる</td></tr>
+<tr><td><code>edinburgh</code>・<code>backcomp</code>・<code>charsio</code>・<code>codesio</code></td><td>古い書き方のため</td></tr></tbody></table></div><div class="next"><a href="10-seiyaku.html">← 10 制約</a><a href="12-kimari.html">12 決まりと上限 →</a></div></article></div></main>
+<footer><div class="wrap"><p>true-prolog 0.1　MIT ライセンス　<a href="https://github.com/kaorumaemura/true-prolog">ソースコード</a></p><p>作った人: kaorumaemura。プログラムと説明書は、AI の Claude Code といっしょに作りました。</p></div></footer>
+<script src="app.js"></script></body></html>

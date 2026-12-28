@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>12 決まりと上限 — true-prolog の説明書</title><meta name="description" content="true-prolog の説明書 12 決まりと上限"><meta name="color-scheme" content="light dark">
+<link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="stylesheet" href="style.css"></head>
+<body><a class="skip" href="#main">本文へ</a>
+<header class="top"><div class="wrap"><a class="name" href="index.html">true-prolog</a><a href="manual.html" aria-current=page>説明書</a><a href="13-ichiran.html">述語の一覧</a><a href="bench.html">速さ</a><a href="https://github.com/kaorumaemura/true-prolog">GitHub</a></div></header>
+<main id="main"><div class="wrap man"><nav aria-label="章"><ol><li><a href="manual.html">もくじ</a></li><li><a href="01-hajimeru.html">1 はじめに</a></li><li><a href="02-program.html">2 プログラムを動かす</a></li><li><a href="03-moji.html">3 項と文字</a></li><li><a href="04-keisan.html">4 計算</a></li><li><a href="05-list.html">5 リストと「集める」</a></li><li><a href="06-oboeru.html">6 おぼえる</a></li><li><a href="07-nagare.html">7 流れとエラー</a></li><li><a href="08-nyushutsuryoku.html">8 入出力</a></li><li><a href="09-dcg.html">9 文を読む（DCG）</a></li><li><a href="10-seiyaku.html">10 制約</a></li><li><a href="11-module.html">11 モジュール</a></li><li><a href="12-kimari.html" aria-current=page>12 決まりと上限</a></li><li><a href="13-ichiran.html">13 述語の一覧</a></li></ol></nav><article><h1 id="s1">12 決まりと上限</h1>
+<h2 id="s2"><code>--iso</code>（規格どおりにする）</h2>
+<p>ふだんは、規格にない便利な書き方も使えます。<code>--iso</code> を付けて起動すると、それを止めます。</p>
+<div class="scroll"><table><thead><tr><th scope="col"></th><th scope="col">ふだん</th><th scope="col"><code>--iso</code></th></tr></thead><tbody><tr><td><code>2 ^ (-1)</code></td><td><code>0.5</code></td><td>エラー（<code>type_error(float,2)</code>）</td></tr>
+<tr><td>分数 <code>1r3</code></td><td>読める</td><td>読めない</td></tr>
+<tr><td><code>1_000_000</code>・<code>1e10</code></td><td>読める</td><td>読めない</td></tr>
+<tr><td><code>=&gt;</code> の規則</td><td>使える</td><td>使えない</td></tr></tbody></table></div>
+<p>述語はどちらでも同じものが使えます。</p>
+<h2 id="s3">SWI-Prolog とちがうところ</h2>
+<div class="scroll"><table><thead><tr><th scope="col">こと</th><th scope="col">true-prolog</th><th scope="col">SWI-Prolog</th></tr></thead><tbody><tr><td><code>&quot;abc&quot;</code> のはじめの意味</td><td>文字コードのリスト</td><td>文字列</td></tr>
+<tr><td><code>[]</code> と <code>&#x27;[]&#x27;</code></td><td>同じもの</td><td>ちがうもの</td></tr>
+<tr><td>リストの中の形</td><td><code>&#x27;.&#x27;(H,T)</code></td><td>`'[</td><td>]'(H,T)`</td></tr>
+<tr><td>質問の画面の長い答え</td><td>全部出す</td><td>とちゅうで <code>...</code> になる</td></tr></tbody></table></div>
+<pre class="gamen" tabindex="0"><b>?- [] == '[]'.</b>
+true.
+<b>?- X = '.'(a, []).</b>
+X = [a].</pre>
+<h2 id="s4">まだないもの</h2>
+<div class="scroll"><table><thead><tr><th scope="col">もの</th><th scope="col">かわり</th></tr></thead><tbody><tr><td>矢印キーでの質問の呼びもどし</td><td>なし</td></tr>
+<tr><td><code>trace</code>・<code>spy</code>（1 歩ずつ動かす）</td><td><code>print/1</code> や <code>debug/3</code> で書き出す</td></tr>
+<tr><td>スレッド</td><td>なし（<code>with_mutex/2</code> などは名前だけあり、そのまま動く）</td></tr>
+<tr><td>辞書（dict <code>_{a:1}</code>）</td><td><code>assoc</code>・<code>rbtrees</code></td></tr>
+<tr><td><code>csv</code>・<code>http</code>・<code>json</code>・<code>settings</code>・<code>persistency</code> などのライブラリ</td><td>なし</td></tr>
+<tr><td>画面（GUI）・C とつなぐしくみ</td><td>なし</td></tr></tbody></table></div>
+<h2 id="s5">上限</h2>
+<div class="scroll"><table><thead><tr><th scope="col">もの</th><th scope="col">上限</th></tr></thead><tbody><tr><td>整数・分数の大きさ</td><td>メモリのあるかぎり</td></tr>
+<tr><td>述語と項の引数</td><td>65535 個</td></tr>
+<tr><td>項を置く場所（ヒープ）</td><td>4GB</td></tr>
+<tr><td>環境・トレイル・選択点</td><td>それぞれ 2GB</td></tr></tbody></table></div>
+<p>使いきると <code>resource_error</code> になります。使わなくなった場所は、ごみ集め（GC）が自動で片づけます。</p>
+<h2 id="s6">設定（フラグ）</h2>
+<p><code>set_prolog_flag(名前, 値)</code> で変え、<code>current_prolog_flag(名前, X)</code> で見ます。</p>
+<div class="scroll"><table><thead><tr><th scope="col">名前</th><th scope="col">はじめ</th><th scope="col">意味</th></tr></thead><tbody><tr><td><code>double_quotes</code></td><td><code>codes</code></td><td><code>&quot;…&quot;</code> の意味（<code>codes</code>・<code>chars</code>・<code>atom</code>・<code>string</code>）</td></tr>
+<tr><td><code>unknown</code></td><td><code>error</code></td><td>ない述語を呼んだとき（<code>error</code>・<code>fail</code>）</td></tr>
+<tr><td><code>occurs_check</code></td><td><code>false</code></td><td><code>true</code> にすると <code>X = f(X)</code> が失敗する。<code>error</code> ならエラーになる</td></tr>
+<tr><td><code>bounded</code></td><td><code>false</code></td><td>整数に上限がないという印（変えられない）</td></tr>
+<tr><td><code>iso</code></td><td><code>false</code></td><td><code>--iso</code> を付けると <code>true</code></td></tr></tbody></table></div>
+<pre class="gamen" tabindex="0"><b>?- current_prolog_flag(bounded, X).</b>
+X = false
+<b>?- set_prolog_flag(occurs_check, true).</b>
+true.
+<b>?- X = f(X).</b>
+false.</pre>
+<p><code>occurs_check</code> は、変えた<strong>あと</strong>に読みこんだプログラムと質問で効きます。<code>append/3</code> などライブラリの中では調べません。</p>
+<h2 id="s7">速さ</h2>
+<p>くわしい表は <a href="bench.html"><code>bench/README.md</code></a> にあります。同じパソコン（2026-12-28）で測ったミリ秒です。小さいほど速いです。</p>
+<div class="scroll"><table><thead><tr><th scope="col">問題</th><th scope="col">true-prolog</th><th scope="col">SWI-Prolog 9.2.9 <code>-O</code></th><th scope="col">Ciao 1.26.0</th></tr></thead><tbody><tr><td>nrev（リストの逆順）</td><td>419</td><td>1066</td><td>673</td></tr>
+<tr><td>fib（足し算と再帰）</td><td>354</td><td>843</td><td>566</td></tr>
+<tr><td>queens（後もどり）</td><td>177</td><td>497</td><td>236</td></tr>
+<tr><td>zebra（パズル）</td><td>270</td><td>454</td><td>344</td></tr>
+<tr><td>count（数えるだけ）</td><td>408</td><td>1493</td><td>721</td></tr></tbody></table></div>
+<p>速くするこつ:</p>
+<ul>
+<li>よくさがす値を第 1 引数に置く</li>
+<li>自分を最後に呼ぶ形にする</li>
+<li>選びなおしが要らないところは <code>-&gt;</code> や <code>!</code> で止める</li>
+<li>同じ計算をくり返すなら <code>:- table</code></li>
+</ul><div class="next"><a href="11-module.html">← 11 モジュール</a><a href="13-ichiran.html">13 述語の一覧 →</a></div></article></div></main>
+<footer><div class="wrap"><p>true-prolog 0.1　MIT ライセンス　<a href="https://github.com/kaorumaemura/true-prolog">ソースコード</a></p><p>作った人: kaorumaemura。プログラムと説明書は、AI の Claude Code といっしょに作りました。</p></div></footer>
+<script src="app.js"></script></body></html>

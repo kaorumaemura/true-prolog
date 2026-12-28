@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>説明書 — true-prolog</title><meta name="description" content="true-prolog の使い方。全 13 章。"><meta name="color-scheme" content="light dark">
+<link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="stylesheet" href="style.css"></head>
+<body><a class="skip" href="#main">本文へ</a>
+<header class="top"><div class="wrap"><a class="name" href="index.html">true-prolog</a><a href="manual.html" aria-current=page>説明書</a><a href="13-ichiran.html">述語の一覧</a><a href="bench.html">速さ</a><a href="https://github.com/kaorumaemura/true-prolog">GitHub</a></div></header>
+<main id="main"><div class="wrap man"><nav aria-label="章"><ol><li><a href="manual.html" aria-current=page>もくじ</a></li><li><a href="01-hajimeru.html">1 はじめに</a></li><li><a href="02-program.html">2 プログラムを動かす</a></li><li><a href="03-moji.html">3 項と文字</a></li><li><a href="04-keisan.html">4 計算</a></li><li><a href="05-list.html">5 リストと「集める」</a></li><li><a href="06-oboeru.html">6 おぼえる</a></li><li><a href="07-nagare.html">7 流れとエラー</a></li><li><a href="08-nyushutsuryoku.html">8 入出力</a></li><li><a href="09-dcg.html">9 文を読む（DCG）</a></li><li><a href="10-seiyaku.html">10 制約</a></li><li><a href="11-module.html">11 モジュール</a></li><li><a href="12-kimari.html">12 決まりと上限</a></li><li><a href="13-ichiran.html">13 述語の一覧</a></li></ol></nav><article><h1 id="s1">true-prolog の説明書</h1>
+<p>true-prolog 0.1 の使い方です。Prolog のことばそのものの勉強より、<strong>この処理系でどう動くか</strong>を中心に書いています。</p>
+<div class="scroll"><table><thead><tr><th scope="col">章</th><th scope="col">中身</th></tr></thead><tbody><tr><td><a href="01-hajimeru.html">1 はじめに</a></td><td>作り方・起動・質問・終わり方</td></tr>
+<tr><td><a href="02-program.html">2 プログラムを動かす</a></td><td>読みこみ・起動のオプション・終了コード</td></tr>
+<tr><td><a href="03-moji.html">3 項と文字</a></td><td>アトム・文字列・変換・<code>format</code></td></tr>
+<tr><td><a href="04-keisan.html">4 計算</a></td><td>大きい整数・分数・小数・計算の関数</td></tr>
+<tr><td><a href="05-list.html">5 リストと「集める」</a></td><td>リスト・<code>maplist</code>・<code>findall</code>・並べかえ・表</td></tr>
+<tr><td><a href="06-oboeru.html">6 おぼえる</a></td><td><code>assertz</code>・グローバル変数・tabling</td></tr>
+<tr><td><a href="07-nagare.html">7 流れとエラー</a></td><td>もし〜なら・カット・例外・あとしまつ</td></tr>
+<tr><td><a href="08-nyushutsuryoku.html">8 入出力</a></td><td>画面・ファイル・時刻</td></tr>
+<tr><td><a href="09-dcg.html">9 文を読む（DCG）</a></td><td><code>--&gt;</code>・<code>phrase</code>・便利な部品</td></tr>
+<tr><td><a href="10-seiyaku.html">10 制約</a></td><td><code>dif</code>・<code>freeze</code>・整数の制約（clpfd）</td></tr>
+<tr><td><a href="11-module.html">11 モジュール</a></td><td>分けて書く・<code>use_module</code></td></tr>
+<tr><td><a href="12-kimari.html">12 決まりと上限</a></td><td><code>--iso</code>・SWI-Prolog とのちがい・まだないもの・上限</td></tr>
+<tr><td><a href="13-ichiran.html">13 述語の一覧</a></td><td>使える述語の全部</td></tr></tbody></table></div>
+<ul>
+<li>黒い画面の例は、全部この処理系で動かして確かめています</li>
+<li><code>名前/数</code> は述語の書き方です。<code>append/3</code> は「引数が 3 個の <code>append</code>」という意味です</li>
+</ul></article></div></main>
+<footer><div class="wrap"><p>true-prolog 0.1　MIT ライセンス　<a href="https://github.com/kaorumaemura/true-prolog">ソースコード</a></p><p>作った人: kaorumaemura。プログラムと説明書は、AI の Claude Code といっしょに作りました。</p></div></footer>
+<script src="app.js"></script></body></html>

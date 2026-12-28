@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>7 流れとエラー — true-prolog の説明書</title><meta name="description" content="true-prolog の説明書 7 流れとエラー"><meta name="color-scheme" content="light dark">
+<link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="stylesheet" href="style.css"></head>
+<body><a class="skip" href="#main">本文へ</a>
+<header class="top"><div class="wrap"><a class="name" href="index.html">true-prolog</a><a href="manual.html" aria-current=page>説明書</a><a href="13-ichiran.html">述語の一覧</a><a href="bench.html">速さ</a><a href="https://github.com/kaorumaemura/true-prolog">GitHub</a></div></header>
+<main id="main"><div class="wrap man"><nav aria-label="章"><ol><li><a href="manual.html">もくじ</a></li><li><a href="01-hajimeru.html">1 はじめに</a></li><li><a href="02-program.html">2 プログラムを動かす</a></li><li><a href="03-moji.html">3 項と文字</a></li><li><a href="04-keisan.html">4 計算</a></li><li><a href="05-list.html">5 リストと「集める」</a></li><li><a href="06-oboeru.html">6 おぼえる</a></li><li><a href="07-nagare.html" aria-current=page>7 流れとエラー</a></li><li><a href="08-nyushutsuryoku.html">8 入出力</a></li><li><a href="09-dcg.html">9 文を読む（DCG）</a></li><li><a href="10-seiyaku.html">10 制約</a></li><li><a href="11-module.html">11 モジュール</a></li><li><a href="12-kimari.html">12 決まりと上限</a></li><li><a href="13-ichiran.html">13 述語の一覧</a></li></ol></nav><article><h1 id="s1">7 流れとエラー</h1>
+<h2 id="s2">流れ</h2>
+<div class="scroll"><table><thead><tr><th scope="col">書き方</th><th scope="col">意味</th></tr></thead><tbody><tr><td><code>A , B</code></td><td>かつ</td></tr>
+<tr><td><code>A ; B</code></td><td>または</td></tr>
+<tr><td><code>( C -&gt; A ; B )</code></td><td>もし C なら A、ちがえば B（C の答えは 1 つだけ）</td></tr>
+<tr><td><code>( C *-&gt; A ; B )</code></td><td>同じ。C の答えを全部使う</td></tr>
+<tr><td><code>\+ A</code></td><td>A が成り立たない</td></tr>
+<tr><td><code>!</code></td><td>ここまでの選びなおしをやめる（カット）</td></tr>
+<tr><td><code>once(A)</code></td><td>答えを 1 つだけ</td></tr>
+<tr><td><code>ignore(A)</code></td><td>失敗しても進む</td></tr>
+<tr><td><code>forall(C, A)</code></td><td>C の全部で A が成り立つ</td></tr>
+<tr><td><code>between(1, 3, X)</code></td><td>1 から 3 まで</td></tr>
+<tr><td><code>repeat</code></td><td>何回でもくり返す</td></tr></tbody></table></div>
+<pre tabindex="0"><code>ookisa(X, S) :- ( X &gt; 100 -&gt; S = ookii ; X &gt; 10 -&gt; S = futsuu ; S = chiisai ).</code></pre>
+<pre class="gamen" tabindex="0"><b>?- ookisa(50, S).</b>
+S = futsuu.
+<b>?- ( member(X, [1,2]) *-&gt; true ; X = nashi ).</b>
+X = 1 ;
+X = 2.
+<b>?- between(1, 3, X), write(X), nl, fail.</b>
+1
+2
+3
+false.
+<b>?- \+ member(x, [a,b]).</b>
+true.</pre>
+<p><code>=&gt;</code> の規則も使えます。頭が合ったら、その規則に決まります（ほかの規則は試しません）。どの規則にも合わないときは、失敗ではなくエラーになります。</p>
+<pre tabindex="0"><code>nagasa([], N) =&gt; N = 0.
+nagasa([_|T], N) =&gt; nagasa(T, M), N is M + 1.</code></pre>
+<pre class="gamen" tabindex="0"><b>?- nagasa([a,b,c], N).</b>
+N = 3.
+<b>?- nagasa(abc, N).</b>
+Error: matching_rule `nagasa(abc,_G176)' does not exist</pre>
+<h2 id="s3">エラーを受けとる</h2>
+<pre class="gamen" tabindex="0"><b>?- catch(X is 1/0, error(E, _), true).</b>
+E = evaluation_error(zero_divisor).
+<b>?- catch(throw(komatta), E, (write(uketotta(E)), nl)).</b>
+uketotta(komatta)
+E = komatta.
+<b>?- catch(atom_length(X, _), error(E, _), true).</b>
+E = instantiation_error.</pre>
+<div class="scroll"><table><thead><tr><th scope="col">エラー</th><th scope="col">意味</th></tr></thead><tbody><tr><td><code>instantiation_error</code></td><td>決まっていないといけない所が変数だった</td></tr>
+<tr><td><code>type_error(T, X)</code></td><td>種類がちがう（<code>T</code> でないといけない）</td></tr>
+<tr><td><code>domain_error(D, X)</code></td><td>種類は合うが、値がだめ</td></tr>
+<tr><td><code>existence_error(procedure, P)</code></td><td>そんな述語はない</td></tr>
+<tr><td><code>permission_error(…)</code></td><td>してはいけない（組み込み述語を変えるなど）</td></tr>
+<tr><td><code>evaluation_error(E)</code></td><td>計算のエラー（0 で割った、など）</td></tr>
+<tr><td><code>syntax_error(E)</code></td><td>書き方がおかしい</td></tr>
+<tr><td><code>resource_error(R)</code></td><td>メモリなどが足りない</td></tr></tbody></table></div>
+<p>自分で出すときは <code>type_error/2</code>・<code>must_be/2</code> が便利です。</p>
+<pre class="gamen" tabindex="0"><b>?- must_be(integer, abc).</b>
+Error: Type error: `integer' expected, found `abc'
+<b>?- must_be(positive_integer, 0).</b>
+Error: Type error: `positive_integer' expected, found `0'</pre>
+<h2 id="s4">あとしまつ</h2>
+<p><code>setup_call_cleanup(用意, 仕事, かたづけ)</code> の「かたづけ」は、仕事が成功しても失敗してもエラーでも、必ず動きます。</p>
+<pre class="gamen" tabindex="0"><b>?- setup_call_cleanup(write(akeru), fail, (write(' shimeru'), nl)).</b>
+akeru shimeru
+false.
+<b>?- setup_call_cleanup(true, throw(oops), (write(shimeru), nl)).</b>
+shimeru
+Error: uncaught exception: oops</pre>
+<h2 id="s5">深い再帰</h2>
+<p>自分を最後に呼ぶ再帰は、何回くり返してもメモリをふやしません。そうでない再帰も、メモリの上限（<a href="12-kimari.html">12 章</a>）まで進めます。止まらない再帰は <code>resource_error</code> になり、処理系は落ちません。</p>
+<pre tabindex="0"><code>kazoeru(0) :- !.
+kazoeru(N) :- M is N - 1, kazoeru(M).</code></pre>
+<pre class="gamen" tabindex="0"><b>?- kazoeru(3000000).</b>
+true.</pre><div class="next"><a href="06-oboeru.html">← 6 おぼえる</a><a href="08-nyushutsuryoku.html">8 入出力 →</a></div></article></div></main>
+<footer><div class="wrap"><p>true-prolog 0.1　MIT ライセンス　<a href="https://github.com/kaorumaemura/true-prolog">ソースコード</a></p><p>作った人: kaorumaemura。プログラムと説明書は、AI の Claude Code といっしょに作りました。</p></div></footer>
+<script src="app.js"></script></body></html>

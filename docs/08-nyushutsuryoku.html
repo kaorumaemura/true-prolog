@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>8 入出力 — true-prolog の説明書</title><meta name="description" content="true-prolog の説明書 8 入出力"><meta name="color-scheme" content="light dark">
+<link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="stylesheet" href="style.css"></head>
+<body><a class="skip" href="#main">本文へ</a>
+<header class="top"><div class="wrap"><a class="name" href="index.html">true-prolog</a><a href="manual.html" aria-current=page>説明書</a><a href="13-ichiran.html">述語の一覧</a><a href="bench.html">速さ</a><a href="https://github.com/kaorumaemura/true-prolog">GitHub</a></div></header>
+<main id="main"><div class="wrap man"><nav aria-label="章"><ol><li><a href="manual.html">もくじ</a></li><li><a href="01-hajimeru.html">1 はじめに</a></li><li><a href="02-program.html">2 プログラムを動かす</a></li><li><a href="03-moji.html">3 項と文字</a></li><li><a href="04-keisan.html">4 計算</a></li><li><a href="05-list.html">5 リストと「集める」</a></li><li><a href="06-oboeru.html">6 おぼえる</a></li><li><a href="07-nagare.html">7 流れとエラー</a></li><li><a href="08-nyushutsuryoku.html" aria-current=page>8 入出力</a></li><li><a href="09-dcg.html">9 文を読む（DCG）</a></li><li><a href="10-seiyaku.html">10 制約</a></li><li><a href="11-module.html">11 モジュール</a></li><li><a href="12-kimari.html">12 決まりと上限</a></li><li><a href="13-ichiran.html">13 述語の一覧</a></li></ol></nav><article><h1 id="s1">8 入出力</h1>
+<h2 id="s2">画面に書く</h2>
+<div class="scroll"><table><thead><tr><th scope="col">述語</th><th scope="col"><code>&#x27;A b&#x27;</code></th><th scope="col"><code>&quot;ab&quot;</code>（文字列）</th><th scope="col">改行</th></tr></thead><tbody><tr><td><code>write/1</code></td><td><code>A b</code></td><td><code>ab</code></td><td>なし</td></tr>
+<tr><td><code>writeln/1</code></td><td><code>A b</code></td><td><code>ab</code></td><td>あり</td></tr>
+<tr><td><code>print/1</code>・<code>writeq/1</code></td><td><code>&#x27;A b&#x27;</code></td><td><code>&quot;ab&quot;</code></td><td>なし</td></tr>
+<tr><td><code>write_canonical/1</code></td><td><code>&#x27;A b&#x27;</code></td><td><code>&quot;ab&quot;</code></td><td>なし</td></tr></tbody></table></div>
+<pre class="gamen" tabindex="0"><b>?- write('A b'), nl, writeq('A b'), nl.</b>
+A b
+'A b'
+true.
+<b>?- writeq(f(X, 'B', [1,2|T], -(1), 1 - 2)), nl.</b>
+f(_G51,'B',[1,2|_G52],- (1),1-2)
+true.
+<b>?- write_canonical([a, 1+2]), nl.</b>
+[a,+(1,2)]
+true.
+<b>?- write_term([1,2,3,4,5,6,7,8,9], [max_depth(4)]), nl.</b>
+[1,2,3|...]
+true.
+<b>?- write_term(f(X, 'B', Y), [quoted(true), variable_names(['X'=X, 'Y'=Y])]), nl.</b>
+f(X,'B',Y)
+true.</pre>
+<p><code>format</code> は <a href="03-moji.html">3 章</a>にあります。</p>
+<h2 id="s3">ファイル</h2>
+<pre tabindex="0"><code>kaku :- setup_call_cleanup(open('memo.txt', write, S),
+                           ( writeln(S, ichi), writeln(S, 'ni san') ),
+                           close(S)).
+
+yomu(L) :- setup_call_cleanup(open('memo.txt', read, S), gyou(S, L), close(S)).
+
+gyou(S, L) :- read_line_to_string(S, X),
+    ( X == end_of_file -&gt; L = [] ; L = [X|T], gyou(S, T) ).</code></pre>
+<pre class="gamen" tabindex="0"><b>?- kaku, yomu(L).</b>
+L = ["ichi","ni san"].
+<b>?- kaku, read_file_to_string('memo.txt', S, []).</b>
+S = "ichi\nni san\n".
+<b>?- open('nai.txt', read, S).</b>
+Error: source_sink `'nai.txt'' does not exist</pre>
+<div class="scroll"><table><thead><tr><th scope="col">述語</th><th scope="col">動き</th></tr></thead><tbody><tr><td><code>open/3</code></td><td><code>read</code>（読む）・<code>write</code>（新しく書く）・<code>append</code>（つづきに書く）</td></tr>
+<tr><td><code>close/1</code></td><td>閉じる。<code>setup_call_cleanup/3</code> と組にすると、エラーでも閉じる</td></tr>
+<tr><td><code>read/1</code>・<code>read_term/2</code></td><td>項を 1 つ読む。終わりは <code>end_of_file</code></td></tr>
+<tr><td><code>get_char/1</code>・<code>peek_char/1</code></td><td>1 文字読む・のぞく</td></tr>
+<tr><td><code>read_line_to_string/2</code></td><td>1 行を文字列で</td></tr>
+<tr><td><code>read_file_to_string/3</code>・<code>read_file_to_terms/3</code></td><td>全部をまとめて</td></tr></tbody></table></div>
+<ul>
+<li>どれも、最初の引数にストリームを足した形があります（<code>read/2</code>・<code>get_char/2</code>・<code>write/2</code>・<code>nl/1</code> など）</li>
+<li>エラーの表示は <code>user_error</code> に書きます（<code>format(user_error, &quot;…&quot;, [])</code>）</li>
+<li>バイトのまま読み書きするときは <code>open(F, read, S, [type(binary)])</code> と <code>get_byte/2</code>・<code>put_byte/2</code></li>
+</ul>
+<h2 id="s4">ファイルとフォルダを調べる</h2>
+<pre class="gamen" tabindex="0"><b>?- file_base_name('/home/pi/a.pl', B), file_directory_name('/home/pi/a.pl', D).</b>
+B = 'a.pl',
+D = '/home/pi'.
+<b>?- file_name_extension(B, E, 'a.pl').</b>
+B = a,
+E = pl.
+<b>?- exists_file('nai.txt').</b>
+false.</pre>
+<div class="scroll"><table><thead><tr><th scope="col">述語</th><th scope="col">動き</th></tr></thead><tbody><tr><td><code>exists_file/1</code>・<code>exists_directory/1</code></td><td>あるか</td></tr>
+<tr><td><code>directory_files/2</code></td><td>中の名前の一覧</td></tr>
+<tr><td><code>make_directory/1</code>・<code>rename_file/2</code></td><td>作る・名前を変える</td></tr>
+<tr><td><code>delete_file/1</code>・<code>delete_directory/1</code></td><td>消す（元にもどせません）</td></tr>
+<tr><td><code>working_directory/2</code></td><td>今のフォルダを見る・変える</td></tr>
+<tr><td><code>shell/1</code>・<code>shell/2</code></td><td>シェルのコマンドを動かす</td></tr>
+<tr><td><code>getenv/2</code></td><td>環境変数</td></tr></tbody></table></div>
+<h2 id="s5">色を付ける</h2>
+<pre tabindex="0"><code>?- ansi_format([bold, fg(red)], "~w", [akai]).</code></pre>
+<p>端末のときだけ色が付き、ファイルに書くときは付きません。</p>
+<h2 id="s6">時刻</h2>
+<pre class="gamen" tabindex="0"><b>?- format_time(atom(A), '%Y-%m-%d %H:%M', 0).</b>
+A = '1970-01-01 09:00'.
+<b>?- day_of_the_week(date(2026,12,28), D).</b>
+D = 1.</pre>
+<ul>
+<li><code>format_time/3</code> は、パソコンの地域の時刻で表します（上は日本のとき）</li>
+<li><code>get_time/1</code> は今の時刻（1970 年からの秒）です</li>
+<li>曜日は月曜が 1、日曜が 7 です</li>
+<li><code>sleep/1</code> は、その秒だけ待ちます</li>
+</ul><div class="next"><a href="07-nagare.html">← 7 流れとエラー</a><a href="09-dcg.html">9 文を読む（DCG） →</a></div></article></div></main>
+<footer><div class="wrap"><p>true-prolog 0.1　MIT ライセンス　<a href="https://github.com/kaorumaemura/true-prolog">ソースコード</a></p><p>作った人: kaorumaemura。プログラムと説明書は、AI の Claude Code といっしょに作りました。</p></div></footer>
+<script src="app.js"></script></body></html>

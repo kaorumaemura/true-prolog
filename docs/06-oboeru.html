@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>6 おぼえる — true-prolog の説明書</title><meta name="description" content="true-prolog の説明書 6 おぼえる"><meta name="color-scheme" content="light dark">
+<link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="stylesheet" href="style.css"></head>
+<body><a class="skip" href="#main">本文へ</a>
+<header class="top"><div class="wrap"><a class="name" href="index.html">true-prolog</a><a href="manual.html" aria-current=page>説明書</a><a href="13-ichiran.html">述語の一覧</a><a href="bench.html">速さ</a><a href="https://github.com/kaorumaemura/true-prolog">GitHub</a></div></header>
+<main id="main"><div class="wrap man"><nav aria-label="章"><ol><li><a href="manual.html">もくじ</a></li><li><a href="01-hajimeru.html">1 はじめに</a></li><li><a href="02-program.html">2 プログラムを動かす</a></li><li><a href="03-moji.html">3 項と文字</a></li><li><a href="04-keisan.html">4 計算</a></li><li><a href="05-list.html">5 リストと「集める」</a></li><li><a href="06-oboeru.html" aria-current=page>6 おぼえる</a></li><li><a href="07-nagare.html">7 流れとエラー</a></li><li><a href="08-nyushutsuryoku.html">8 入出力</a></li><li><a href="09-dcg.html">9 文を読む（DCG）</a></li><li><a href="10-seiyaku.html">10 制約</a></li><li><a href="11-module.html">11 モジュール</a></li><li><a href="12-kimari.html">12 決まりと上限</a></li><li><a href="13-ichiran.html">13 述語の一覧</a></li></ol></nav><article><h1 id="s1">6 おぼえる</h1>
+<h2 id="s2">足す・消す（<code>assertz</code>・<code>retract</code>）</h2>
+<pre tabindex="0"><code>:- dynamic zaiko/2.
+
+zaiko(ringo, 3).
+zaiko(mikan, 5).
+
+hetta(N) :- retract(zaiko(N, K)), K1 is K - 1, assertz(zaiko(N, K1)).</code></pre>
+<pre class="gamen" tabindex="0"><b>?- hetta(ringo), zaiko(ringo, X).</b>
+X = 2.
+<b>?- hetta(ringo), findall(N-K, zaiko(N, K), L).</b>
+L = [mikan-5,ringo-1].
+<b>?- retractall(zaiko(_, _)), zaiko(X, Y).</b>
+false.
+<b>?- nai(1).</b>
+Error: nai/1: Unknown procedure nai/1</pre>
+<div class="scroll"><table><thead><tr><th scope="col">述語</th><th scope="col">動き</th></tr></thead><tbody><tr><td><code>assertz/1</code>・<code>asserta/1</code></td><td>最後・最初に足す</td></tr>
+<tr><td><code>retract/1</code></td><td>合うものを 1 つ消す</td></tr>
+<tr><td><code>retractall/1</code></td><td>合うものを全部消す。なくても成功する</td></tr>
+<tr><td><code>abolish/1</code></td><td>述語ごと消す</td></tr></tbody></table></div>
+<ul>
+<li>ファイルに書いた述語をあとで変えるときは、<code>:- dynamic</code> を書きます。書かないと、変えるときにエラーになります</li>
+<li>くり返しの途中で足したり消したりしても、そのくり返しは<strong>始めたときの中身</strong>で進みます</li>
+</ul>
+<pre tabindex="0"><code>kotei(1).</code></pre>
+<pre class="gamen" tabindex="0"><b>?- assertz(kotei(2)).</b>
+Error: assertz/1: No permission to modify static_procedure `kotei/1'</pre>
+<h2 id="s3">引くのが速い形</h2>
+<div class="scroll"><table><thead><tr><th scope="col">書き方</th><th scope="col">速さ</th></tr></thead><tbody><tr><td>第 1 引数が決まっている（<code>zaiko(ringo, X)</code>）</td><td>たくさんあっても速い</td></tr>
+<tr><td>第 1 引数がリストや構造（<code>m([1,2], X)</code>）で決まっている</td><td>速い。同じ形が 8 個以上あり、中に変数がないとき</td></tr>
+<tr><td>第 1 引数が変数（<code>zaiko(X, 3)</code>）</td><td>上から順に見る</td></tr></tbody></table></div>
+<p>よくさがす値を<strong>第 1 引数</strong>に置くのがこつです。</p>
+<h2 id="s4">グローバル変数</h2>
+<pre class="gamen" tabindex="0"><b>?- nb_setval(kaisu, 10), nb_getval(kaisu, X).</b>
+X = 10.
+<b>?- b_setval(v, 1), b_getval(v, X).</b>
+X = 1.</pre>
+<div class="scroll"><table><thead><tr><th scope="col">述語</th><th scope="col">後もどりしたとき</th></tr></thead><tbody><tr><td><code>nb_setval/2</code></td><td>そのまま残る</td></tr>
+<tr><td><code>b_setval/2</code></td><td>もとにもどる</td></tr></tbody></table></div>
+<h2 id="s5">前の答えをおぼえる（tabling）</h2>
+<p><code>:- table</code> を付けると、一度出した答えをおぼえて使いまわします。同じ計算をくり返すプログラムが速くなり、<strong>ふつうなら止まらない書き方</strong>でも止まります。</p>
+<pre tabindex="0"><code>:- table fib/2.
+fib(0, 0).
+fib(1, 1).
+fib(N, F) :- N &gt; 1, A is N-1, B is N-2, fib(A, X), fib(B, Y), F is X + Y.
+
+:- table michi/2.
+michi(X, Y) :- michi(X, Z), sen(Z, Y).
+michi(X, Y) :- sen(X, Y).
+sen(a, b).
+sen(b, c).
+sen(c, a).</code></pre>
+<pre class="gamen" tabindex="0"><b>?- fib(200, F).</b>
+F = 280571172992510140037611932413038677189525.
+<b>?- findall(Y, michi(a, Y), L0), sort(L0, L).</b>
+L0 = [b,c,a],
+L = [a,b,c].</pre>
+<p>いちばん短い道のように、よい答えだけ残すこともできます。</p>
+<pre tabindex="0"><code>:- table tooi(_, _, min).
+tooi(X, Y, D) :- kyori(X, Y, D).
+tooi(X, Y, D) :- tooi(X, Z, A), kyori(Z, Y, B), D is A + B.
+kyori(a, b, 1).
+kyori(b, c, 1).
+kyori(a, c, 5).</code></pre>
+<pre class="gamen" tabindex="0"><b>?- tooi(a, c, D).</b>
+D = 2.</pre>
+<p>おぼえた答えを消すのは <code>abolish_all_tables/0</code> です。</p><div class="next"><a href="05-list.html">← 5 リストと「集める」</a><a href="07-nagare.html">7 流れとエラー →</a></div></article></div></main>
+<footer><div class="wrap"><p>true-prolog 0.1　MIT ライセンス　<a href="https://github.com/kaorumaemura/true-prolog">ソースコード</a></p><p>作った人: kaorumaemura。プログラムと説明書は、AI の Claude Code といっしょに作りました。</p></div></footer>
+<script src="app.js"></script></body></html>

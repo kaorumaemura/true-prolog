@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>9 文を読む（DCG） — true-prolog の説明書</title><meta name="description" content="true-prolog の説明書 9 文を読む（DCG）"><meta name="color-scheme" content="light dark">
+<link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="stylesheet" href="style.css"></head>
+<body><a class="skip" href="#main">本文へ</a>
+<header class="top"><div class="wrap"><a class="name" href="index.html">true-prolog</a><a href="manual.html" aria-current=page>説明書</a><a href="13-ichiran.html">述語の一覧</a><a href="bench.html">速さ</a><a href="https://github.com/kaorumaemura/true-prolog">GitHub</a></div></header>
+<main id="main"><div class="wrap man"><nav aria-label="章"><ol><li><a href="manual.html">もくじ</a></li><li><a href="01-hajimeru.html">1 はじめに</a></li><li><a href="02-program.html">2 プログラムを動かす</a></li><li><a href="03-moji.html">3 項と文字</a></li><li><a href="04-keisan.html">4 計算</a></li><li><a href="05-list.html">5 リストと「集める」</a></li><li><a href="06-oboeru.html">6 おぼえる</a></li><li><a href="07-nagare.html">7 流れとエラー</a></li><li><a href="08-nyushutsuryoku.html">8 入出力</a></li><li><a href="09-dcg.html" aria-current=page>9 文を読む（DCG）</a></li><li><a href="10-seiyaku.html">10 制約</a></li><li><a href="11-module.html">11 モジュール</a></li><li><a href="12-kimari.html">12 決まりと上限</a></li><li><a href="13-ichiran.html">13 述語の一覧</a></li></ol></nav><article><h1 id="s1">9 文を読む（DCG）</h1>
+<p><code>--&gt;</code> は、文字や言葉の並びを読む規則です。<code>phrase/2</code> で使います。</p>
+<pre tabindex="0"><code>:- set_prolog_flag(double_quotes, codes).
+:- use_module(library(dcg/basics)).
+
+shiki(X) --&gt; kou(A), shiki1(A, X).
+shiki1(A, X) --&gt; "+", !, kou(B), { C is A + B }, shiki1(C, X).
+shiki1(A, X) --&gt; "-", !, kou(B), { C is A - B }, shiki1(C, X).
+shiki1(X, X) --&gt; [].
+
+kou(X) --&gt; inshi(A), kou1(A, X).
+kou1(A, X) --&gt; "*", !, inshi(B), { C is A * B }, kou1(C, X).
+kou1(X, X) --&gt; [].
+
+inshi(X) --&gt; integer(X), !.
+inshi(X) --&gt; "(", shiki(X), ")".
+
+keisan(Moji, X) :- atom_codes(Moji, L), phrase(shiki(X), L).</code></pre>
+<pre class="gamen" tabindex="0"><b>?- keisan('2+3*(4-1)', X).</b>
+X = 11.
+<b>?- keisan('2+', X).</b>
+false.</pre>
+<div class="scroll"><table><thead><tr><th scope="col">書き方</th><th scope="col">意味</th></tr></thead><tbody><tr><td><code>&quot;abc&quot;</code></td><td>その文字が並んでいる</td></tr>
+<tr><td><code>[X]</code></td><td>何か 1 つ</td></tr>
+<tr><td><code>[]</code></td><td>何も読まない</td></tr>
+<tr><td><code>{ G }</code></td><td>読まずに、ふつうのゴールを動かす</td></tr>
+<tr><td><code>A, B</code>・<code>A ; B</code></td><td>つづけて・または</td></tr>
+<tr><td><code>\+ A</code></td><td>A が読めない</td></tr>
+<tr><td><code>call(G)</code></td><td>G に残りをわたす</td></tr></tbody></table></div>
+<h2 id="s2">部品</h2>
+<p><code>library(dcg/basics)</code> は文字コードの並びを読む部品です。</p>
+<div class="scroll"><table><thead><tr><th scope="col">部品</th><th scope="col">読むもの</th></tr></thead><tbody><tr><td><code>integer//1</code>・<code>number//1</code>・<code>float//1</code></td><td>数</td></tr>
+<tr><td><code>digits//1</code>・<code>xinteger//1</code></td><td>数字の並び・16 進数</td></tr>
+<tr><td><code>blanks//0</code>・<code>whites//0</code>・<code>blank//0</code></td><td>空白と改行の並び・空白だけの並び・空白 1 つ</td></tr>
+<tr><td><code>string//1</code>・<code>string_without//2</code></td><td>できるだけ短く・その文字が出るまで</td></tr>
+<tr><td><code>nonblanks//1</code></td><td>空白でないものの並び</td></tr>
+<tr><td><code>eos//0</code>・<code>remainder//1</code></td><td>終わり・残り全部</td></tr></tbody></table></div>
+<p><code>library(dcg/high_order)</code> には <code>sequence//3</code>（区切りのある並び）などがあります。</p>
+<pre tabindex="0"><code>:- use_module(library(dcg/high_order)).
+
+csv(L) --&gt; sequence(integer, ",", L).</code></pre>
+<pre class="gamen" tabindex="0"><b>?- atom_codes('10,20,30', C), phrase(csv(_L), C), X = _L.</b>
+C = [49,48,44,50,48,44,51,48],
+X = [10,20,30].</pre>
+<p>言葉の並びも読めます。</p>
+<pre tabindex="0"><code>bun(suru(D, M)) --&gt; [D], [ga], [M], [wo], [taberu].</code></pre>
+<pre class="gamen" tabindex="0"><b>?- phrase(bun(X), [neko, ga, sakana, wo, taberu]).</b>
+X = suru(neko,sakana).
+<b>?- phrase(bun(suru(inu, niku)), L).</b>
+L = [inu,ga,niku,wo,taberu].</pre>
+<p>ファイルを直接読むときは <code>phrase_from_file/2</code> です。</p><div class="next"><a href="08-nyushutsuryoku.html">← 8 入出力</a><a href="10-seiyaku.html">10 制約 →</a></div></article></div></main>
+<footer><div class="wrap"><p>true-prolog 0.1　MIT ライセンス　<a href="https://github.com/kaorumaemura/true-prolog">ソースコード</a></p><p>作った人: kaorumaemura。プログラムと説明書は、AI の Claude Code といっしょに作りました。</p></div></footer>
+<script src="app.js"></script></body></html>
