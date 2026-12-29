@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>2 制約で解く — Prolog 上級</title><meta name="description" content="Prolog で Prolog を動かし、制約を使い、小さい言語を作ります。"><meta name="color-scheme" content="light dark">
+<link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="stylesheet" href="style.css"></head>
+<body><a class="skip" href="#main">本文へ</a>
+<header class="top"><div class="wrap"><a class="name" href="index.html">true-prolog</a><a href="nyumon.html">入門</a><a href="shokyu.html">初級</a><a href="chukyu.html">中級</a><a href="jokyu.html" aria-current=page>上級</a><a href="ouyou.html">応用</a><a href="manual.html">マニュアル</a><a href="bench.html">速さ</a><a href="https://github.com/kaorumaemura/true-prolog">GitHub</a></div></header>
+<main id="main"><div class="wrap man"><nav aria-label="上級の課"><ol><li><a href="jokyu.html">上級のもくじ</a></li><li><a href="jokyu-1.html">1 プログラムをあつかう</a></li><li><a href="jokyu-2.html" aria-current=page>2 制約で解く</a></li><li><a href="jokyu-3.html">3 穴のあいたデータ</a></li><li><a href="jokyu-4.html">4 小さい言語を作る</a></li><li><a href="jokyu-5.html">5 意味と動き</a></li><li><a href="jokyu-6.html">6 大きいプログラム</a></li></ol></nav><article><h1 id="s1">2 制約で解く</h1>
+<p>入門の色ぬりは、「入れてみて、だめならもどる」でした。制約は逆です。先に決まりを全部書き、<strong>合わない値を消してから</strong>さがします。</p>
+<pre tabindex="0"><code>:- use_module(library(clpfd)).</code></pre>
+<h2 id="s2">逆向きにも計算できる</h2>
+<pre class="gamen" tabindex="0"><b>?- 10 #= X + 3.</b>
+X = 7.
+<b>?- X in 1..10, 2 * X #&gt; 15.</b>
+X in 8..10.</pre>
+<p>2 つ目では、答えを 1 つに決めずに、残っている範囲を教えてくれました。</p>
+<h2 id="s3">つるかめ算</h2>
+<pre tabindex="0"><code>tsurukame(Atama, Ashi, Tsuru, Kame) :-
+    [Tsuru, Kame] ins 0..Atama,
+    Tsuru + Kame #= Atama,
+    2 * Tsuru + 4 * Kame #= Ashi,
+    label([Tsuru, Kame]).</code></pre>
+<pre class="gamen" tabindex="0"><b>?- tsurukame(20, 56, T, K).</b>
+T = 12,
+K = 8.
+<b>?- tsurukame(A, 10, 3, K).</b>
+Error: Arguments are not sufficiently instantiated</pre>
+<p>書き方は、いつも同じ 3 段です。</p>
+<div class="scroll"><table><thead><tr><th scope="col">段</th><th scope="col">書くもの</th></tr></thead><tbody><tr><td>1</td><td>変数の範囲（<code>ins</code>）</td></tr>
+<tr><td>2</td><td>決まり（<code>#=</code>・<code>#&lt;</code>・<code>all_different</code> など）</td></tr>
+<tr><td>3</td><td>残った値をためす（<code>label</code>）</td></tr></tbody></table></div>
+<p><code>label</code> は最後です。先に書くと、制約がはたらく前に全部ためすことになります。</p>
+<p>2 つ目の質問は、<code>Atama</code> が決まっていないのに範囲に使ったので、エラーになりました。範囲の両はしは、数でなければいけません。</p>
+<h2 id="s4">クイーン</h2>
+<p>N × N の盤に、たがいに取れないように N 個のクイーンを置きます。<code>Q</code> の I 番目は、I 列目のクイーンの行です。</p>
+<pre tabindex="0"><code>queens(N, Q) :-
+    length(Q, N), Q ins 1..N,
+    zenbu(Q),
+    labeling([ff], Q).
+
+zenbu([]).
+zenbu([A|T]) :- chigau(A, T, 1), zenbu(T).
+
+chigau(_, [], _).
+chigau(A, [B|T], D) :-
+    A #\= B, abs(A - B) #\= D,
+    E is D + 1, chigau(A, T, E).</code></pre>
+<pre class="gamen" tabindex="0"><b>?- queens(8, Q).</b>
+Q = [1,5,8,6,3,7,2,4]
+<b>?- queens(20, Q).</b>
+Q = [1,3,5,14,17,4,16,7,12,18,15,19,6,10,20,11,8,2,13,9]
+<b>?- findall(Q, queens(6, Q), L), length(L, N).</b>
+L = [[2,4,6,1,3,5],[3,6,2,5,1,4],[4,1,5,2,6,3],[5,3,1,6,4,2]],
+N = 4.</pre>
+<p><code>ff</code> は「残りの候補が少ない変数から決める」という指定です。むずかしいところから先に決めると、だめな道に早く気づきます。</p>
+<h2 id="s5">いちばんよい答え</h2>
+<p>重さ 10 までのかばんに、値打ちがいちばん高くなるようにつめます。</p>
+<pre tabindex="0"><code>kaban(L, V) :-
+    L = [Hon, Camera, Mizu, Okashi], L ins 0..1,
+    3 * Hon + 5 * Camera + 4 * Mizu + 1 * Okashi #=&lt; 10,
+    V #= 4 * Hon + 9 * Camera + 6 * Mizu + 2 * Okashi,
+    labeling([max(V)], L), !.</code></pre>
+<pre class="gamen" tabindex="0"><b>?- kaban(L, V).</b>
+L = [0,1,1,1],
+V = 17.</pre>
+<p>カメラ・水・おかしを入れて、値打ち 17 です。</p>
+<h2 id="s6">練習</h2>
+<p>100 円・50 円・10 円の玉を合わせて 15 枚使い、ちょうど 500 円にします。どの玉も 1 枚は使います。どんな組み合わせがあるか、全部出してください。</p>
+<details><summary>答えを見る</summary><pre tabindex="0"><code>kozeni([H, G, J]) :-
+    [H, G, J] ins 1..15,
+    H + G + J #= 15,
+    100 * H + 50 * G + 10 * J #= 500,
+    label([H, G, J]).</code></pre>
+<pre class="gamen" tabindex="0"><b>?- findall(L, kozeni(L), Ls).</b>
+Ls = [[3,2,10]].</pre>
+<p>1 通りだけでした。</p></details><div class="next"><a href="jokyu-1.html">← 1 プログラムをあつかう</a><a href="jokyu-3.html">3 穴のあいたデータ →</a></div></article></div></main>
+<footer><div class="wrap"><p>true-prolog 0.1　MIT ライセンス　<a href="https://github.com/kaorumaemura/true-prolog">ソースコード</a></p><p>作った人: kaorumaemura。プログラムとマニュアルは、AI の Claude Code といっしょに作りました。</p></div></footer>
+<script src="app.js"></script></body></html>

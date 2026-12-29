@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>3 同じ形と計算 — Prolog 入門</title><meta name="description" content="プログラムがはじめての人へ。事実を書いて質問し、地図の色ぬりを解きます。"><meta name="color-scheme" content="light dark">
+<link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="stylesheet" href="style.css"></head>
+<body><a class="skip" href="#main">本文へ</a>
+<header class="top"><div class="wrap"><a class="name" href="index.html">true-prolog</a><a href="nyumon.html" aria-current=page>入門</a><a href="shokyu.html">初級</a><a href="chukyu.html">中級</a><a href="jokyu.html">上級</a><a href="ouyou.html">応用</a><a href="manual.html">マニュアル</a><a href="bench.html">速さ</a><a href="https://github.com/kaorumaemura/true-prolog">GitHub</a></div></header>
+<main id="main"><div class="wrap man"><nav aria-label="入門の課"><ol><li><a href="nyumon.html">入門のもくじ</a></li><li><a href="nyumon-1.html">1 事実と質問</a></li><li><a href="nyumon-2.html">2 規則</a></li><li><a href="nyumon-3.html" aria-current=page>3 同じ形と計算</a></li><li><a href="nyumon-4.html">4 地図の色ぬり</a></li></ol></nav><article><h1 id="s1">3 同じ形と計算</h1>
+<p><code>=</code> の意味が、ほかの言葉や算数とはちがいます。ここを通ると、あとが楽です。</p>
+<h2 id="s2"><code>=</code> は「同じ形にする」</h2>
+<pre class="gamen" tabindex="0"><b>?- X = ramen.</b>
+X = ramen.
+<b>?- ten(3, Y) = ten(X, 5).</b>
+Y = 5,
+X = 3.
+<b>?- ten(3, 4) = ten(X, X).</b>
+false.</pre>
+<p><code>=</code> は、左と右が同じ形になるように、変数の中身を決めます。できなければ <code>false</code> です。これを<strong>単一化</strong>（たんいつか）といいます。</p>
+<p>3 つ目は、X が 3 と 4 の両方にはなれないので失敗しました。</p>
+<h2 id="s3">計算は <code>is</code></h2>
+<pre class="gamen" tabindex="0"><b>?- X = 1 + 2.</b>
+X = 1+2.
+<b>?- X is 1 + 2.</b>
+X = 3.</pre>
+<p><code>=</code> は形を合わせるだけなので、<code>1 + 2</code> のまま入りました。計算するときは <code>is</code> を使います。右側を計算して、左に入れます。</p>
+<div class="scroll"><table><thead><tr><th scope="col">書き方</th><th scope="col">意味</th></tr></thead><tbody><tr><td><code>+</code> <code>-</code> <code>*</code></td><td>たす・ひく・かける</td></tr>
+<tr><td><code>//</code> <code>mod</code></td><td>整数のわり算・あまり</td></tr>
+<tr><td><code>/</code></td><td>わり算</td></tr>
+<tr><td><code>**</code></td><td>何乗</td></tr></tbody></table></div>
+<pre class="gamen" tabindex="0"><b>?- X is 17 // 5, Y is 17 mod 5.</b>
+X = 3,
+Y = 2.
+<b>?- X is 2 ** 100.</b>
+X = 1267650600228229401496703205376.</pre>
+<h2 id="s4">くらべる</h2>
+<div class="scroll"><table><thead><tr><th scope="col">書き方</th><th scope="col">意味</th></tr></thead><tbody><tr><td><code>X &lt; Y</code>・<code>X &gt; Y</code></td><td>小さい・大きい</td></tr>
+<tr><td><code>X =&lt; Y</code>・<code>X &gt;= Y</code></td><td>以下・以上（<code>&lt;=</code> ではありません）</td></tr>
+<tr><td><code>X =:= Y</code>・<code>X =\= Y</code></td><td>計算した値が同じ・ちがう</td></tr></tbody></table></div>
+<pre tabindex="0"><code>nedan(ramen, 900).
+nedan(soba, 700).
+nedan(curry, 850).
+
+kaeru(Okane, X) :- nedan(X, N), N =&lt; Okane.
+otsuri(Okane, X, T) :- nedan(X, N), N =&lt; Okane, T is Okane - N.</code></pre>
+<pre class="gamen" tabindex="0"><b>?- kaeru(850, X).</b>
+X = soba ;
+X = curry.
+<b>?- otsuri(1000, ramen, T).</b>
+T = 100.</pre>
+<h2 id="s5">よくある失敗</h2>
+<p><code>is</code> の右側に、まだ決まっていない変数があると、エラーになります。</p>
+<pre class="gamen" tabindex="0"><b>?- X is Y + 1.</b>
+Error: (is)/2: Arguments are not sufficiently instantiated</pre>
+<p>Y の値がないので計算できません、という意味です。先に Y を決めてから <code>is</code> を書きます。</p>
+<h2 id="s6">練習</h2>
+<p><code>goukei(A, B, G)</code>（品物 A と B の値段の合計が G）を書いて、<code>ramen</code> と <code>soba</code> で試してください。</p>
+<details><summary>答えを見る</summary><pre tabindex="0"><code>goukei(A, B, G) :- nedan(A, X), nedan(B, Y), G is X + Y.</code></pre>
+<pre class="gamen" tabindex="0"><b>?- goukei(ramen, soba, G).</b>
+G = 1600.</pre></details><div class="next"><a href="nyumon-2.html">← 2 規則</a><a href="nyumon-4.html">4 地図の色ぬり →</a></div></article></div></main>
+<footer><div class="wrap"><p>true-prolog 0.1　MIT ライセンス　<a href="https://github.com/kaorumaemura/true-prolog">ソースコード</a></p><p>作った人: kaorumaemura。プログラムとマニュアルは、AI の Claude Code といっしょに作りました。</p></div></footer>
+<script src="app.js"></script></body></html>

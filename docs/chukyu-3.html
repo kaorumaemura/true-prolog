@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>3 文を読む — Prolog 中級</title><meta name="description" content="道さがし、文の読みとり、速い書き方。パズルが解けるようになります。"><meta name="color-scheme" content="light dark">
+<link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="stylesheet" href="style.css"></head>
+<body><a class="skip" href="#main">本文へ</a>
+<header class="top"><div class="wrap"><a class="name" href="index.html">true-prolog</a><a href="nyumon.html">入門</a><a href="shokyu.html">初級</a><a href="chukyu.html" aria-current=page>中級</a><a href="jokyu.html">上級</a><a href="ouyou.html">応用</a><a href="manual.html">マニュアル</a><a href="bench.html">速さ</a><a href="https://github.com/kaorumaemura/true-prolog">GitHub</a></div></header>
+<main id="main"><div class="wrap man"><nav aria-label="中級の課"><ol><li><a href="chukyu.html">中級のもくじ</a></li><li><a href="chukyu-1.html">1 ためながら進む</a></li><li><a href="chukyu-2.html">2 道をさがす</a></li><li><a href="chukyu-3.html" aria-current=page>3 文を読む</a></li><li><a href="chukyu-4.html">4 答えを使いまわす</a></li><li><a href="chukyu-5.html">5 速く書く</a></li><li><a href="chukyu-6.html">6 表をつないで聞く</a></li><li><a href="chukyu-7.html">7 仕事の順番を決める</a></li></ol></nav><article><h1 id="s1">3 文を読む</h1>
+<p>言葉の並びを読みとる規則が <strong>DCG</strong> です。<code>:-</code> のかわりに <code>--&gt;</code> と書きます。</p>
+<h2 id="s2">文の形を書く</h2>
+<pre tabindex="0"><code>bun --&gt; shugo, mokuteki, doushi.
+shugo --&gt; meishi, [ga].
+mokuteki --&gt; meishi, [wo].
+meishi --&gt; [neko].
+meishi --&gt; [sakana].
+meishi --&gt; [inu].
+doushi --&gt; [taberu].
+doushi --&gt; [miru].</code></pre>
+<p>「文は、主語・目的語・動詞の並び」と、そのまま書けます。<code>[ga]</code> は「ここに <code>ga</code> という言葉がある」です。<code>phrase</code> で使います。</p>
+<pre class="gamen" tabindex="0"><b>?- phrase(bun, [neko, ga, sakana, wo, taberu]).</b>
+true
+<b>?- phrase(bun, [sakana, neko, ga]).</b>
+false.</pre>
+<h2 id="s3">意味を取り出す</h2>
+<p>引数を付けると、読んだものを項にできます。</p>
+<pre tabindex="0"><code>imi(suru(D, A, B)) --&gt; dare(A), [ga], dare(B), [wo], suru(D).
+
+dare(neko) --&gt; [neko].
+dare(sakana) --&gt; [sakana].
+suru(taberu) --&gt; [taberu].
+suru(miru) --&gt; [miru].</code></pre>
+<pre class="gamen" tabindex="0"><b>?- phrase(imi(I), [neko, ga, sakana, wo, miru]).</b>
+I = suru(miru,neko,sakana)
+<b>?- phrase(imi(suru(taberu, sakana, neko)), Bun).</b>
+Bun = [sakana,ga,neko,wo,taberu].</pre>
+<p>2 つ目は逆向きです。意味をわたすと、文を作りました。</p>
+<h2 id="s4">文字を読む</h2>
+<p>文字の並びも、同じように読めます。<code>&quot;...&quot;</code> はその文字、<code>{ }</code> の中はふつうのゴールです。</p>
+<p>「3 個 100 円」のような書き方を読んで、代金を出してみます。</p>
+<pre tabindex="0"><code>:- set_prolog_flag(double_quotes, codes).
+:- use_module(library(dcg/basics)).
+
+chumon(D) --&gt; integer(K), "ko", blanks, integer(T), "en", { D is K * T }.
+
+chumons(D) --&gt; chumon(A), blanks, ",", blanks, !, chumons(B), { D is A + B }.
+chumons(D) --&gt; chumon(D).
+
+daikin(Moji, D) :- atom_codes(Moji, L), phrase(chumons(D), L).</code></pre>
+<pre class="gamen" tabindex="0"><b>?- daikin('3ko 100en', D).</b>
+D = 300.
+<b>?- daikin('3ko 100en, 2ko 250en, 1ko 80en', D).</b>
+D = 880.
+<b>?- daikin('3ko', D).</b>
+false.</pre>
+<p><code>library(dcg/basics)</code> の <code>integer//1</code> は数を、<code>blanks//0</code> は空白を読みます。<code>//1</code> は「DCG の規則で、引数が 1 個」という意味です。</p>
+<h2 id="s5">しくみ</h2>
+<p><code>--&gt;</code> は、読みこみのときに引数を 2 つ足した、ふつうの規則に変わります。「読む前の並び」と「読んだ残り」です。</p>
+<pre class="gamen" tabindex="0"><b>?- meishi([neko, ga, naku], Nokori).</b>
+Nokori = [ga,naku]</pre>
+<p><code>neko</code> を読んで、残りが <code>[ga,naku]</code> になりました。DCG は、特別な機能ではなく、書き方を短くしたものです。</p>
+<h2 id="s6">練習</h2>
+<p><code>a</code> が何個かあって、そのあと <code>b</code> が<strong>同じ個数</strong>つづく並びを読む <code>ab(N)</code> を書いてください。</p>
+<details><summary>答えを見る</summary><pre tabindex="0"><code>ab(0) --&gt; [].
+ab(N) --&gt; [a], ab(M), [b], { N is M + 1 }.</code></pre>
+<pre class="gamen" tabindex="0"><b>?- phrase(ab(N), [a, a, a, b, b, b]).</b>
+N = 3
+<b>?- phrase(ab(N), [a, a, b]).</b>
+false.</pre></details><div class="next"><a href="chukyu-2.html">← 2 道をさがす</a><a href="chukyu-4.html">4 答えを使いまわす →</a></div></article></div></main>
+<footer><div class="wrap"><p>true-prolog 0.1　MIT ライセンス　<a href="https://github.com/kaorumaemura/true-prolog">ソースコード</a></p><p>作った人: kaorumaemura。プログラムとマニュアルは、AI の Claude Code といっしょに作りました。</p></div></footer>
+<script src="app.js"></script></body></html>

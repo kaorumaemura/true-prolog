@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>1 さがし方の部品を作る — Prolog 応用</title><meta name="description" content="ゲーム、診断、計画、学習。人工知能の基本を、はじめから作ります。"><meta name="color-scheme" content="light dark">
+<link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="stylesheet" href="style.css"></head>
+<body><a class="skip" href="#main">本文へ</a>
+<header class="top"><div class="wrap"><a class="name" href="index.html">true-prolog</a><a href="nyumon.html">入門</a><a href="shokyu.html">初級</a><a href="chukyu.html">中級</a><a href="jokyu.html">上級</a><a href="ouyou.html" aria-current=page>応用</a><a href="manual.html">マニュアル</a><a href="bench.html">速さ</a><a href="https://github.com/kaorumaemura/true-prolog">GitHub</a></div></header>
+<main id="main"><div class="wrap man"><nav aria-label="応用の課"><ol><li><a href="ouyou.html">応用のもくじ</a></li><li><a href="ouyou-1.html" aria-current=page>1 さがし方の部品を作る</a></li><li><a href="ouyou-2.html">2 よさそうな道から調べる</a></li><li><a href="ouyou-3.html">3 相手のいるゲーム</a></li><li><a href="ouyou-4.html">4 専門家の知識</a></li><li><a href="ouyou-5.html">5 たぶん、を計算する</a></li><li><a href="ouyou-6.html">6 計画を立てる</a></li><li><a href="ouyou-7.html">7 例から学ぶ</a></li><li><a href="ouyou-8.html">8 日本語の質問に答える</a></li><li><a href="ouyou-9.html">9 回路をしらべる</a></li><li><a href="ouyou-10.html">10 時間割を作る</a></li></ol></nav><article><h1 id="s1">1 さがし方の部品を作る</h1>
+<p>人工知能の問題の多くは、「はじめの様子」から「なりたい様子」までの道さがしです。問題ごとに書きなおさずにすむように、さがす部分を部品にします。</p>
+<h2 id="s2">問題とさがし方を分ける</h2>
+<div class="scroll"><table><thead><tr><th scope="col">部分</th><th scope="col">書くこと</th><th scope="col">問題が変わると</th></tr></thead><tbody><tr><td>問題</td><td>はじめ・終わり・1 歩の動き</td><td>書きなおす</td></tr>
+<tr><td>さがし方</td><td>どの順にためすか</td><td>そのまま使う</td></tr></tbody></table></div>
+<p>この課では、カエルのパズルを使います。</p>
+<ul>
+<li>左にカエルが 3 匹（<code>k</code>）、右にカメが 3 匹（<code>m</code>）、まん中が空（<code>o</code>）</li>
+<li>カエルは右へ、カメは左へしか動けません</li>
+<li>となりが空なら 1 つ進み、1 匹だけなら飛びこえられます</li>
+<li>左右をすっかり入れかえてください</li>
+</ul>
+<h2 id="s3">1 歩の動きを書く</h2>
+<pre tabindex="0"><code>kae([k, o|S], [o, k|S]).
+kae([k, X, o|S], [o, X, k|S]).
+kae([o, m|S], [m, o|S]).
+kae([o, X, m|S], [m, X, o|S]).
+
+ugoku(A, B) :- kae(A, B).
+ugoku([H|A], [H|B]) :- ugoku(A, B).</code></pre>
+<p><code>kae</code> は、並びの先頭で起きる動きだけを書いています。<code>ugoku</code> が、それを途中の場所でもためします。</p>
+<pre class="gamen" tabindex="0"><b>?- ugoku([k, k, k, o, m, m, m], B).</b>
+B = [k,o,k,k,m,m,m] ;
+B = [k,k,o,k,m,m,m] ;
+B = [k,k,k,m,o,m,m] ;
+B = [k,k,k,m,m,o,m]</pre>
+<h2 id="s4">深さ優先の弱いところ</h2>
+<p>行けるところまで行く深さ優先は、書くのが簡単で、メモリもほとんど使いません。でも、弱いところが 2 つあります。</p>
+<ul>
+<li>道が長くつづくと、近くに答えがあっても、もどってこない</li>
+<li>見つかった道が、いちばん短いとはかぎらない</li>
+</ul>
+<p>幅優先（中級 2 課）は、短い道から見つけますが、調べた様子を全部持つので、メモリを使います。</p>
+<h2 id="s5">深さを 1 つずつふやす</h2>
+<p>両方のよいところを取ります。「1 歩で着くか」「2 歩で着くか」と、上限を 1 つずつふやしながら、深さ優先をくり返します。これを<strong>反復深化</strong>（はんぷくしんか）といいます。</p>
+<pre tabindex="0"><code>sagasu(S, G, P) :- length(P, _), tadoru(S, G, P).
+
+tadoru(S, S, [S]).
+tadoru(S, G, [S|P]) :- P = [_|_], ugoku(S, T), tadoru(T, G, P).</code></pre>
+<p><code>length(P, _)</code> が、長さ 0、1、2……のリストを順に作ります。リストの長さが、そのまま深さの上限になります。数を数える変数は、いりません。</p>
+<pre class="gamen" tabindex="0"><b>?- sagasu([k,o,m], [m,o,k], P).</b>
+P = [[k,o,m],[o,k,m],[m,k,o],[m,o,k]]
+<b>?- sagasu([k,k,k,o,m,m,m], [m,m,m,o,k,k,k], _P), length(_P, N), maplist([X]&gt;&gt;(print(X), nl), _P).</b>
+[k,k,k,o,m,m,m]
+[k,k,o,k,m,m,m]
+[k,k,m,k,o,m,m]
+[k,k,m,k,m,o,m]
+[k,k,m,o,m,k,m]
+[k,o,m,k,m,k,m]
+[o,k,m,k,m,k,m]
+[m,k,o,k,m,k,m]
+[m,k,m,k,o,k,m]
+[m,k,m,k,m,k,o]
+[m,k,m,k,m,o,k]
+[m,k,m,o,m,k,k]
+[m,o,m,k,m,k,k]
+[m,m,o,k,m,k,k]
+[m,m,m,k,o,k,k]
+[m,m,m,o,k,k,k]
+N = 16</pre>
+<p>16 の様子、つまり 15 手で入れかわりました。</p>
+<h2 id="s6">同じところを何度も調べているのでは？</h2>
+<p>そのとおりです。上限をふやすたびに、浅いところは調べなおします。でも、損は小さいのです。</p>
+<p>1 つの様子から 3 つに分かれるとします。深さ 10 には、いちばん奥だけで 59049 の様子があります。それより浅いところは、全部合わせても 29524 です。手間のほとんどは、いちばん奥で使います。</p>
+<h2 id="s7">来た道をもどらない</h2>
+<p>カエルのパズルは、もどる動きがないので、かならず止まります。もどれる問題では、いま通っている道の中を調べます。</p>
+<pre tabindex="0"><code>sagasu2(S, G, P) :- length(P, _), tadoru2(S, G, [S], P).
+
+tadoru2(S, S, _, [S]).
+tadoru2(S, G, Mita, [S|P]) :-
+    P = [_|_], ugoku(S, T), \+ memberchk(T, Mita), tadoru2(T, G, [T|Mita], P).</code></pre>
+<p>ただし、反復深化には、もう 1 つ気をつけることがあります。答えが<strong>ない</strong>とき、上限をふやしつづけて止まりません。終わらせたいときは、<code>between(1, 30, N), length(P, N)</code> のように、上限を決めます。</p>
+<h2 id="s8">どれを使うか</h2>
+<div class="scroll"><table><thead><tr><th scope="col">さがし方</th><th scope="col">最短か</th><th scope="col">メモリ</th><th scope="col">向く問題</th></tr></thead><tbody><tr><td>深さ優先</td><td>いいえ</td><td>少ない</td><td>答えがたくさんある・深さに限りがある</td></tr>
+<tr><td>幅優先</td><td>はい</td><td>多い</td><td>様子の数が少ない</td></tr>
+<tr><td>反復深化</td><td>はい</td><td>少ない</td><td>深さが分からない</td></tr>
+<tr><td>見積もりを使う（つぎの課）</td><td>はい</td><td>多い</td><td>「近さ」が分かる</td></tr></tbody></table></div>
+<p>「最短」は、1 歩の手間がどれも同じときの話です。</p>
+<h2 id="s9">練習</h2>
+<p>カエル 2 匹とカメ 1 匹（<code>[k,k,o,m]</code>）では、何手かかりますか。先に手でためしてから、聞いてください。</p>
+<details><summary>答えを見る</summary><pre class="gamen" tabindex="0"><b>?- sagasu([k,k,o,m], [m,o,k,k], P), length(P, N).</b>
+P = [[k,k,o,m],[k,o,k,m],[k,m,k,o],[k,m,o,k],[o,m,k,k],[m,o,k,k]],
+N = 6</pre>
+<p>様子が 6 つなので、5 手です。カエルが a 匹、カメが b 匹なら、手の数は <code>a*b + a + b</code> になります。どのカエルもどのカメと 1 回ずつ入れちがうからです。</p></details><div class="next"><a href="ouyou.html">← 応用のもくじ</a><a href="ouyou-2.html">2 よさそうな道から調べる →</a></div></article></div></main>
+<footer><div class="wrap"><p>true-prolog 0.1　MIT ライセンス　<a href="https://github.com/kaorumaemura/true-prolog">ソースコード</a></p><p>作った人: kaorumaemura。プログラムとマニュアルは、AI の Claude Code といっしょに作りました。</p></div></footer>
+<script src="app.js"></script></body></html>

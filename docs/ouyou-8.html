@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>8 日本語の質問に答える — Prolog 応用</title><meta name="description" content="ゲーム、診断、計画、学習。人工知能の基本を、はじめから作ります。"><meta name="color-scheme" content="light dark">
+<link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="stylesheet" href="style.css"></head>
+<body><a class="skip" href="#main">本文へ</a>
+<header class="top"><div class="wrap"><a class="name" href="index.html">true-prolog</a><a href="nyumon.html">入門</a><a href="shokyu.html">初級</a><a href="chukyu.html">中級</a><a href="jokyu.html">上級</a><a href="ouyou.html" aria-current=page>応用</a><a href="manual.html">マニュアル</a><a href="bench.html">速さ</a><a href="https://github.com/kaorumaemura/true-prolog">GitHub</a></div></header>
+<main id="main"><div class="wrap man"><nav aria-label="応用の課"><ol><li><a href="ouyou.html">応用のもくじ</a></li><li><a href="ouyou-1.html">1 さがし方の部品を作る</a></li><li><a href="ouyou-2.html">2 よさそうな道から調べる</a></li><li><a href="ouyou-3.html">3 相手のいるゲーム</a></li><li><a href="ouyou-4.html">4 専門家の知識</a></li><li><a href="ouyou-5.html">5 たぶん、を計算する</a></li><li><a href="ouyou-6.html">6 計画を立てる</a></li><li><a href="ouyou-7.html">7 例から学ぶ</a></li><li><a href="ouyou-8.html" aria-current=page>8 日本語の質問に答える</a></li><li><a href="ouyou-9.html">9 回路をしらべる</a></li><li><a href="ouyou-10.html">10 時間割を作る</a></li></ol></nav><article><h1 id="s1">8 日本語の質問に答える</h1>
+<p>中級 3 課の DCG と、中級 6 課のデータベースをつなぎます。日本語で聞くと、日本語で答えるプログラムです。</p>
+<h2 id="s2">知っていること</h2>
+<p>沖縄本島の 4 つの市を、南から順に番号で並べます。</p>
+<pre tabindex="0"><code>:- set_prolog_flag(double_quotes, codes).
+
+machi('糸満', 1).
+machi('那覇', 2).
+machi('沖縄市', 3).
+machi('名護', 4).
+
+kita(X, Y) :- machi(X, A), machi(Y, B), A &gt; B.</code></pre>
+<p>名前は <code>&#x27; &#x27;</code> でかこみました。<code>&quot;...&quot;</code> は、DCG で文字の並びとして使います。</p>
+<h2 id="s3">4 つに分ける</h2>
+<div class="scroll"><table><thead><tr><th scope="col">段</th><th scope="col">すること</th><th scope="col">例</th></tr></thead><tbody><tr><td>読む</td><td>文 → 意味</td><td>「名護は那覇より北ですか」→ <code>hai_iie(kita(名護, 那覇))</code></td></tr>
+<tr><td>さがす</td><td>意味 → 答え</td><td>成り立つ</td></tr>
+<tr><td>書く</td><td>答え → 文</td><td>「はい」</td></tr>
+<tr><td>つなぐ</td><td>全部を順に</td><td></td></tr></tbody></table></div>
+<p>大事なのは、まん中に<strong>意味</strong>を置くことです。文の言い方がふえても「さがす」は変わらず、データがふえても「読む」は変わりません。</p>
+<h2 id="s4">読む</h2>
+<p>日本語には、言葉の間に空白がありません。町の名前は、<code>machi</code> の表から順に当てはめて見つけます。</p>
+<pre tabindex="0"><code>basho(X) --&gt; { machi(X, _), atom_codes(X, L) }, L.
+
+muki(X, Y, kita(X, Y)) --&gt; "北".
+muki(X, Y, kita(Y, X)) --&gt; "南".
+
+toi(hai_iie(I))        --&gt; basho(X), "は", basho(Y), "より", muki(X, Y, I), desuka.
+toi(dochira(X, Y, Z, I)) --&gt;
+    basho(X), "と", basho(Y), "では", ( "どちら" ; "どっち" ), "が", muki(Z, W, I), desuka,
+    { hoka(X, Y, Z, W) }.
+toi(zenbu(X, I))       --&gt; basho(Y), "より", muki(X, Y, I), ( "は" ; "の町は" ), ( "どこ" ; "" ), desuka.
+toi(ichiban(X, Y, I))  --&gt; ( "いちばん" ; "一番" ), muki(Y, X, I), "はどこ", desuka.
+
+hoka(X, Y, Z, W) :- ( Z = X, W = Y ; Z = Y, W = X ).
+
+desuka --&gt; ( "ですか" ; "" ), ( "？" ; "?" ; "" ).</code></pre>
+<ul>
+<li><code>muki</code> は、「北」と「南」を、どちらも <code>kita</code> を使った意味に直します。「南」は、X と Y を入れかえた <code>kita</code> です</li>
+<li><code>;</code> は「または」です。<code>&quot;&quot;</code> は、何もなくてもよいことを表します</li>
+</ul>
+<pre class="gamen" tabindex="0"><b>?- atom_codes('名護は那覇より北ですか', _L), phrase(toi(I), _L).</b>
+I = hai_iie(kita(名護,那覇))
+<b>?- atom_codes('糸満は那覇より南？', _L), phrase(toi(I), _L).</b>
+I = hai_iie(kita(那覇,糸満))</pre>
+<p>「南」で聞いても、意味は <code>kita</code> だけで表されています。</p>
+<h2 id="s5">さがす</h2>
+<pre tabindex="0"><code>sagasu(hai_iie(I), K) :- ( call(I) -&gt; K = hai ; K = iie ).
+sagasu(dochira(X, Y, Z, I), K) :-
+    ( X \== Y, call(I) -&gt; K = machi([Z]) ; K = onaji ).
+sagasu(zenbu(X, I), machi(L)) :- findall(X, call(I), L).
+sagasu(ichiban(X, Y, I), machi(L)) :-
+    findall(X, ( machi(X, _), \+ ( machi(Y, _), call(I) ) ), L).</code></pre>
+<p>意味の <code>I</code> は、<code>kita(X, Y)</code> という項です。Prolog では項をそのまま <code>call</code> で動かせるので、意味がそのまま質問になります。</p>
+<p>「いちばん北」は、初級 7 課と同じで、「それより北がない町」です。</p>
+<h2 id="s6">書く、つなぐ</h2>
+<pre tabindex="0"><code>kaku(hai) :- writeln('はい。').
+kaku(iie) :- writeln('いいえ。').
+kaku(onaji) :- writeln('同じ町です。').
+kaku(machi([])) :- !, writeln('ありません。').
+kaku(machi(L)) :- atomic_list_concat(L, '、', M), format("~wです。~n", [M]).
+
+kiku(Bun) :-
+    atom_codes(Bun, L),
+    (   phrase(toi(I), L) -&gt; sagasu(I, K), kaku(K)
+    ;   writeln('すみません、分かりません。')
+    ).</code></pre>
+<pre class="gamen" tabindex="0"><b>?- kiku('名護は那覇より北ですか？').</b>
+はい。
+true.
+<b>?- kiku('那覇より北の町はどこですか').</b>
+沖縄市、名護です。
+true.
+<b>?- kiku('糸満と沖縄市ではどっちが南？').</b>
+糸満です。
+true.
+<b>?- kiku('いちばん南はどこですか').</b>
+糸満です。
+true.
+<b>?- kiku('名護より北はどこ').</b>
+ありません。
+true.
+<b>?- kiku('今日の天気は').</b>
+すみません、分かりません。
+true.</pre>
+<p>最後のように、分からないときに<strong>分からないと言う</strong>ことも大切です。</p>
+<h2 id="s7">文の言い方をふやす</h2>
+<p>言い方を 1 つふやすのは、<code>toi</code> に 1 行足すだけです。でも、日本語の言い方には、きりがありません。</p>
+<p>この方法で作ったものは、書いた言い方にしか答えられません。そのかわり、答えはかならずデータから出たもので、どうしてその答えになったのかを、たどれます。まちがえては困るところでは、いまでも役に立つ作り方です。</p>
+<h2 id="s8">練習</h2>
+<p>「那覇と名護の間はどこですか」に答えられるようにしてください。意味を <code>aida(X, Y)</code> とします。</p>
+<details><summary>答えを見る</summary><p>足すのは、読む規則 1 つと、さがす規則 1 つです。<code>toi</code> と <code>sagasu</code> の中へ、それぞれ足します。</p>
+<pre tabindex="0"><code>toi(aida(X, Y)) --&gt; basho(X), "と", basho(Y), "の間は", ( "どこ" ; "" ), desuka.
+
+sagasu(aida(X, Y), machi(L)) :-
+    findall(Z, ( kita(Z, X), kita(Y, Z) ; kita(Z, Y), kita(X, Z) ), L).</code></pre></details><div class="next"><a href="ouyou-7.html">← 7 例から学ぶ</a><a href="ouyou-9.html">9 回路をしらべる →</a></div></article></div></main>
+<footer><div class="wrap"><p>true-prolog 0.1　MIT ライセンス　<a href="https://github.com/kaorumaemura/true-prolog">ソースコード</a></p><p>作った人: kaorumaemura。プログラムとマニュアルは、AI の Claude Code といっしょに作りました。</p></div></footer>
+<script src="app.js"></script></body></html>

@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>5 速く書く — Prolog 中級</title><meta name="description" content="道さがし、文の読みとり、速い書き方。パズルが解けるようになります。"><meta name="color-scheme" content="light dark">
+<link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="stylesheet" href="style.css"></head>
+<body><a class="skip" href="#main">本文へ</a>
+<header class="top"><div class="wrap"><a class="name" href="index.html">true-prolog</a><a href="nyumon.html">入門</a><a href="shokyu.html">初級</a><a href="chukyu.html" aria-current=page>中級</a><a href="jokyu.html">上級</a><a href="ouyou.html">応用</a><a href="manual.html">マニュアル</a><a href="bench.html">速さ</a><a href="https://github.com/kaorumaemura/true-prolog">GitHub</a></div></header>
+<main id="main"><div class="wrap man"><nav aria-label="中級の課"><ol><li><a href="chukyu.html">中級のもくじ</a></li><li><a href="chukyu-1.html">1 ためながら進む</a></li><li><a href="chukyu-2.html">2 道をさがす</a></li><li><a href="chukyu-3.html">3 文を読む</a></li><li><a href="chukyu-4.html">4 答えを使いまわす</a></li><li><a href="chukyu-5.html" aria-current=page>5 速く書く</a></li><li><a href="chukyu-6.html">6 表をつないで聞く</a></li><li><a href="chukyu-7.html">7 仕事の順番を決める</a></li></ol></nav><article><h1 id="s1">5 速く書く</h1>
+<p>遅いプログラムには、たいてい理由が 1 つあります。測って、見つけて、そこだけ直します。</p>
+<h2 id="s2">まず測る</h2>
+<p><code>time/1</code> で囲むと、かかった時間と、ゴールを呼んだ回数（推論の数）が出ます。</p>
+<pre tabindex="0"><code>osoi([], []).
+osoi([H|T], R) :- osoi(T, R0), append(R0, [H], R).</code></pre>
+<p>2000 個のリストを逆に並べます。上の <code>osoi</code> と、はじめからある <code>reverse</code> をくらべました。</p>
+<pre tabindex="0"><code>?- numlist(1, 2000, _L), time(osoi(_L, _R)).
+% 2,003,001 inferences, 0.015 CPU (130,056,554 Lips)
+true.
+?- numlist(1, 2000, _L), time(reverse(_L, _R)).
+% 2,002 inferences, 0.000 CPU (125,124,999 Lips)
+true.</code></pre>
+<p>呼んだ回数が 1000 倍ちがいます。<code>osoi</code> は、1 つごとに <code>append</code> でリストをたどりなおしているからです。</p>
+<p>時間は機械によって変わりますが、推論の数はほとんど変わりません。書き方をくらべるときは、推論の数が役に立ちます。</p>
+<h2 id="s3">選択点を残さない</h2>
+<p>答えのあとに <code>.</code> が出るか、止まって待つかを見てください。待つのは、「まだほかの選び方が残っている」印です。これを<strong>選択点</strong>といいます。</p>
+<pre tabindex="0"><code>saigo1([X], X).
+saigo1([_|T], X) :- saigo1(T, X).
+
+saigo2([H|T], X) :- saigo2(T, H, X).
+
+saigo2([], X, X).
+saigo2([H|T], _, X) :- saigo2(T, H, X).</code></pre>
+<pre class="gamen" tabindex="0"><b>?- saigo1([a, b, c], X).</b>
+X = c
+<b>?- saigo2([a, b, c], X).</b>
+X = c.</pre>
+<p><code>saigo1</code> は、<code>[c]</code> が 1 行目にも 2 行目にも合うので、選択点が残ります。<code>saigo2</code> は、最初の引数が <code>[]</code> か <code>[H|T]</code> かで、行が 1 つに決まります。</p>
+<p>選択点が残ると、メモリが片づかず、あとで失敗したときに、むだなさがし直しもします。</p>
+<h2 id="s4">第 1 引数で分ける</h2>
+<p>Prolog は、<strong>第 1 引数の形</strong>で行を選びます。表をさがすときは、分かっているものを第 1 引数に置きます。</p>
+<pre tabindex="0"><code>tango(ichi, one).
+tango(ni, two).
+tango(san, three).</code></pre>
+<pre class="gamen" tabindex="0"><b>?- tango(ni, X).</b>
+X = two.
+<b>?- tango(X, two).</b>
+X = ni</pre>
+<p><code>tango(ni, X)</code> は、行がたくさんあっても、すぐ見つかります。<code>tango(X, two)</code> は、上から順に見ていきます。両方向でさがすなら、逆の表も作っておくのが早道です。</p>
+<h2 id="s5">リストで表を作らない</h2>
+<p>中身が多いときは、使うものを変えます。</p>
+<div class="scroll"><table><thead><tr><th scope="col">したいこと</th><th scope="col">向くもの</th></tr></thead><tbody><tr><td>うしろに足す</td><td>DCG（しくみは<a href="jokyu-3.html">上級の 3 課</a>）</td></tr>
+<tr><td>名前でさがす</td><td><code>library(assoc)</code>、またはファイルに書いた事実</td></tr>
+<tr><td>番号でさがす</td><td>項にして <code>arg/3</code></td></tr>
+<tr><td>同じものを消す</td><td><code>sort/2</code></td></tr>
+<tr><td>同じ計算を何度もする</td><td><code>:- table</code></td></tr></tbody></table></div>
+<h2 id="s6">1 行の直しで変わる例</h2>
+<p>リストの中の、ちがうものの数を数えます。</p>
+<pre tabindex="0"><code>shurui1(L, N) :- shurui1(L, [], N).
+shurui1([], S, N) :- length(S, N).
+shurui1([H|T], S, N) :-
+    (   memberchk(H, S) -&gt; shurui1(T, S, N) ; shurui1(T, [H|S], N) ).
+
+shurui2(L, N) :- sort(L, S), length(S, N).</code></pre>
+<pre class="gamen" tabindex="0"><b>?- shurui1([a, b, a, c, b], N), shurui2([a, b, a, c, b], M).</b>
+N = 3,
+M = 3.</pre>
+<p>ちがうものばかり 2 万個のリストで測ると、こうなりました（AMD Ryzen 5 5500GT）。</p>
+<div class="scroll"><table><thead><tr><th scope="col"></th><th scope="col">時間</th></tr></thead><tbody><tr><td><code>shurui1</code>（見たものをリストに持つ）</td><td>約 1500 ミリ秒</td></tr>
+<tr><td><code>shurui2</code>（並べて同じものを消す）</td><td>約 0.5 ミリ秒</td></tr></tbody></table></div>
+<p><code>shurui1</code> は、1 つ見るたびに、それまでのもの全部とくらべています。個数が 10 倍になると、手間は 100 倍です。</p>
+<h2 id="s7">直す順番</h2>
+<ul>
+<li>まず、正しく動く、いちばん簡単な形を書きます</li>
+<li><code>time/1</code> で測り、遅いところを 1 つ見つけます</li>
+<li>手間のふえ方（2 乗になっていないか）を直します</li>
+<li>直したら、答えが前と同じか確かめます</li>
+</ul>
+<p>カットを足して速くするのは、最後の手段です。答えが変わることがあります。</p>
+<h2 id="s8">練習</h2>
+<p>つぎの <code>heikin_ijou</code> は、平均より大きいものを集めます。遅い理由を見つけて直してください。</p>
+<pre tabindex="0"><code>heikin(L, H) :- sum_list(L, S), length(L, N), H is S / N.
+
+heikin_ijou(L, R) :- include([X]&gt;&gt;(heikin(L, H), X &gt; H), L, R).</code></pre>
+<details><summary>答えを見る</summary><p>1 つ調べるたびに、平均を計算しなおしています。先に 1 回だけ計算します。</p>
+<pre tabindex="0"><code>heikin_ijou2(L, R) :- heikin(L, H), include([X]&gt;&gt;(X &gt; H), L, R).</code></pre>
+<pre class="gamen" tabindex="0"><b>?- heikin_ijou([1, 5, 9, 3], R), heikin_ijou2([1, 5, 9, 3], S).</b>
+R = [5,9],
+S = [5,9]</pre></details><div class="next"><a href="chukyu-4.html">← 4 答えを使いまわす</a><a href="chukyu-6.html">6 表をつないで聞く →</a></div></article></div></main>
+<footer><div class="wrap"><p>true-prolog 0.1　MIT ライセンス　<a href="https://github.com/kaorumaemura/true-prolog">ソースコード</a></p><p>作った人: kaorumaemura。プログラムとマニュアルは、AI の Claude Code といっしょに作りました。</p></div></footer>
+<script src="app.js"></script></body></html>

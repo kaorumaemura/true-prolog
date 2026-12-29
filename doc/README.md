@@ -1,4 +1,4 @@
-# true-prolog の説明書
+# true-prolog のマニュアル
 
 true-prolog 0.1 の使い方です。Prolog のことばそのものの勉強より、**この処理系でどう動くか**を中心に書いています。
 

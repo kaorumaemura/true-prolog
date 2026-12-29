@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""説明書の例を tpl で動かして、画面が書いてあるとおりか確かめる。
+"""マニュアル（doc/）と、入門・中級・上級（learn/）の例を tpl で動かして、画面が書いてあるとおりか確かめる。
   python3 doc/check.py [章...]        くらべる
   python3 doc/check.py fill [章...]   答えを今の画面で書きなおす（あとで必ず目で確かめる）
 ```prolog の箱 = プログラム（その章の前の箱と合わせて読みこむ）、「?- 」のある箱 = 画面（箱ごとに新しく起動）。
@@ -113,7 +113,7 @@ def names():
 
 if __name__ == '__main__':
     a = sys.argv[1:]; fill = a[:1] == ['fill']; a = a[fill:]
-    fs = [f for f in sorted(glob.glob(DOC + '/*.md')) if not a or any(os.path.basename(f).startswith(x) for x in a)]
+    fs = [f for f in sorted(glob.glob(DOC + '/*.md') + glob.glob(DOC + '/../learn/*.md')) if not a or any(os.path.basename(f).startswith(x) for x in a)]
     r = sum(chapter(f, fill) for f in fs)
     if not a or '13' in a: r += names()
     sys.exit(r > 0)

@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>10 時間割を作る — Prolog 応用</title><meta name="description" content="ゲーム、診断、計画、学習。人工知能の基本を、はじめから作ります。"><meta name="color-scheme" content="light dark">
+<link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="stylesheet" href="style.css"></head>
+<body><a class="skip" href="#main">本文へ</a>
+<header class="top"><div class="wrap"><a class="name" href="index.html">true-prolog</a><a href="nyumon.html">入門</a><a href="shokyu.html">初級</a><a href="chukyu.html">中級</a><a href="jokyu.html">上級</a><a href="ouyou.html" aria-current=page>応用</a><a href="manual.html">マニュアル</a><a href="bench.html">速さ</a><a href="https://github.com/kaorumaemura/true-prolog">GitHub</a></div></header>
+<main id="main"><div class="wrap man"><nav aria-label="応用の課"><ol><li><a href="ouyou.html">応用のもくじ</a></li><li><a href="ouyou-1.html">1 さがし方の部品を作る</a></li><li><a href="ouyou-2.html">2 よさそうな道から調べる</a></li><li><a href="ouyou-3.html">3 相手のいるゲーム</a></li><li><a href="ouyou-4.html">4 専門家の知識</a></li><li><a href="ouyou-5.html">5 たぶん、を計算する</a></li><li><a href="ouyou-6.html">6 計画を立てる</a></li><li><a href="ouyou-7.html">7 例から学ぶ</a></li><li><a href="ouyou-8.html">8 日本語の質問に答える</a></li><li><a href="ouyou-9.html">9 回路をしらべる</a></li><li><a href="ouyou-10.html" aria-current=page>10 時間割を作る</a></li></ol></nav><article><h1 id="s1">10 時間割を作る</h1>
+<p>応用の仕上げです。3 つの組の時間割を、制約で作ります。人が手で作ると半日かかる仕事ですが、決まりさえ書ければ、あとは Prolog がさがします。</p>
+<h2 id="s2">決まりを言葉で書く</h2>
+<p>書きはじめる前に、決まりを全部、言葉にします。</p>
+<ul>
+<li>組は 1・2・3 の 3 つ。それぞれ 1 日 4 時間</li>
+<li>どの組も、国語・算数・理科・体育を 1 時間ずつ</li>
+<li>国語と理科は東先生、算数は西先生、体育は南先生が教える</li>
+<li>1 人の先生は、同じ時間に 1 つの組しか教えられない</li>
+<li>体育は、1 時間目にしない</li>
+</ul>
+<p>すぐに分かることがあります。東先生は、3 つの組で 2 教科ずつ、合わせて 6 時間分を教えます。1 日は 4 時間しかないので、このままでは<strong>ぜったいに作れません</strong>。</p>
+<p>プログラムを書く前に気づけたのは、決まりを言葉にしたからです。理科は、北先生にお願いすることにします。</p>
+<h2 id="s3">変数を決める</h2>
+<p>「どの組の、どの教科が、何時間目か」を変数にします。</p>
+<pre tabindex="0"><code>:- use_module(library(clpfd)).
+
+kumi([1, 2, 3]).
+kyouka([kokugo, sansuu, rika, taiiku]).
+
+sensei(kokugo, higashi).
+sensei(rika,   kita).
+sensei(sansuu, nishi).
+sensei(taiiku, minami).
+
+koma(Ks) :-
+    findall(k(G, S, _), ( kumi(Gs), member(G, Gs), kyouka(Ss), member(S, Ss) ), Ks).</code></pre>
+<p><code>k(組, 教科, 時間)</code> を 12 個作りました。時間だけが、まだ決まっていない変数です。</p>
+<h2 id="s4">決まりを制約にする</h2>
+<pre tabindex="0"><code>jikanwari(Ks) :-
+    koma(Ks),
+    jikan(Ks, Ts), Ts ins 1..4,
+    kumi(Gs), maplist(kumi_goto(Ks), Gs),
+    sensei_goto(Ks),
+    taiiku_wa_ato(Ks),
+    labeling([ff], Ts).
+
+jikan([], []).
+jikan([k(_, _, T)|Ks], [T|Ts]) :- jikan(Ks, Ts).
+
+%  1 つの組の授業は、全部ちがう時間
+kumi_goto(Ks, G) :- erabu(Ks, G, Ts), all_different(Ts).
+
+erabu([], _, []).
+erabu([k(H, _, T)|Ks], G, L) :-
+    ( H == G -&gt; L = [T|L1] ; L = L1 ), erabu(Ks, G, L1).
+
+%  同じ先生の授業は、ちがう時間
+sensei_goto([]).
+sensei_goto([K|Ks]) :- kurabe(Ks, K), sensei_goto(Ks).
+
+kurabe([], _).
+kurabe([k(_, S2, T2)|Ks], k(G, S1, T1)) :-
+    sensei(S1, P1), sensei(S2, P2),
+    ( P1 == P2 -&gt; T1 #\= T2 ; true ),
+    kurabe(Ks, k(G, S1, T1)).
+
+taiiku_wa_ato([]).
+taiiku_wa_ato([k(_, S, T)|Ks]) :-
+    ( S == taiiku -&gt; T #&gt; 1 ; true ), taiiku_wa_ato(Ks).</code></pre>
+<p>言葉の決まり 1 つが、述語 1 つになっています。決まりが変わったら、その述語だけを直します。</p>
+<p><code>findall</code> で変数を集めると、<strong>新しい変数に写されてしまう</strong>ので、<code>jikan</code> と <code>erabu</code> は再帰で書きました。制約のプログラムで、いちばんはまりやすいところです。</p>
+<h2 id="s5">表にする</h2>
+<pre tabindex="0"><code>hyou(Ks) :-
+    format("~w~t~6|", [kumi]),
+    forall(between(1, 4, J), masu(J, J)), nl,
+    forall(member(G, [1, 2, 3]),
+           ( format("~w~t~6|", [G]),
+             forall(between(1, 4, J),
+                    ( memberchk(k(G, S, J), Ks), masu(J, S) )),
+             nl )).
+
+%  J 番目のますに書き、つぎのますの始まりまで空ける
+masu(J, X) :- C is 6 + 9 * J, format("~w~t~*|", [X, C]).</code></pre>
+<pre class="gamen" tabindex="0"><b>?- jikanwari(_Ks), hyou(_Ks).</b>
+kumi  1        2        3        4
+1     kokugo   taiiku   sansuu   rika
+2     rika     kokugo   taiiku   sansuu
+3     sansuu   rika     kokugo   taiiku
+true</pre>
+<p>縦に見ると、同じ時間に同じ教科がないことが分かります。体育は、どの組も 2 時間目からです。</p>
+<h2 id="s6">何通りあるか</h2>
+<pre class="gamen" tabindex="0"><b>?- aggregate_all(count, jikanwari(_), N).</b>
+N = 144.</pre>
+<p>思ったよりたくさんあります。ということは、もっと希望を聞けるということです。</p>
+<h2 id="s7">希望を足す</h2>
+<p>「かならず守ること」と「できれば守りたいこと」は、分けて考えます。できれば、の方には<strong>点数</strong>を付けて、合計を小さくします。</p>
+<p>算数を、なるべく早い時間にしてみます。</p>
+<pre tabindex="0"><code>sansuu_goukei([], 0).
+sansuu_goukei([k(_, S, T)|Ks], G) :-
+    sansuu_goukei(Ks, G0),
+    ( S == sansuu -&gt; G #= G0 + T ; G = G0 ).
+
+yoi(Ks, G) :-
+    findall(G0-K0, ( jikanwari(K0), sansuu_goukei(K0, G0) ), L),
+    min_member(G-Ks, L).</code></pre>
+<pre class="gamen" tabindex="0"><b>?- yoi(_Ks, G), hyou(_Ks).</b>
+kumi  1        2        3        4
+1     kokugo   sansuu   rika     taiiku
+2     sansuu   kokugo   taiiku   rika
+3     rika     taiiku   sansuu   kokugo
+G = 6.</pre>
+<p>西先生は 1 人なので、3 つの組の算数は、早くても 1・2・3 時間目です。合計 6 が、いちばんよい点になります。</p>
+<p>ここでは全部を出してくらべましたが、大きい問題では <code>labeling([min(G)], Ts)</code> のように、よい方からさがさせます。</p>
+<h2 id="s8">解けないとき</h2>
+<p>制約の問題が <code>false</code> になったら、「どの決まりが食いちがっているか」を見つけなければなりません。決まりを 1 つずつ外して、作れるようになるものをさがします。はじめの東先生のように、<strong>数えるだけで分かる</strong>こともよくあります。</p>
+<h2 id="s9">練習</h2>
+<p>「1 組の体育は、4 時間目にしてほしい」という希望を、いまの <code>jikanwari</code> を変えずに聞いてください。</p>
+<details><summary>答えを見る</summary><p>答えの形を、質問の方で決めればすみます。</p>
+<pre class="gamen" tabindex="0"><b>?- jikanwari(_Ks), memberchk(k(1, taiiku, 4), _Ks), hyou(_Ks).</b>
+kumi  1        2        3        4
+1     kokugo   sansuu   rika     taiiku
+2     sansuu   taiiku   kokugo   rika
+3     rika     kokugo   taiiku   sansuu
+true</pre>
+<p>できあがってから調べるので、少しむだがあります。いつも使うなら、<code>labeling</code> の前に制約として入れます。</p></details>
+<h2 id="s10">ここまで来たら</h2>
+<p>この本の課は、これで全部です。長い道のりを、おつかれさまでした。</p>
+<p>つぎは、自分の問題を 1 つ選んでください。大きさは、紙 1 枚に決まりが書けるくらいがちょうどよいです。</p>
+<ul>
+<li>何が分かっていて、何を知りたいのかを書く</li>
+<li>データの形を決める</li>
+<li>決まりを 1 つずつ規則にする</li>
+<li>小さい例でためし、試験を残す</li>
+</ul>
+<p>やり方ではなく、<strong>何が成り立つか</strong>から考える。それが、Prolog で考えるということです。</p><div class="next"><a href="ouyou-9.html">← 9 回路をしらべる</a><a href="manual.html">マニュアル →</a></div></article></div></main>
+<footer><div class="wrap"><p>true-prolog 0.1　MIT ライセンス　<a href="https://github.com/kaorumaemura/true-prolog">ソースコード</a></p><p>作った人: kaorumaemura。プログラムとマニュアルは、AI の Claude Code といっしょに作りました。</p></div></footer>
+<script src="app.js"></script></body></html>

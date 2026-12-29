@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>2 リスト — Prolog 初級</title><meta name="description" content="くり返しとリスト。短いプログラムを自分で書けるようになります。"><meta name="color-scheme" content="light dark">
+<link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="stylesheet" href="style.css"></head>
+<body><a class="skip" href="#main">本文へ</a>
+<header class="top"><div class="wrap"><a class="name" href="index.html">true-prolog</a><a href="nyumon.html">入門</a><a href="shokyu.html" aria-current=page>初級</a><a href="chukyu.html">中級</a><a href="jokyu.html">上級</a><a href="ouyou.html">応用</a><a href="manual.html">マニュアル</a><a href="bench.html">速さ</a><a href="https://github.com/kaorumaemura/true-prolog">GitHub</a></div></header>
+<main id="main"><div class="wrap man"><nav aria-label="初級の課"><ol><li><a href="shokyu.html">初級のもくじ</a></li><li><a href="shokyu-1.html">1 自分を呼ぶ</a></li><li><a href="shokyu-2.html" aria-current=page>2 リスト</a></li><li><a href="shokyu-3.html">3 さがし方とカット</a></li><li><a href="shokyu-4.html">4 まとめてあつかう</a></li><li><a href="shokyu-5.html">5 おぼえる・書き出す</a></li><li><a href="shokyu-6.html">6 まちがいを見つける</a></li><li><a href="shokyu-7.html">7 作品: 家計簿</a></li></ol></nav><article><h1 id="s1">2 リスト</h1>
+<p>いくつかのものを並べたのが<strong>リスト</strong>です。<code>[a, b, c]</code> と書きます。空のリストは <code>[]</code> です。</p>
+<h2 id="s2">頭と残りに分ける</h2>
+<p><code>[H|T]</code> と書くと、最初の 1 つ H と、残りのリスト T に分かれます。</p>
+<pre class="gamen" tabindex="0"><b>?- [ramen, soba, curry] = [H|T].</b>
+H = ramen,
+T = [soba,curry].
+<b>?- [soba] = [H|T].</b>
+H = soba,
+T = [].
+<b>?- [] = [H|T].</b>
+false.</pre>
+<p>残りの T は、いつもリストです。1 つしかないリストの残りは <code>[]</code> です。</p>
+<h2 id="s3">リストを 1 つずつ見る</h2>
+<p>前の課の再帰と、<code>[H|T]</code> を組み合わせます。</p>
+<pre tabindex="0"><code>haitteru(X, [X|_]).
+haitteru(X, [_|T]) :- haitteru(X, T).
+
+kazu([], 0).
+kazu([_|T], N) :- kazu(T, M), N is M + 1.</code></pre>
+<ul>
+<li><code>haitteru</code>:「最初の 1 つと同じなら入っている。ちがえば残りをさがす」</li>
+<li><code>kazu</code>:「空なら 0 個。そうでなければ、残りの個数に 1 をたす」</li>
+</ul>
+<pre class="gamen" tabindex="0"><b>?- haitteru(soba, [ramen, soba, curry]).</b>
+true
+<b>?- haitteru(X, [ramen, soba]).</b>
+X = ramen ;
+X = soba ;
+false.
+<b>?- kazu([ramen, soba, curry], N).</b>
+N = 3.</pre>
+<h2 id="s4">新しいリストを作る</h2>
+<p>全部を 2 倍にします。答えの方も <code>[H|T]</code> の形で書きます。</p>
+<pre tabindex="0"><code>nibai([], []).
+nibai([H|T], [H2|T2]) :- H2 is H * 2, nibai(T, T2).</code></pre>
+<pre class="gamen" tabindex="0"><b>?- nibai([1, 5, 10], L).</b>
+L = [2,10,20].</pre>
+<h2 id="s5">はじめからあるもの</h2>
+<p>よく使うものは、もう用意されています。</p>
+<div class="scroll"><table><thead><tr><th scope="col">述語</th><th scope="col">意味</th></tr></thead><tbody><tr><td><code>member(X, L)</code></td><td>X が L に入っている</td></tr>
+<tr><td><code>length(L, N)</code></td><td>L の個数が N</td></tr>
+<tr><td><code>append(A, B, C)</code></td><td>A と B をつなぐと C</td></tr>
+<tr><td><code>reverse(A, B)</code></td><td>逆に並べる</td></tr>
+<tr><td><code>sum_list(L, S)</code></td><td>合計</td></tr>
+<tr><td><code>nth1(N, L, X)</code></td><td>N 番目が X</td></tr></tbody></table></div>
+<p><code>append</code> は、つなぐだけでなく、分けることもできます。</p>
+<pre class="gamen" tabindex="0"><b>?- append([1, 2], [3], L).</b>
+L = [1,2,3].
+<b>?- append(Mae, [soba|Ato], [ramen, soba, curry]).</b>
+Mae = [ramen],
+Ato = [curry]</pre>
+<p>2 つ目は「soba の前とあとは何か」を聞いています。答えのあとで止まるのは、ほかの分け方をまださがせるからです。</p>
+<h2 id="s6">練習</h2>
+<p><code>saigo(L, X)</code>（L の最後の 1 つが X）を、<code>[H|T]</code> を使って書いてください。</p>
+<details><summary>答えを見る</summary><p>1 つだけのリストなら、それが最後です。そうでなければ、残りの最後をさがします。</p>
+<pre tabindex="0"><code>saigo([X], X).
+saigo([_|T], X) :- saigo(T, X).</code></pre>
+<pre class="gamen" tabindex="0"><b>?- saigo([ramen, soba, curry], X).</b>
+X = curry</pre></details><div class="next"><a href="shokyu-1.html">← 1 自分を呼ぶ</a><a href="shokyu-3.html">3 さがし方とカット →</a></div></article></div></main>
+<footer><div class="wrap"><p>true-prolog 0.1　MIT ライセンス　<a href="https://github.com/kaorumaemura/true-prolog">ソースコード</a></p><p>作った人: kaorumaemura。プログラムとマニュアルは、AI の Claude Code といっしょに作りました。</p></div></footer>
+<script src="app.js"></script></body></html>

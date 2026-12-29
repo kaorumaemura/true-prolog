@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>1 事実と質問 — Prolog 入門</title><meta name="description" content="プログラムがはじめての人へ。事実を書いて質問し、地図の色ぬりを解きます。"><meta name="color-scheme" content="light dark">
+<link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="stylesheet" href="style.css"></head>
+<body><a class="skip" href="#main">本文へ</a>
+<header class="top"><div class="wrap"><a class="name" href="index.html">true-prolog</a><a href="nyumon.html" aria-current=page>入門</a><a href="shokyu.html">初級</a><a href="chukyu.html">中級</a><a href="jokyu.html">上級</a><a href="ouyou.html">応用</a><a href="manual.html">マニュアル</a><a href="bench.html">速さ</a><a href="https://github.com/kaorumaemura/true-prolog">GitHub</a></div></header>
+<main id="main"><div class="wrap man"><nav aria-label="入門の課"><ol><li><a href="nyumon.html">入門のもくじ</a></li><li><a href="nyumon-1.html" aria-current=page>1 事実と質問</a></li><li><a href="nyumon-2.html">2 規則</a></li><li><a href="nyumon-3.html">3 同じ形と計算</a></li><li><a href="nyumon-4.html">4 地図の色ぬり</a></li></ol></nav><article><h1 id="s1">1 事実と質問</h1>
+<p>ふつうのプログラムには「やり方」を書きます。Prolog には「知っていること」を書きます。あとは質問すれば、Prolog が答えをさがします。</p>
+<h2 id="s2">事実を書く</h2>
+<p>だれが何を好きかを書いてみます。</p>
+<pre tabindex="0"><code>suki(taro, ramen).
+suki(taro, soba).
+suki(hanako, ramen).
+suki(ken, curry).</code></pre>
+<p>1 行が 1 つの<strong>事実</strong>です。<code>suki(taro, ramen)</code> は「太郎はラーメンが好き」と読むことにします。どう読むかは、書く人が決めます。</p>
+<ul>
+<li>名前は<strong>小文字</strong>で始めます</li>
+<li>行の最後に <code>.</code> を付けます。忘れやすいところです</li>
+</ul>
+<h2 id="s3">質問する</h2>
+<p><code>rei.pl</code> に保存して <code>./tpl rei.pl</code> で起動し、<code>?- </code> のうしろに質問を打ちます。</p>
+<pre class="gamen" tabindex="0"><b>?- suki(taro, soba).</b>
+true.
+<b>?- suki(ken, soba).</b>
+false.</pre>
+<p><code>true</code> は「はい」、<code>false</code> は「いいえ」です。くわしく言うと、<code>false</code> は「書いてあることからは、そうだと言えない」という意味です。</p>
+<h2 id="s4">変数でたずねる</h2>
+<p><strong>大文字</strong>で始まる名前は変数です。「何か」の置き場所だと思ってください。</p>
+<pre class="gamen" tabindex="0"><b>?- suki(taro, X).</b>
+X = ramen ;
+X = soba.
+<b>?- suki(X, ramen).</b>
+X = taro ;
+X = hanako</pre>
+<p>答えが出て止まったら、<code>;</code> を押すとつぎの答えをさがします。もういらないときは Enter です。</p>
+<p>同じ事実から、「太郎は何が好きか」も「ラーメンが好きなのはだれか」も聞けました。これが Prolog のおもしろいところです。</p>
+<h2 id="s5">2 つのことを同時に聞く</h2>
+<p><code>,</code> は「かつ」です。太郎も花子も好きなものを聞きます。</p>
+<pre class="gamen" tabindex="0"><b>?- suki(taro, X), suki(hanako, X).</b>
+X = ramen</pre>
+<p>同じ <code>X</code> には、同じものが入ります。</p>
+<h2 id="s6">練習</h2>
+<p>1. <code>ken</code> が好きなものを聞いてください2. 全部の組を順に出してください</p>
+<details><summary>答えを見る</summary><pre class="gamen" tabindex="0"><b>?- suki(ken, X).</b>
+X = curry.
+<b>?- suki(Dare, Nani).</b>
+Dare = taro,
+Nani = ramen ;
+Dare = taro,
+Nani = soba ;
+Dare = hanako,
+Nani = ramen ;
+Dare = ken,
+Nani = curry.</pre></details><div class="next"><a href="nyumon.html">← 入門のもくじ</a><a href="nyumon-2.html">2 規則 →</a></div></article></div></main>
+<footer><div class="wrap"><p>true-prolog 0.1　MIT ライセンス　<a href="https://github.com/kaorumaemura/true-prolog">ソースコード</a></p><p>作った人: kaorumaemura。プログラムとマニュアルは、AI の Claude Code といっしょに作りました。</p></div></footer>
+<script src="app.js"></script></body></html>

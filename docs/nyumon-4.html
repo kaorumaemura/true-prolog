@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>4 地図の色ぬり — Prolog 入門</title><meta name="description" content="プログラムがはじめての人へ。事実を書いて質問し、地図の色ぬりを解きます。"><meta name="color-scheme" content="light dark">
+<link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="stylesheet" href="style.css"></head>
+<body><a class="skip" href="#main">本文へ</a>
+<header class="top"><div class="wrap"><a class="name" href="index.html">true-prolog</a><a href="nyumon.html" aria-current=page>入門</a><a href="shokyu.html">初級</a><a href="chukyu.html">中級</a><a href="jokyu.html">上級</a><a href="ouyou.html">応用</a><a href="manual.html">マニュアル</a><a href="bench.html">速さ</a><a href="https://github.com/kaorumaemura/true-prolog">GitHub</a></div></header>
+<main id="main"><div class="wrap man"><nav aria-label="入門の課"><ol><li><a href="nyumon.html">入門のもくじ</a></li><li><a href="nyumon-1.html">1 事実と質問</a></li><li><a href="nyumon-2.html">2 規則</a></li><li><a href="nyumon-3.html">3 同じ形と計算</a></li><li><a href="nyumon-4.html" aria-current=page>4 地図の色ぬり</a></li></ol></nav><article><h1 id="s1">4 地図の色ぬり</h1>
+<p>入門の仕上げに、答えを自分でさがすプログラムを作ります。</p>
+<h2 id="s2">問題</h2>
+<p>沖縄の本島にある 6 つの市と町を、3 色でぬります。となり同士は、ちがう色にします（ほかの市町村は省きました）。</p>
+<div class="scroll"><table><thead><tr><th scope="col">場所</th><th scope="col">となり</th></tr></thead><tbody><tr><td>那覇</td><td>浦添・西原・南風原・豊見城</td></tr>
+<tr><td>浦添</td><td>那覇・西原</td></tr>
+<tr><td>西原</td><td>那覇・浦添・南風原</td></tr>
+<tr><td>南風原</td><td>那覇・西原・豊見城</td></tr>
+<tr><td>豊見城</td><td>那覇・南風原・糸満</td></tr>
+<tr><td>糸満</td><td>豊見城</td></tr></tbody></table></div>
+<h2 id="s3">知っていることを書く</h2>
+<pre tabindex="0"><code>iro(aka).
+iro(ao).
+iro(kiiro).
+
+chigau(X, Y) :- iro(X), iro(Y), X \= Y.</code></pre>
+<p><code>chigau(X, Y)</code> は「X と Y は、ちがう 2 つの色」です。</p>
+<h2 id="s4">地図を規則にする</h2>
+<p>変数 1 つが、1 つの場所の色です。となり合う組を、そのまま並べます。</p>
+<pre tabindex="0"><code>chizu(Naha, Urasoe, Nishihara, Haebaru, Tomigusuku, Itoman) :-
+    chigau(Naha, Urasoe),
+    chigau(Naha, Nishihara),
+    chigau(Urasoe, Nishihara),
+    chigau(Naha, Haebaru),
+    chigau(Nishihara, Haebaru),
+    chigau(Naha, Tomigusuku),
+    chigau(Haebaru, Tomigusuku),
+    chigau(Tomigusuku, Itoman).</code></pre>
+<h2 id="s5">聞く</h2>
+<pre class="gamen" tabindex="0"><b>?- chizu(Naha, Urasoe, Nishihara, Haebaru, Tomigusuku, Itoman).</b>
+Naha = aka,
+Urasoe = ao,
+Nishihara = kiiro,
+Haebaru = ao,
+Tomigusuku = kiiro,
+Itoman = aka ;
+Naha = aka,
+Urasoe = ao,
+Nishihara = kiiro,
+Haebaru = ao,
+Tomigusuku = kiiro,
+Itoman = ao</pre>
+<p>色の決め方は、どこにも書いていません。書いたのは「となりはちがう色」という決まりだけです。</p>
+<p>Prolog は、上から順に色を入れてみて、合わなくなったら 1 つもどって別の色をためします。これを<strong>バックトラック</strong>（後もどり）といいます。</p>
+<h2 id="s6">条件を足して聞く</h2>
+<p>那覇は赤、糸満は黄色と決めて聞きます。</p>
+<pre class="gamen" tabindex="0"><b>?- chizu(aka, U, N, H, T, kiiro).</b>
+U = kiiro,
+N = ao,
+H = kiiro,
+T = ao</pre>
+<p>何通りあるかも数えられます。<code>findall</code> は、答えを全部集めてリストにします。</p>
+<pre class="gamen" tabindex="0"><b>?- findall(N, chizu(N, _, _, _, _, _), L), length(L, Kosuu).</b>
+L = [aka,aka,aka,aka,ao,ao,ao,ao,kiiro,kiiro,kiiro,kiiro],
+Kosuu = 12.</pre>
+<p>最後の <code>length</code> は、集めた答えの個数を数えます。</p>
+<h2 id="s7">練習</h2>
+<p>色を 2 色だけにすると、どうなるでしょうか。先に考えてから、<code>iro(kiiro).</code> の行を消してためしてください。</p>
+<details><summary>答えを見る</summary><p><code>false</code> になります。那覇・浦添・西原の 3 つは、どの 2 つもとなり同士なので、2 色ではぬれません。</p></details>
+<h2 id="s8">入門はここまで</h2>
+<p>事実・規則・変数・質問。この 4 つで、もう答えをさがすプログラムが書けました。<a href="shokyu.html">初級</a>では、くり返しとリストをおぼえます。</p><div class="next"><a href="nyumon-3.html">← 3 同じ形と計算</a><a href="shokyu.html">初級のもくじ →</a></div></article></div></main>
+<footer><div class="wrap"><p>true-prolog 0.1　MIT ライセンス　<a href="https://github.com/kaorumaemura/true-prolog">ソースコード</a></p><p>作った人: kaorumaemura。プログラムとマニュアルは、AI の Claude Code といっしょに作りました。</p></div></footer>
+<script src="app.js"></script></body></html>

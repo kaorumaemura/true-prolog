@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>6 計画を立てる — Prolog 応用</title><meta name="description" content="ゲーム、診断、計画、学習。人工知能の基本を、はじめから作ります。"><meta name="color-scheme" content="light dark">
+<link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="stylesheet" href="style.css"></head>
+<body><a class="skip" href="#main">本文へ</a>
+<header class="top"><div class="wrap"><a class="name" href="index.html">true-prolog</a><a href="nyumon.html">入門</a><a href="shokyu.html">初級</a><a href="chukyu.html">中級</a><a href="jokyu.html">上級</a><a href="ouyou.html" aria-current=page>応用</a><a href="manual.html">マニュアル</a><a href="bench.html">速さ</a><a href="https://github.com/kaorumaemura/true-prolog">GitHub</a></div></header>
+<main id="main"><div class="wrap man"><nav aria-label="応用の課"><ol><li><a href="ouyou.html">応用のもくじ</a></li><li><a href="ouyou-1.html">1 さがし方の部品を作る</a></li><li><a href="ouyou-2.html">2 よさそうな道から調べる</a></li><li><a href="ouyou-3.html">3 相手のいるゲーム</a></li><li><a href="ouyou-4.html">4 専門家の知識</a></li><li><a href="ouyou-5.html">5 たぶん、を計算する</a></li><li><a href="ouyou-6.html" aria-current=page>6 計画を立てる</a></li><li><a href="ouyou-7.html">7 例から学ぶ</a></li><li><a href="ouyou-8.html">8 日本語の質問に答える</a></li><li><a href="ouyou-9.html">9 回路をしらべる</a></li><li><a href="ouyou-10.html">10 時間割を作る</a></li></ol></nav><article><h1 id="s1">6 計画を立てる</h1>
+<p>ロボットに「コップを台所へ」と言ったとき、ロボットは手順を自分で考えなければなりません。手順を考えるプログラムを作ります。</p>
+<h2 id="s2">行動を 3 つで書く</h2>
+<p>1 つの行動を、つぎの 3 つで表します。</p>
+<div class="scroll"><table><thead><tr><th scope="col">部分</th><th scope="col">意味</th></tr></thead><tbody><tr><td>条件</td><td>する前に成り立っていること</td></tr>
+<tr><td>消える</td><td>したあと、成り立たなくなること</td></tr>
+<tr><td>ふえる</td><td>したあと、成り立つこと</td></tr></tbody></table></div>
+<p>世界の様子は、「成り立っていること」のリストです。書いていないことは、成り立っていないと考えます。</p>
+<p>家には台所・ろうか・部屋があり、部屋のドアはしまっています。</p>
+<pre tabindex="0"><code>tsunagari(daidokoro, rouka, aki).
+tsunagari(rouka, heya, doa).
+
+michi(A, B, D) :- tsunagari(A, B, D).
+michi(A, B, D) :- tsunagari(B, A, D).
+
+%  koudou(名前, 条件, 消える, ふえる)
+koudou(iku(A, B), [robo(A)|J], [robo(A)], [robo(B)]) :-
+    michi(A, B, D),
+    ( D == aki -&gt; J = [] ; J = [aiteru(D)] ).
+koudou(akeru(D), [robo(A), te(kara), shimaru(D)], [shimaru(D)], [aiteru(D)]) :-
+    michi(A, _, D), D \== aki.
+koudou(toru(X, A), [robo(A), te(kara), aru(X, A)], [te(kara), aru(X, A)], [te(X)]).
+koudou(oku(X, A), [robo(A), te(X)], [te(X)], [te(kara), aru(X, A)]) :-
+    member(X, [koppu, hon]).</code></pre>
+<p>ドアを開けるには、<strong>手が空いている</strong>ことが条件です。これが、あとで効いてきます。</p>
+<h2 id="s3">計画をさがす</h2>
+<p>様子をいつも並べかえて（<code>sort</code>）持ちます。同じ様子が、いつも同じ形になるようにするためです。</p>
+<pre tabindex="0"><code>suru(S, N, T) :-
+    koudou(N, J, Kie, Fue),
+    naritatsu(J, S),
+    subtract(S, Kie, S1),
+    append(Fue, S1, S2),
+    sort(S2, T).
+
+naritatsu([], _).
+naritatsu([F|L], S) :- member(F, S), naritatsu(L, S).
+
+keikaku(S0, Mokuhyou, P) :-
+    sort(S0, S),
+    between(0, 12, N), length(P, N),
+    susumu(P, S, Mokuhyou, [S]).
+
+susumu([], S, G, _) :- naritatsu(G, S).
+susumu([N|P], S, G, Mita) :-
+    suru(S, N, T), \+ memberchk(T, Mita),
+    susumu(P, T, G, [T|Mita]).</code></pre>
+<p>さがし方は、1 課の反復深化です。<code>between(0, 12, N)</code> で上限を決めたので、できないときは <code>false</code> で終わります。</p>
+<pre tabindex="0"><code>hajime([robo(daidokoro), te(kara), shimaru(doa),
+        aru(koppu, heya), aru(hon, daidokoro)]).</code></pre>
+<pre class="gamen" tabindex="0"><b>?- hajime(_S), keikaku(_S, [aru(koppu, daidokoro)], P).</b>
+P = [iku(daidokoro,rouka),akeru(doa),iku(rouka,heya),toru(koppu,heya),iku(heya,rouka),iku(rouka,daidokoro),oku(koppu,daidokoro)]
+<b>?- hajime(_S), keikaku(_S, [aru(hon, heya)], P).</b>
+P = [iku(daidokoro,rouka),akeru(doa),iku(rouka,daidokoro),toru(hon,daidokoro),iku(daidokoro,rouka),iku(rouka,heya),oku(hon,heya)]</pre>
+<p>2 つ目をよく見てください。本を持ったままではドアを開けられないので、<strong>先にドアを開けに行って</strong>、本を取りにもどっています。だれも、そんな手順は教えていません。</p>
+<h2 id="s4">目標を 2 つにする</h2>
+<pre class="gamen" tabindex="0"><b>?- hajime(_S), keikaku(_S, [aru(koppu, daidokoro), aru(hon, heya)], P).</b>
+P = [iku(daidokoro,rouka),akeru(doa),iku(rouka,heya),toru(koppu,heya),iku(heya,rouka),iku(rouka,daidokoro),oku(koppu,daidokoro),toru(hon,daidokoro),iku(daidokoro,rouka),iku(rouka,heya),oku(hon,heya)]</pre>
+<p>ドアを開けるのは 1 回だけで、コップを台所に置いたその手で、本を持って行きました。全部で 11 手です。別々に計画を立てると 7 手ずつ、合わせて 14 手でした。</p>
+<p>目標を 1 つずつ順番に片づけるやり方は速いのですが、先に片づけたものを、あとの行動がこわすことがあります。ここでは、両方がいっしょに成り立つところをさがしたので、その心配がありません。</p>
+<h2 id="s5">できないことを確かめる</h2>
+<pre class="gamen" tabindex="0"><b>?- hajime(_S), keikaku(_S, [te(koppu), te(hon)], P).</b>
+false.</pre>
+<p>手は 1 つなので、できません。12 手までの計画を全部調べて、ないと分かりました。</p>
+<h2 id="s6">もっと速く</h2>
+<p>部屋や物がふえると、すぐに手に負えなくなります。よく使う工夫は、つぎのとおりです。</p>
+<ul>
+<li><strong>見積もりを使う</strong>: 「まだ成り立っていない目標の数」を h として、2 課の A* にわたす</li>
+<li><strong>うしろから考える</strong>: 目標をふやせる行動だけをさがす</li>
+<li><strong>大きくまとめる</strong>: 「物を運ぶ」を 1 つの行動として計画し、あとで細かくする</li>
+</ul>
+<p>どの場合も、行動の書き方は変えなくてすみます。問題とさがし方を分けておいたからです。</p>
+<h2 id="s7">練習</h2>
+<p>ロボットが最後に台所へもどり、ドアもしめるようにしたいと思います。足りない行動を書いてください。</p>
+<details><summary>答えを見る</summary><p>しめる行動がありません。<code>akeru</code> と、消えるもの・ふえるものを逆にします。</p>
+<pre tabindex="0"><code>koudou(shimeru(D), [robo(A), te(kara), aiteru(D)], [aiteru(D)], [shimaru(D)]) :-
+    michi(A, _, D), D \== aki.</code></pre>
+<p>目標は <code>[aru(koppu, daidokoro), robo(daidokoro), shimaru(doa)]</code> です。ドアをしめるには手を空けなければならないので、コップを台所に置いてから、もう一度ろうかへしめに行く計画（10 手）になります。</p></details><div class="next"><a href="ouyou-5.html">← 5 たぶん、を計算する</a><a href="ouyou-7.html">7 例から学ぶ →</a></div></article></div></main>
+<footer><div class="wrap"><p>true-prolog 0.1　MIT ライセンス　<a href="https://github.com/kaorumaemura/true-prolog">ソースコード</a></p><p>作った人: kaorumaemura。プログラムとマニュアルは、AI の Claude Code といっしょに作りました。</p></div></footer>
+<script src="app.js"></script></body></html>

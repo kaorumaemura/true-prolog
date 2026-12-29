@@ -75,7 +75,7 @@ figcaption{font-weight:700;margin-bottom:.2em}
 .axis{grid-column:2;position:relative;height:30px;color:var(--sub);font-size:.82rem}
 .axis span{position:absolute;transform:translateX(-50%);top:4px;white-space:nowrap}
 .axis span:first-child{transform:none}.axis span:last-child{transform:translateX(-100%)}
-/* 説明書 */
+/* マニュアル */
 .man{display:grid;grid-template-columns:230px minmax(0,1fr);gap:56px;padding-top:40px}
 .man nav ol{list-style:none;margin:0;padding:0;position:sticky;top:24px;font-size:.93rem}
 .man nav a{display:block;padding:.38em .8em;text-decoration:none;color:var(--sub);border-left:3px solid var(--rule)}
@@ -92,3 +92,13 @@ article li{margin:.3em 0}
 .man{grid-template-columns:minmax(0,1fr);gap:24px;padding-top:20px}.man nav ol{position:static;display:flex;flex-wrap:wrap;gap:0 4px}.man nav a{border-left:0;border-bottom:2px solid transparent;padding:.4em .6em}.man nav [aria-current]{border-bottom-color:var(--key)}
 figure{padding:20px 16px}.plot{column-gap:12px;font-size:.85rem}.plot .lab small{display:none}td code{white-space:normal}}
 @media (max-width:480px){.wrap{padding:0 16px}.name{width:100%}.top .wrap{gap:0 20px}}
+/* 入門〜上級 */
+.michi{list-style:none;margin:0 0 1.4em;padding:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}
+.michi li{position:relative;border-top:3px solid var(--ai);padding:1.3em 24px 0 0}
+.michi li::before{content:"";position:absolute;top:-9px;left:0;width:15px;height:15px;border-radius:50%;background:var(--key);box-shadow:0 0 0 4px var(--page)}
+.michi a{font-size:1.25rem;font-weight:700}.michi p{margin:.3em 0 0;color:var(--sub);font-size:.95rem}
+details{border:1px solid var(--rule);border-radius:6px;padding:0 1.2em;margin:1.2em 0}
+summary{cursor:pointer;padding:.75em 0;color:var(--ai);font-weight:600}
+@media (max-width:860px){.michi{grid-template-columns:minmax(0,1fr)}.michi li{border-top:0;border-left:3px solid var(--ai);padding:0 0 1.4em 24px}.michi li::before{top:.5em;left:-9px}}
+.hon article{max-width:760px;padding-top:40px}.sho{margin:0 0 72px;padding-top:40px;border-top:1px solid var(--rule)}.toc{columns:2;column-gap:48px}.toc ol{margin-bottom:1em}.toc>li{break-inside:avoid;font-weight:700}.toc ol li{font-weight:400}
+@media print{@page{size:A5;margin:16mm 14mm}:root{--page:#fff;--surface:#fff;--ink:#000;--sub:#444;--ai:#1d4b86;--rule:#bbb;--code:#eee}.top,footer,.skip,.next,.man nav,.find{display:none!important}body{font-size:9.5pt;line-height:1.7}.wrap{padding:0;max-width:none}article{max-width:none}.sho{break-before:page;border:0;padding:0;margin:0}h1,h2,h3{break-after:avoid}pre{white-space:pre-wrap;overflow-wrap:anywhere;break-inside:avoid-page}pre.gamen{background:#fff;color:#000;border:1px solid #888;border-left:4px solid #1d4b86}.gamen b{color:#000}tr{break-inside:avoid}td code{white-space:normal}}

@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>2 規則 — Prolog 入門</title><meta name="description" content="プログラムがはじめての人へ。事実を書いて質問し、地図の色ぬりを解きます。"><meta name="color-scheme" content="light dark">
+<link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="stylesheet" href="style.css"></head>
+<body><a class="skip" href="#main">本文へ</a>
+<header class="top"><div class="wrap"><a class="name" href="index.html">true-prolog</a><a href="nyumon.html" aria-current=page>入門</a><a href="shokyu.html">初級</a><a href="chukyu.html">中級</a><a href="jokyu.html">上級</a><a href="ouyou.html">応用</a><a href="manual.html">マニュアル</a><a href="bench.html">速さ</a><a href="https://github.com/kaorumaemura/true-prolog">GitHub</a></div></header>
+<main id="main"><div class="wrap man"><nav aria-label="入門の課"><ol><li><a href="nyumon.html">入門のもくじ</a></li><li><a href="nyumon-1.html">1 事実と質問</a></li><li><a href="nyumon-2.html" aria-current=page>2 規則</a></li><li><a href="nyumon-3.html">3 同じ形と計算</a></li><li><a href="nyumon-4.html">4 地図の色ぬり</a></li></ol></nav><article><h1 id="s1">2 規則</h1>
+<p>事実を全部書かなくても、「こうならば、こう」と書けば、Prolog が考えて答えます。</p>
+<h2 id="s2">規則を書く</h2>
+<pre tabindex="0"><code>oya(ichiro, taro).
+oya(ichiro, yuki).
+oya(taro, hana).
+oya(taro, ken).
+
+sofubo(X, Z) :- oya(X, Y), oya(Y, Z).</code></pre>
+<p>最後の行が<strong>規則</strong>です。<code>:-</code> は「もし」と読みます。</p>
+<p>「X は Z の祖父母。<strong>もし</strong> X が Y の親で、<strong>かつ</strong> Y が Z の親ならば。」</p>
+<pre class="gamen" tabindex="0"><b>?- sofubo(ichiro, hana).</b>
+true
+<b>?- sofubo(ichiro, X).</b>
+X = hana ;
+X = ken</pre>
+<p><code>true</code> に <code>.</code> が付かずに止まったら、まだ答えがあるかもしれないという合図です。Enter で終わります。</p>
+<p>「一郎は花の祖父母」とは、どこにも書いていません。規則から出てきた答えです。</p>
+<h2 id="s3">「ちがう」を入れる</h2>
+<p>同じ親を持つ 2 人は、きょうだいです。</p>
+<pre tabindex="0"><code>kyodai(X, Y) :- oya(P, X), oya(P, Y), X \= Y.</code></pre>
+<p><code>X \= Y</code> は「同じではない」です。これがないと、「花は花のきょうだい」という答えも出てしまいます。</p>
+<pre class="gamen" tabindex="0"><b>?- kyodai(hana, X).</b>
+X = ken</pre>
+<p><code>X \= Y</code> は最後に書きます。X と Y が決まってからくらべたいからです。</p>
+<h2 id="s4">「または」は 2 行に分ける</h2>
+<p>同じ名前の規則をいくつ書いてもかまいません。上から順にためします。</p>
+<pre tabindex="0"><code>inu(pochi).
+neko(tama).
+
+pet(X) :- inu(X).
+pet(X) :- neko(X).</code></pre>
+<pre class="gamen" tabindex="0"><b>?- pet(X).</b>
+X = pochi ;
+X = tama.</pre>
+<h2 id="s5">どうでもよいところは <code>_</code></h2>
+<p>「子どもがいる人」は、子どもがだれかは気にしません。そういうところには <code>_</code> を書きます。</p>
+<pre tabindex="0"><code>kodomo_iru(X) :- oya(X, _).</code></pre>
+<pre class="gamen" tabindex="0"><b>?- kodomo_iru(taro).</b>
+true</pre>
+<p>ここでも <code>true</code> のあとで止まります。太郎には子どもが 2 人いるので、2 回成り立つからです。</p>
+<h2 id="s6">練習</h2>
+<p><code>oji(X, Y)</code>（X は Y の親のきょうだい）を書いて、<code>hana</code> のおじ・おばを聞いてください。</p>
+<details><summary>答えを見る</summary><pre tabindex="0"><code>oji(X, Y) :- oya(P, Y), kyodai(X, P).</code></pre>
+<pre class="gamen" tabindex="0"><b>?- oji(X, hana).</b>
+X = yuki</pre></details><div class="next"><a href="nyumon-1.html">← 1 事実と質問</a><a href="nyumon-3.html">3 同じ形と計算 →</a></div></article></div></main>
+<footer><div class="wrap"><p>true-prolog 0.1　MIT ライセンス　<a href="https://github.com/kaorumaemura/true-prolog">ソースコード</a></p><p>作った人: kaorumaemura。プログラムとマニュアルは、AI の Claude Code といっしょに作りました。</p></div></footer>
+<script src="app.js"></script></body></html>

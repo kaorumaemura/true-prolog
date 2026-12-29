@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>3 さがし方とカット — Prolog 初級</title><meta name="description" content="くり返しとリスト。短いプログラムを自分で書けるようになります。"><meta name="color-scheme" content="light dark">
+<link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="stylesheet" href="style.css"></head>
+<body><a class="skip" href="#main">本文へ</a>
+<header class="top"><div class="wrap"><a class="name" href="index.html">true-prolog</a><a href="nyumon.html">入門</a><a href="shokyu.html" aria-current=page>初級</a><a href="chukyu.html">中級</a><a href="jokyu.html">上級</a><a href="ouyou.html">応用</a><a href="manual.html">マニュアル</a><a href="bench.html">速さ</a><a href="https://github.com/kaorumaemura/true-prolog">GitHub</a></div></header>
+<main id="main"><div class="wrap man"><nav aria-label="初級の課"><ol><li><a href="shokyu.html">初級のもくじ</a></li><li><a href="shokyu-1.html">1 自分を呼ぶ</a></li><li><a href="shokyu-2.html">2 リスト</a></li><li><a href="shokyu-3.html" aria-current=page>3 さがし方とカット</a></li><li><a href="shokyu-4.html">4 まとめてあつかう</a></li><li><a href="shokyu-5.html">5 おぼえる・書き出す</a></li><li><a href="shokyu-6.html">6 まちがいを見つける</a></li><li><a href="shokyu-7.html">7 作品: 家計簿</a></li></ol></nav><article><h1 id="s1">3 さがし方とカット</h1>
+<p>答えの順番も、速さも、Prolog のさがし方で決まります。</p>
+<h2 id="s2">Prolog のさがし方</h2>
+<p>決まりは 2 つだけです。</p>
+<ul>
+<li>規則は<strong>上から下へ</strong>ためす</li>
+<li>1 つの規則の中は<strong>左から右へ</strong>進む</li>
+</ul>
+<p>失敗したら、いちばん近い「ほかの選び方が残っているところ」へもどります。もどるとき、そこから先で決めた変数は、決まる前にもどります。</p>
+<pre tabindex="0"><code>fuku(shiro).
+fuku(kuro).
+kutsu(cha).
+kutsu(kuro).</code></pre>
+<pre class="gamen" tabindex="0"><b>?- fuku(F), kutsu(K).</b>
+F = shiro,
+K = cha ;
+F = shiro,
+K = kuro ;
+F = kuro,
+K = cha ;
+F = kuro,
+K = kuro.</pre>
+<p>右にある <code>kutsu</code> から先に変わります。近い方からもどるからです。</p>
+<h2 id="s3">カット <code>!</code></h2>
+<p><code>!</code> を通ると、その規則に入ってからの<strong>ほかの選び方を捨てます</strong>。同じ述語の、下にある規則も捨てます。</p>
+<pre tabindex="0"><code>hantei(T, gokaku)   :- T &gt;= 80, !.
+hantei(T, oshii)    :- T &gt;= 60, !.
+hantei(_, fugokaku).</code></pre>
+<pre class="gamen" tabindex="0"><b>?- hantei(90, X).</b>
+X = gokaku.
+<b>?- hantei(65, X).</b>
+X = oshii.</pre>
+<p>90 点なら 1 行目で決まり、下は見ません。</p>
+<h2 id="s4">カットの落とし穴</h2>
+<p>答えを先に入れて聞くと、まちがった答えが出ます。</p>
+<pre class="gamen" tabindex="0"><b>?- hantei(90, fugokaku).</b>
+true.</pre>
+<p><code>gokaku</code> と <code>fugokaku</code> は合わないので、1 行目の <code>!</code> に着く前に失敗し、3 行目まで落ちました。条件で分けるなら、つぎの書き方が安全です。</p>
+<h2 id="s5">もし〜なら</h2>
+<p><code>(条件 -&gt; そのとき ; ちがうとき)</code> です。</p>
+<pre tabindex="0"><code>hantei2(T, K) :-
+    (   T &gt;= 80 -&gt; K = gokaku
+    ;   T &gt;= 60 -&gt; K = oshii
+    ;   K = fugokaku
+    ).</code></pre>
+<pre class="gamen" tabindex="0"><b>?- hantei2(90, fugokaku).</b>
+false.
+<b>?- hantei2(65, X).</b>
+X = oshii.</pre>
+<h2 id="s6">成り立たない <code>\+</code></h2>
+<p><code>\+ G</code> は「G が成り立たない」です。</p>
+<pre tabindex="0"><code>suki(taro, ramen).
+suki(hanako, soba).
+hito(taro).
+hito(hanako).
+hito(ken).</code></pre>
+<pre class="gamen" tabindex="0"><b>?- hito(X), \+ suki(X, _).</b>
+X = ken.
+<b>?- \+ suki(X, _), hito(X).</b>
+false.</pre>
+<p>順番を変えただけで、答えが変わりました。X が決まる前に <code>\+</code> を呼ぶと、「好きなものがある人は<strong>だれもいない</strong>」という意味になるからです。<code>\+</code> の中の変数は、<strong>先に決めておく</strong>のが決まりです。</p>
+<h2 id="s7">練習</h2>
+<p><code>ookii(X, Y, M)</code>（大きい方が M）を、答えを先に入れて聞いても正しいように書いてください。</p>
+<details><summary>答えを見る</summary><pre tabindex="0"><code>ookii(X, Y, M) :- ( X &gt;= Y -&gt; M = X ; M = Y ).</code></pre>
+<pre class="gamen" tabindex="0"><b>?- ookii(3, 7, M).</b>
+M = 7.
+<b>?- ookii(7, 3, 3).</b>
+false.</pre></details><div class="next"><a href="shokyu-2.html">← 2 リスト</a><a href="shokyu-4.html">4 まとめてあつかう →</a></div></article></div></main>
+<footer><div class="wrap"><p>true-prolog 0.1　MIT ライセンス　<a href="https://github.com/kaorumaemura/true-prolog">ソースコード</a></p><p>作った人: kaorumaemura。プログラムとマニュアルは、AI の Claude Code といっしょに作りました。</p></div></footer>
+<script src="app.js"></script></body></html>

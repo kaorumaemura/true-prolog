@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>2 道をさがす — Prolog 中級</title><meta name="description" content="道さがし、文の読みとり、速い書き方。パズルが解けるようになります。"><meta name="color-scheme" content="light dark">
+<link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="stylesheet" href="style.css"></head>
+<body><a class="skip" href="#main">本文へ</a>
+<header class="top"><div class="wrap"><a class="name" href="index.html">true-prolog</a><a href="nyumon.html">入門</a><a href="shokyu.html">初級</a><a href="chukyu.html" aria-current=page>中級</a><a href="jokyu.html">上級</a><a href="ouyou.html">応用</a><a href="manual.html">マニュアル</a><a href="bench.html">速さ</a><a href="https://github.com/kaorumaemura/true-prolog">GitHub</a></div></header>
+<main id="main"><div class="wrap man"><nav aria-label="中級の課"><ol><li><a href="chukyu.html">中級のもくじ</a></li><li><a href="chukyu-1.html">1 ためながら進む</a></li><li><a href="chukyu-2.html" aria-current=page>2 道をさがす</a></li><li><a href="chukyu-3.html">3 文を読む</a></li><li><a href="chukyu-4.html">4 答えを使いまわす</a></li><li><a href="chukyu-5.html">5 速く書く</a></li><li><a href="chukyu-6.html">6 表をつないで聞く</a></li><li><a href="chukyu-7.html">7 仕事の順番を決める</a></li></ol></nav><article><h1 id="s1">2 道をさがす</h1>
+<p>迷路もパズルも、「今の様子から、つぎの様子へ」の道さがしです。</p>
+<h2 id="s2">同じところへもどらない</h2>
+<p>道は輪になっていることがあります。通ったところをリストで持ち、そこへは行かないようにします。</p>
+<pre tabindex="0"><code>michi(a, b).
+michi(b, c).
+michi(c, a).
+michi(c, d).
+michi(b, e).
+michi(e, d).
+
+iku(X, Y, P) :- iku(X, Y, [X], R), reverse(R, P).
+
+iku(Y, Y, T, T).
+iku(X, Y, T, P) :- michi(X, Z), \+ memberchk(Z, T), iku(Z, Y, [Z|T], P).</code></pre>
+<pre class="gamen" tabindex="0"><b>?- iku(a, d, P).</b>
+P = [a,b,c,d] ;
+P = [a,b,e,d] ;
+false.</pre>
+<p>これは<strong>深さ優先</strong>です。行けるところまで行き、だめならもどります。書くのは簡単ですが、最初に見つかる道が短いとはかぎりません。</p>
+<h2 id="s3">近いところから広げる</h2>
+<p><strong>幅優先</strong>では、「1 歩で行けるところ全部、2 歩で行けるところ全部……」と広げます。最初に見つかった道が、いちばん短い道です。</p>
+<p>有名な川わたりのパズルを解きます。農夫が、オオカミ・ヤギ・キャベツを向こう岸へ運びます。</p>
+<ul>
+<li>舟には、農夫のほかに 1 つしか乗りません</li>
+<li>農夫がいないと、オオカミはヤギを、ヤギはキャベツを食べます</li>
+</ul>
+<p>様子は <code>s(農夫, オオカミ, ヤギ, キャベツ)</code> で、それぞれ <code>hidari</code> か <code>migi</code> です。</p>
+<pre tabindex="0"><code>mukou(hidari, migi).
+mukou(migi, hidari).
+
+% ido(今の様子, 運ぶもの, つぎの様子)
+ido(s(A, W, G, C), hitori, s(B, W, G, C)) :- mukou(A, B).
+ido(s(A, A, G, C), ookami, s(B, B, G, C)) :- mukou(A, B).
+ido(s(A, W, A, C), yagi,   s(B, W, B, C)) :- mukou(A, B).
+ido(s(A, W, G, A), cabbage, s(B, W, G, B)) :- mukou(A, B).
+
+abunai(s(F, X, X, _)) :- F \== X.
+abunai(s(F, _, X, X)) :- F \== X.</code></pre>
+<p>さがす部分です。<code>様子-手順</code> の組を、順番待ちの列に並べます。</p>
+<pre tabindex="0"><code>toku(S, G, Te) :- haba([S-[]], [S], G, R), reverse(R, Te).
+
+haba([S-T|_], _, G, T) :- S == G, !.
+haba([S-T|Q], Mita, G, R) :-
+    findall(N-[M|T],
+            ( ido(S, M, N), \+ abunai(N), \+ memberchk(N, Mita) ),
+            Tsugi),
+    findall(N, member(N-_, Tsugi), Ns),
+    append(Mita, Ns, Mita1),
+    append(Q, Tsugi, Q1),
+    haba(Q1, Mita1, G, R).</code></pre>
+<ul>
+<li>列の先頭を取り出し、そこから行ける新しい様子を、列の<strong>最後</strong>に足します</li>
+<li>1 度見た様子は <code>Mita</code> に入れて、2 度と調べません</li>
+</ul>
+<pre class="gamen" tabindex="0"><b>?- toku(s(hidari,hidari,hidari,hidari), s(migi,migi,migi,migi), Te).</b>
+Te = [yagi,hitori,ookami,yagi,cabbage,hitori,yagi].</pre>
+<p>とちゅうでヤギを<strong>連れて帰る</strong>のがこつですが、それは教えていません。決まりを書いただけです。</p>
+<h2 id="s4">練習</h2>
+<p>水さしのパズルです。3 リットルと 5 リットルの入れ物で、4 リットルをはかります。様子を <code>m(A, B)</code> として、<code>ido</code> にあたる規則を書いてください。</p>
+<details><summary>答えを見る</summary><p>入れる・捨てる・移す、の 6 つです。<code>haba</code> と組み合わせるときは、終わりの条件を「どちらかが 4」に変えます。ここでは深さ優先の形で確かめます。</p>
+<pre tabindex="0"><code>mizu(m(_, B), m(3, B)).
+mizu(m(A, _), m(A, 5)).
+mizu(m(_, B), m(0, B)).
+mizu(m(A, _), m(A, 0)).
+mizu(m(A, B), m(C, D)) :- K is min(A, 5 - B), K &gt; 0, C is A - K, D is B + K.
+mizu(m(A, B), m(C, D)) :- K is min(B, 3 - A), K &gt; 0, C is A + K, D is B - K.
+
+hakaru(P) :- between(1, 10, N), length(P, N), P = [m(0, 0)|_], tsuzuku(P), last(P, m(_, 4)), !.
+
+tsuzuku([_]).
+tsuzuku([A, B|T]) :- mizu(A, B), tsuzuku([B|T]).</code></pre>
+<pre class="gamen" tabindex="0"><b>?- hakaru(P).</b>
+P = [m(0,0),m(0,5),m(3,2),m(0,2),m(2,0),m(2,5),m(3,4)].</pre>
+<p><code>length(P, N)</code> で長さを 1 つずつふやしているので、これも短い手順から見つかります。</p></details><div class="next"><a href="chukyu-1.html">← 1 ためながら進む</a><a href="chukyu-3.html">3 文を読む →</a></div></article></div></main>
+<footer><div class="wrap"><p>true-prolog 0.1　MIT ライセンス　<a href="https://github.com/kaorumaemura/true-prolog">ソースコード</a></p><p>作った人: kaorumaemura。プログラムとマニュアルは、AI の Claude Code といっしょに作りました。</p></div></footer>
+<script src="app.js"></script></body></html>

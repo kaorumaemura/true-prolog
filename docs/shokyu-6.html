@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>6 まちがいを見つける — Prolog 初級</title><meta name="description" content="くり返しとリスト。短いプログラムを自分で書けるようになります。"><meta name="color-scheme" content="light dark">
+<link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="stylesheet" href="style.css"></head>
+<body><a class="skip" href="#main">本文へ</a>
+<header class="top"><div class="wrap"><a class="name" href="index.html">true-prolog</a><a href="nyumon.html">入門</a><a href="shokyu.html" aria-current=page>初級</a><a href="chukyu.html">中級</a><a href="jokyu.html">上級</a><a href="ouyou.html">応用</a><a href="manual.html">マニュアル</a><a href="bench.html">速さ</a><a href="https://github.com/kaorumaemura/true-prolog">GitHub</a></div></header>
+<main id="main"><div class="wrap man"><nav aria-label="初級の課"><ol><li><a href="shokyu.html">初級のもくじ</a></li><li><a href="shokyu-1.html">1 自分を呼ぶ</a></li><li><a href="shokyu-2.html">2 リスト</a></li><li><a href="shokyu-3.html">3 さがし方とカット</a></li><li><a href="shokyu-4.html">4 まとめてあつかう</a></li><li><a href="shokyu-5.html">5 おぼえる・書き出す</a></li><li><a href="shokyu-6.html" aria-current=page>6 まちがいを見つける</a></li><li><a href="shokyu-7.html">7 作品: 家計簿</a></li></ol></nav><article><h1 id="s1">6 まちがいを見つける</h1>
+<p>プログラムは、書いた時間より、直す時間の方が長いものです。直し方にも、こつがあります。</p>
+<h2 id="s2">3 つのまちがい方</h2>
+<div class="scroll"><table><thead><tr><th scope="col">起きること</th><th scope="col">意味</th><th scope="col">まず見るところ</th></tr></thead><tbody><tr><td><code>Error: …</code> が出る</td><td>Prolog が「これはできない」と言っている</td><td>書いてある述語の名前と個数</td></tr>
+<tr><td><code>false</code> になる</td><td>合う答えが見つからない</td><td>質問を短く切ってためす</td></tr>
+<tr><td>終わらない</td><td>同じところを回っている</td><td>再帰の「終わり」と、小さくなるもの</td></tr></tbody></table></div>
+<p><code>Error</code> は、いちばん親切なまちがいです。こわがらずに、最後まで読みます。</p>
+<h2 id="s3">エラーを読む</h2>
+<p>わざとまちがえてみます。</p>
+<pre tabindex="0"><code>nedan(ramen, 900).
+nedan(soba, 700).
+
+goukei(A, B, G) :- nedan(A, X), nedan(B, Y), G is X + Y.</code></pre>
+<pre class="gamen" tabindex="0"><b>?- goukey(ramen, soba, G).</b>
+Error: goukey/3: Unknown procedure goukey/3
+<b>?- goukei(ramen, soba).</b>
+Error: goukei/2: Unknown procedure goukei/2
+<b>?- X is Y * 2.</b>
+Error: (is)/2: Arguments are not sufficiently instantiated
+<b>?- X is ramen + 1.</b>
+Error: (is)/2: Type error: `evaluable' expected, found `ramen/0'</pre>
+<div class="scroll"><table><thead><tr><th scope="col">言葉</th><th scope="col">意味</th><th scope="col">よくある原因</th></tr></thead><tbody><tr><td><code>Unknown procedure 名前/数</code></td><td>そんな述語はない</td><td>つづりのまちがい、引数の個数ちがい</td></tr>
+<tr><td><code>not sufficiently instantiated</code></td><td>値が決まっていない変数で計算した</td><td>変数の名前ちがい、順番が逆</td></tr>
+<tr><td><code>Type error</code></td><td>種類がちがう</td><td>数のところに名前が来た</td></tr></tbody></table></div>
+<p>3 つ目の仲間で、見つけにくいのが、規則の中の変数の書きまちがいです。</p>
+<pre tabindex="0"><code>zeikomi(H, Z) :- nedan(H, N), Z is N * Zei // 100.</code></pre>
+<p><code>Zei</code> を、どこでも決めていません。こういうときは、読みこんだときに注意が出ます。</p>
+<pre tabindex="0"><code>Warning: rei.pl:5: Singleton variables: [Zei]</code></pre>
+<p>「5 行目の <code>Zei</code> は、<strong>1 回しか出てこない</strong>」という意味です。1 回しか出てこない変数は、たいてい打ちまちがいです。本当にいらないなら <code>_</code> にします。</p>
+<h2 id="s4"><code>false</code> のときは切ってためす</h2>
+<p>長い質問が <code>false</code> なら、<code>,</code> のところで前から順に切ります。</p>
+<pre tabindex="0"><code>suki(taro, ramen).
+suki(hanako, soba).
+
+isshoni(X, Y, H) :- suki(X, H), suki(Y, H), nedan(H, N), N &lt; 800.</code></pre>
+<pre class="gamen" tabindex="0"><b>?- isshoni(taro, hanako, H).</b>
+false.
+<b>?- suki(taro, H).</b>
+H = ramen.
+<b>?- suki(taro, H), suki(hanako, H).</b>
+false.</pre>
+<p>2 つ目まではよくて、3 つ目で <code>false</code> になりました。原因は「2 人とも好きなもの」のところで、値段のところではない、と分かります。</p>
+<h2 id="s5">途中を書き出す</h2>
+<p>どこを通ったかを知りたいときは、<code>format</code> をはさみます。<code>~w</code> のところに、うしろのリストの中身が順に入ります。</p>
+<pre tabindex="0"><code>yasui(H) :-
+    nedan(H, N),
+    format("調べる: ~w ~w円~n", [H, N]),
+    N &lt; 800.</code></pre>
+<pre class="gamen" tabindex="0"><b>?- yasui(H).</b>
+調べる: ramen 900円
+調べる: soba 700円
+H = soba.</pre>
+<p><code>ramen</code> で失敗してもどり、<code>soba</code> に進んだのが見えます。後もどりは目に見えないので、こうして見えるようにすると、よく分かります。直したら、書き出す行は消します。</p>
+<h2 id="s6">まちがいを待ちぶせする</h2>
+<p>直したところが、あとでまたこわれることがあります。正しい答えを書いておき、いつでも全部ためせるようにします。</p>
+<pre tabindex="0"><code>tesuto(goukei(ramen, soba, 1600)).
+tesuto(nedan(soba, 700)).
+tesuto(\+ nedan(sushi, _)).
+tesuto(goukei(soba, soba, 1500)).
+
+shiken :-
+    forall(tesuto(G),
+           (   catch(G, _, fail) -&gt; format("OK  ~w~n", [G])
+           ;   format("NG  ~w~n", [G])
+           )).</code></pre>
+<pre class="gamen" tabindex="0"><b>?- shiken.</b>
+OK  goukei(ramen,soba,1600)
+OK  nedan(soba,700)
+OK  \+nedan(sushi,_G285)
+NG  goukei(soba,soba,1500)
+true.</pre>
+<p>4 つ目が NG です。この場合は、プログラムではなく、試験の方がまちがっていました（700 + 700 は 1400）。NG が出たら、<strong>どちらがまちがっているか</strong>を考えます。</p>
+<ul>
+<li><code>forall(A, B)</code> は「A の答えの全部で B をする」です</li>
+<li><code>catch(G, _, fail)</code> は「エラーになったら失敗とみなす」です</li>
+</ul>
+<p>試験を先に書いてからプログラムを書くと、何を作るのかがはっきりします。</p>
+<h2 id="s7">止まらないとき</h2>
+<p><code>Ctrl-C</code> で止めたら、つぎの順に見ます。</p>
+<ul>
+<li>終わりの規則はあるか</li>
+<li>終わりの規則が、くり返しの規則より<strong>上</strong>にあるか</li>
+<li>自分を呼ぶとき、リストが短くなるか、数が小さくなっているか</li>
+<li>数が 0 を通りこして、マイナスへ進んでいないか</li>
+</ul>
+<p>小さいもので考えるのがこつです。<code>[a,b,c]</code> で止まらないなら <code>[a]</code> で、それでも止まらないなら <code>[]</code> でためします。</p>
+<h2 id="s8">練習</h2>
+<p>つぎの <code>nagasa</code> は、いつも失敗します。原因を見つけて直してください。</p>
+<pre tabindex="0"><code>nagasa([], 0).
+nagasa([_|T], N) :- nagasa(T, N), N is N + 1.</code></pre>
+<details><summary>答えを見る</summary><p><code>N is N + 1</code> は「N は、N より 1 大きい」という意味になり、成り立つことがありません。変数の値は、あとから変わらないからです。別の変数を使います。</p>
+<pre tabindex="0"><code>nagasa([], 0).
+nagasa([_|T], N) :- nagasa(T, M), N is M + 1.</code></pre>
+<pre class="gamen" tabindex="0"><b>?- nagasa([a, b, c], N).</b>
+N = 3.</pre></details><div class="next"><a href="shokyu-5.html">← 5 おぼえる・書き出す</a><a href="shokyu-7.html">7 作品: 家計簿 →</a></div></article></div></main>
+<footer><div class="wrap"><p>true-prolog 0.1　MIT ライセンス　<a href="https://github.com/kaorumaemura/true-prolog">ソースコード</a></p><p>作った人: kaorumaemura。プログラムとマニュアルは、AI の Claude Code といっしょに作りました。</p></div></footer>
+<script src="app.js"></script></body></html>

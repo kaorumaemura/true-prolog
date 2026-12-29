@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>2 よさそうな道から調べる — Prolog 応用</title><meta name="description" content="ゲーム、診断、計画、学習。人工知能の基本を、はじめから作ります。"><meta name="color-scheme" content="light dark">
+<link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="stylesheet" href="style.css"></head>
+<body><a class="skip" href="#main">本文へ</a>
+<header class="top"><div class="wrap"><a class="name" href="index.html">true-prolog</a><a href="nyumon.html">入門</a><a href="shokyu.html">初級</a><a href="chukyu.html">中級</a><a href="jokyu.html">上級</a><a href="ouyou.html" aria-current=page>応用</a><a href="manual.html">マニュアル</a><a href="bench.html">速さ</a><a href="https://github.com/kaorumaemura/true-prolog">GitHub</a></div></header>
+<main id="main"><div class="wrap man"><nav aria-label="応用の課"><ol><li><a href="ouyou.html">応用のもくじ</a></li><li><a href="ouyou-1.html">1 さがし方の部品を作る</a></li><li><a href="ouyou-2.html" aria-current=page>2 よさそうな道から調べる</a></li><li><a href="ouyou-3.html">3 相手のいるゲーム</a></li><li><a href="ouyou-4.html">4 専門家の知識</a></li><li><a href="ouyou-5.html">5 たぶん、を計算する</a></li><li><a href="ouyou-6.html">6 計画を立てる</a></li><li><a href="ouyou-7.html">7 例から学ぶ</a></li><li><a href="ouyou-8.html">8 日本語の質問に答える</a></li><li><a href="ouyou-9.html">9 回路をしらべる</a></li><li><a href="ouyou-10.html">10 時間割を作る</a></li></ol></nav><article><h1 id="s1">2 よさそうな道から調べる</h1>
+<p>幅優先は、ゴールと反対の方向も同じように調べます。「あとどのくらいか」を見積もれるなら、近そうな方から調べた方が早く着きます。</p>
+<h2 id="s2">見積もりを足す</h2>
+<p>様子 S について、2 つの数を考えます。</p>
+<div class="scroll"><table><thead><tr><th scope="col">数</th><th scope="col">意味</th></tr></thead><tbody><tr><td>g</td><td>はじめから S まで、実際にかかった手間</td></tr>
+<tr><td>h</td><td>S からゴールまでの見積もり</td></tr></tbody></table></div>
+<p><code>g + h</code> がいちばん小さいものから調べるのが、<strong>A</strong>*（エースター）というやり方です。見積もりが本当の手間より<strong>大きくならない</strong>なら、見つかった道は、いちばん短い道です。</p>
+<ul>
+<li>h がいつも 0 なら、近い順に調べるだけです</li>
+<li>h が本当の手間に近いほど、むだが少なくなります</li>
+</ul>
+<h2 id="s3">8 パズル</h2>
+<p>3 × 3 の盤で、数字をすべらせて並べます。空いているところを 0 とし、左上から 9 つをリストにします。</p>
+<pre tabindex="0"><code>owari([1,2,3,
+       4,5,6,
+       7,8,0]).
+
+tonari(I, J) :- I mod 3 &lt; 2, J is I + 1.
+tonari(I, J) :- I mod 3 &gt; 0, J is I - 1.
+tonari(I, J) :- I &lt; 6, J is I + 3.
+tonari(I, J) :- I &gt; 2, J is I - 3.
+
+tsugi(S, T, 1) :-
+    nth0(I, S, 0), tonari(I, J), nth0(J, S, X),
+    maplist(irekae(X), S, T).
+
+irekae(X, 0, X) :- !.
+irekae(X, X, 0) :- !.
+irekae(_, Y, Y).</code></pre>
+<p>見積もりは、「それぞれの数字が、自分の場所まで縦横に何歩あるか」の合計です。1 手で動く数字は 1 つだけ、1 歩だけなので、本当の手数がこれより少なくなることはありません。</p>
+<pre tabindex="0"><code>aruku(S, H) :-
+    aggregate_all(sum(D),
+        ( nth0(I, S, X), X &gt; 0, K is X - 1,
+          D is abs(I // 3 - K // 3) + abs(I mod 3 - K mod 3) ),
+        H).
+
+nashi(_, 0).</code></pre>
+<p><code>nashi</code> は、くらべるために作った「見積もりなし」です。</p>
+<h2 id="s4">A* を書く</h2>
+<p>「いちばん小さいものを取り出す」には、<code>library(heaps)</code> を使います。リストを毎回並べかえるより、ずっと速い入れ物です。</p>
+<pre tabindex="0"><code>:- use_module(library(heaps)).
+
+%  astar(+見積もり, +はじめ, -道, -手間, -調べた数)
+astar(Hp, S, P, C, N) :-
+    call(Hp, S, H),
+    singleton_heap(Q, H, n(S, 0, [S])),
+    empty_assoc(M),
+    astar1(Q, M, 0, Hp, R, C, N),
+    reverse(R, P).
+
+astar1(Q, M, N0, Hp, P, C, N) :-
+    get_from_heap(Q, _, n(S, G, T), Q1),
+    (   owari(S) -&gt; P = T, C = G, N = N0
+    ;   get_assoc(S, M, _) -&gt; astar1(Q1, M, N0, Hp, P, C, N)
+    ;   put_assoc(S, M, G, M1),
+        N1 is N0 + 1,
+        findall(F-n(S2, G2, [S2|T]),
+                ( tsugi(S, S2, K), \+ get_assoc(S2, M1, _),
+                  G2 is G + K, call(Hp, S2, H2), F is G2 + H2 ),
+                L),
+        ireru(L, Q1, Q2),
+        astar1(Q2, M1, N1, Hp, P, C, N)
+    ).
+
+ireru([], Q, Q).
+ireru([F-X|L], Q0, Q) :- add_to_heap(Q0, F, X, Q1), ireru(L, Q1, Q).</code></pre>
+<ul>
+<li><code>M</code> は、もう調べた様子の表です</li>
+<li>ヒープの中の 1 つは <code>n(様子, ここまでの手間, 通った道)</code> です</li>
+<li>同じ様子が、別の道からヒープに 2 回入ることがあります。2 回目に出てきたら、すてます</li>
+</ul>
+<p>この部品の中には、パズルのことは何も書いていません。<code>owari</code> と <code>tsugi</code> を変えれば、ほかの問題にも使えます。</p>
+<h2 id="s5">くらべる</h2>
+<pre class="gamen" tabindex="0"><b>?- astar(aruku, [4,1,3,7,2,5,0,8,6], _P, C, N), maplist([X]&gt;&gt;(print(X), nl), _P).</b>
+[4,1,3,7,2,5,0,8,6]
+[4,1,3,0,2,5,7,8,6]
+[0,1,3,4,2,5,7,8,6]
+[1,0,3,4,2,5,7,8,6]
+[1,2,3,4,0,5,7,8,6]
+[1,2,3,4,5,0,7,8,6]
+[1,2,3,4,5,6,7,8,0]
+C = 6,
+N = 6
+<b>?- astar(aruku, [8,1,3,4,0,2,7,6,5], _, C, N).</b>
+C = 14,
+N = 40
+<b>?- astar(nashi, [8,1,3,4,0,2,7,6,5], _, C, N).</b>
+C = 14,
+N = 5007</pre>
+<p>手数はどちらも同じですが、調べた様子の数がまるでちがいます。見積もりを 1 つ足しただけです。</p>
+<h2 id="s6">解けない並び</h2>
+<p>8 パズルの並びの半分は、どう動かしても解けません。そのときは、行ける様子を全部調べて <code>false</code> になります。先に見分ける方法があります。</p>
+<p>数字だけを順に見て、「大きい方が前にある組」を数えます。盤の幅が 3 のとき、その数が<strong>偶数</strong>なら解けます。</p>
+<pre tabindex="0"><code>tokeru(S) :-
+    exclude(==(0), S, L),
+    aggregate_all(count, ( append(_, [X|T], L), member(Y, T), X &gt; Y ), K),
+    K mod 2 =:= 0.</code></pre>
+<pre class="gamen" tabindex="0"><b>?- tokeru([8,1,3,4,0,2,7,6,5]).</b>
+true
+<b>?- tokeru([2,1,3,4,5,6,7,8,0]).</b>
+false.</pre>
+<p>横に動かしても数字の順は変わらず、縦に動かすと、ちょうど 2 つの数字を飛びこえます。だから、偶数か奇数かは変わらないのです。</p>
+<h2 id="s7">練習</h2>
+<p>見積もりを「自分の場所にない数字の個数」に変えた <code>chigai(S, H)</code> を書いて、調べた数をくらべてください。</p>
+<details><summary>答えを見る</summary><pre tabindex="0"><code>chigai(S, H) :-
+    owari(G),
+    aggregate_all(count, ( nth0(I, S, X), X &gt; 0, \+ nth0(I, G, X) ), H).</code></pre>
+<pre class="gamen" tabindex="0"><b>?- astar(chigai, [8,1,3,4,0,2,7,6,5], _, C, N).</b>
+C = 14,
+N = 253</pre>
+<p>見積もりなしよりは少なく、<code>aruku</code> よりは多くなります。<code>aruku</code> の方が、いつも本当の手数に近い（同じか大きい）からです。</p></details><div class="next"><a href="ouyou-1.html">← 1 さがし方の部品を作る</a><a href="ouyou-3.html">3 相手のいるゲーム →</a></div></article></div></main>
+<footer><div class="wrap"><p>true-prolog 0.1　MIT ライセンス　<a href="https://github.com/kaorumaemura/true-prolog">ソースコード</a></p><p>作った人: kaorumaemura。プログラムとマニュアルは、AI の Claude Code といっしょに作りました。</p></div></footer>
+<script src="app.js"></script></body></html>

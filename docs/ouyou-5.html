@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>5 たぶん、を計算する — Prolog 応用</title><meta name="description" content="ゲーム、診断、計画、学習。人工知能の基本を、はじめから作ります。"><meta name="color-scheme" content="light dark">
+<link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="stylesheet" href="style.css"></head>
+<body><a class="skip" href="#main">本文へ</a>
+<header class="top"><div class="wrap"><a class="name" href="index.html">true-prolog</a><a href="nyumon.html">入門</a><a href="shokyu.html">初級</a><a href="chukyu.html">中級</a><a href="jokyu.html">上級</a><a href="ouyou.html" aria-current=page>応用</a><a href="manual.html">マニュアル</a><a href="bench.html">速さ</a><a href="https://github.com/kaorumaemura/true-prolog">GitHub</a></div></header>
+<main id="main"><div class="wrap man"><nav aria-label="応用の課"><ol><li><a href="ouyou.html">応用のもくじ</a></li><li><a href="ouyou-1.html">1 さがし方の部品を作る</a></li><li><a href="ouyou-2.html">2 よさそうな道から調べる</a></li><li><a href="ouyou-3.html">3 相手のいるゲーム</a></li><li><a href="ouyou-4.html">4 専門家の知識</a></li><li><a href="ouyou-5.html" aria-current=page>5 たぶん、を計算する</a></li><li><a href="ouyou-6.html">6 計画を立てる</a></li><li><a href="ouyou-7.html">7 例から学ぶ</a></li><li><a href="ouyou-8.html">8 日本語の質問に答える</a></li><li><a href="ouyou-9.html">9 回路をしらべる</a></li><li><a href="ouyou-10.html">10 時間割を作る</a></li></ol></nav><article><h1 id="s1">5 たぶん、を計算する</h1>
+<p>「電車がおくれているから、たぶん雨だろう」。人は、はっきりしないことからも考えます。確率を使うと、この「たぶん」を計算できます。</p>
+<h2 id="s2">原因と結果をつなぐ</h2>
+<p>つぎのことが分かっているとします（数は、例のために作ったものです）。</p>
+<ul>
+<li>雨がふるのは、10 日に 3 日</li>
+<li>雨なら 10 回に 7 回、道がこむ。雨でなければ 10 回に 2 回</li>
+<li>道がこむと、バスは 10 回に 8 回おくれる。すいていれば 10 回に 1 回</li>
+<li>雨なら 10 人に 9 人がかさを持つ。雨でなければ 10 人に 2 人</li>
+</ul>
+<p><code>kakuritsu(こと, 条件, 確率)</code> と書きます。true-prolog は分数をそのまま計算できるので、<code>3r10</code>（10 分の 3）を使います。</p>
+<pre tabindex="0"><code>kakuritsu(ame,   [],            3r10).
+kakuritsu(jutai, [ame = hai],   7r10).
+kakuritsu(jutai, [ame = iie],   2r10).
+kakuritsu(okure, [jutai = hai], 8r10).
+kakuritsu(okure, [jutai = iie], 1r10).
+kakuritsu(kasa,  [ame = hai],   9r10).
+kakuritsu(kasa,  [ame = iie],   2r10).
+
+junban([ame, jutai, okure, kasa]).</code></pre>
+<p>このように、原因から結果へ矢印でつないだものを、<strong>ベイジアンネットワーク</strong>といいます。<code>junban</code> には、原因が先になるように並べます。</p>
+<h2 id="s3">あり得る世界を全部作る</h2>
+<p>4 つのことが、それぞれ <code>hai</code> か <code>iie</code> なので、あり得る世界は 16 通りです。1 つずつ、起きる確率を計算します。</p>
+<pre tabindex="0"><code>sekai(W, P) :- junban(L), sekai(L, [], W, 1, P).
+
+sekai([], W, W, P, P).
+sekai([X|L], W0, W, P0, P) :-
+    kakuritsu(X, J, Q),
+    forall(member(C, J), memberchk(C, W0)),
+    (   A = hai, R = Q
+    ;   A = iie, R is 1 - Q
+    ),
+    P1 is P0 * R,
+    sekai(L, [X = A|W0], W, P1, P).</code></pre>
+<pre class="gamen" tabindex="0"><b>?- aggregate_all(count, sekai(_, _), N), aggregate_all(sum(P), sekai(_, P), S).</b>
+N = 16,
+S = 1.</pre>
+<p>16 通りで、確率を全部足すと 1 です。分数で計算したので、ぴったり 1 になります。小数だと、<code>0.9999…</code> のようになることがあります。</p>
+<h2 id="s4">聞く</h2>
+<p>「B が分かっているとき、A である確率」は、つぎの割り算です。</p>
+<p>「A も B も成り立つ世界の確率の合計」÷「B が成り立つ世界の確率の合計」</p>
+<pre tabindex="0"><code>%  tabun(+知りたいこと, +分かっていること, -確率)
+tabun(A, B, P) :-
+    wa(B, Pb), Pb &gt; 0,
+    append(A, B, AB),
+    wa(AB, Pab),
+    P is Pab / Pb.
+
+wa(J, S) :-
+    aggregate_all(sum(P), ( sekai(W, P), forall(member(C, J), memberchk(C, W)) ), S).</code></pre>
+<pre class="gamen" tabindex="0"><b>?- tabun([ame = hai], [], P).</b>
+P = 3r10.
+<b>?- tabun([ame = hai], [okure = hai], P), X is float(P).</b>
+P = 59r115,
+X = 0.5130434782608696.
+<b>?- tabun([ame = hai], [okure = hai, kasa = hai], P), X is float(P).</b>
+P = 531r643,
+X = 0.8258164852255054.</pre>
+<ul>
+<li>何も知らないとき、雨は 30%</li>
+<li>バスがおくれていると、約 51%</li>
+<li>その上、かさを持った人を見ると、約 83%</li>
+</ul>
+<p>矢印は「雨 → 渋滞 → おくれ」の向きなのに、おくれから雨を考えられました。知識は原因から結果へ書き、質問は<strong>どちら向きにも</strong>できます。</p>
+<h2 id="s5">分かると、つながりが切れる</h2>
+<p>道がこんでいると、もう分かっているとします。そこへ「バスがおくれている」と聞いても、雨の確率は変わりません。</p>
+<pre class="gamen" tabindex="0"><b>?- tabun([ame = hai], [jutai = hai], P).</b>
+P = 3r5.
+<b>?- tabun([ame = hai], [jutai = hai, okure = hai], P).</b>
+P = 3r5.</pre>
+<p>おくれは、渋滞を通してだけ雨とつながっています。渋滞かどうかが分かったら、おくれは新しいことを何も教えません。</p>
+<h2 id="s6">まれな病気の検査</h2>
+<p>有名な、まちがえやすい問題です。1000 人に 1 人の病気があり、検査は、病気の人の 99% を当て、病気でない人の 2% をまちがって「病気」と言います。検査で「病気」と出た人は、本当に病気でしょうか。</p>
+<pre tabindex="0"><code>kensa(P) :-
+    Byouki = 1r1000, Ataru = 99r100, Machigai = 2r100,
+    P is Byouki * Ataru / (Byouki * Ataru + (1 - Byouki) * Machigai).</code></pre>
+<pre class="gamen" tabindex="0"><b>?- kensa(P), X is 100 * float(P).</b>
+P = 11r233,
+X = 4.721030042918455.</pre>
+<p>5% もありません。病気でない人の方がずっと多いので、まちがいの 2% の人数の方が、本当の病気の人数より多くなるのです。</p>
+<h2 id="s7">大きくなったら</h2>
+<p>この書き方は、世界を全部作るので、ことが 1 つふえるたびに 2 倍の手間がかかります。20 個で約 100 万通りです。もっと大きいときは、関係ない部分を先に足しこむ方法や、くじを引くようにためす方法を使います。</p>
+<h2 id="s8">練習</h2>
+<p>「バスがおくれておらず、かさも見ない」とき、雨の確率はいくつですか。先に、30% より大きいか小さいかを考えてください。</p>
+<details><summary>答えを見る</summary><pre class="gamen" tabindex="0"><b>?- tabun([ame = hai], [okure = iie, kasa = iie], P), X is float(P).</b>
+P = 123r4379,
+X = 0.02808860470427038.</pre>
+<p>どちらも「雨らしくない」しるしなので、小さくなります。</p></details><div class="next"><a href="ouyou-4.html">← 4 専門家の知識</a><a href="ouyou-6.html">6 計画を立てる →</a></div></article></div></main>
+<footer><div class="wrap"><p>true-prolog 0.1　MIT ライセンス　<a href="https://github.com/kaorumaemura/true-prolog">ソースコード</a></p><p>作った人: kaorumaemura。プログラムとマニュアルは、AI の Claude Code といっしょに作りました。</p></div></footer>
+<script src="app.js"></script></body></html>

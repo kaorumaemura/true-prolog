@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>3 穴のあいたデータ — Prolog 上級</title><meta name="description" content="Prolog で Prolog を動かし、制約を使い、小さい言語を作ります。"><meta name="color-scheme" content="light dark">
+<link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="stylesheet" href="style.css"></head>
+<body><a class="skip" href="#main">本文へ</a>
+<header class="top"><div class="wrap"><a class="name" href="index.html">true-prolog</a><a href="nyumon.html">入門</a><a href="shokyu.html">初級</a><a href="chukyu.html">中級</a><a href="jokyu.html" aria-current=page>上級</a><a href="ouyou.html">応用</a><a href="manual.html">マニュアル</a><a href="bench.html">速さ</a><a href="https://github.com/kaorumaemura/true-prolog">GitHub</a></div></header>
+<main id="main"><div class="wrap man"><nav aria-label="上級の課"><ol><li><a href="jokyu.html">上級のもくじ</a></li><li><a href="jokyu-1.html">1 プログラムをあつかう</a></li><li><a href="jokyu-2.html">2 制約で解く</a></li><li><a href="jokyu-3.html" aria-current=page>3 穴のあいたデータ</a></li><li><a href="jokyu-4.html">4 小さい言語を作る</a></li><li><a href="jokyu-5.html">5 意味と動き</a></li><li><a href="jokyu-6.html">6 大きいプログラム</a></li></ol></nav><article><h1 id="s1">3 穴のあいたデータ</h1>
+<p>まだ決まっていない変数が入ったままのデータを、Prolog は平気であつかいます。この「穴」を使うのが、上級の書き方です。</p>
+<h2 id="s2">差分リスト</h2>
+<p><code>append(A, B, C)</code> は、A を全部たどります。A が長いと、うしろに 1 つ足すだけでも時間がかかります。</p>
+<p>そこで、最後を穴にしておきます。<code>[a,b|T]-T</code> は「a, b のあとに、まだ何か来る」リストです。穴 T に入れれば、たどらずにつながります。</p>
+<pre tabindex="0"><code>tsunagu(A-B, B-C, A-C).</code></pre>
+<pre class="gamen" tabindex="0"><b>?- tsunagu([a, b|X]-X, [c, d|Y]-Y, L-[]).</b>
+X = [c,d],
+Y = [],
+L = [a,b,c,d].</pre>
+<p>規則は 1 行、たどる回数は 0 です。中級の DCG が持っていた「読む前」と「読んだ残り」も、この差分リストです。</p>
+<h2 id="s3">木を平らにする</h2>
+<p>2 つに分かれる木に数を入れます。左には小さいもの、右には大きいものを置きます。</p>
+<pre tabindex="0"><code>ireru(X, nil, ki(nil, X, nil)).
+ireru(X, ki(L, Y, R), T) :-
+    compare(O, X, Y),
+    ireru(O, X, L, Y, R, T).
+
+ireru(=, _, L, Y, R, ki(L, Y, R)).
+ireru(&lt;, X, L, Y, R, ki(L1, Y, R)) :- ireru(X, L, L1).
+ireru(&gt;, X, L, Y, R, ki(L, Y, R1)) :- ireru(X, R, R1).
+
+taira(nil) --&gt; [].
+taira(ki(L, X, R)) --&gt; taira(L), [X], taira(R).
+
+narabekae(Xs, Ys) :- foldl(ireru, Xs, nil, T), phrase(taira(T), Ys).</code></pre>
+<p><code>taira</code> は DCG で書いたので、裏では差分リストが動き、<code>append</code> は 1 度も使いません。DCG は、読むだけでなく<strong>リストを作る</strong>道具でもあります。</p>
+<pre class="gamen" tabindex="0"><b>?- foldl(ireru, [5, 2, 8], nil, T).</b>
+T = ki(ki(nil,2,nil),5,ki(nil,8,nil))
+<b>?- narabekae([5, 2, 8, 1, 9, 2], L).</b>
+L = [1,2,5,8,9]</pre>
+<p>同じ数は 1 つになります。いつも使うなら、<code>library(assoc)</code> や <code>library(rbtrees)</code> にもっと強い木があります。</p>
+<h2 id="s4">値が決まったら動く</h2>
+<p><code>freeze(X, G)</code> は、X が決まるまで G を待たせます。</p>
+<pre tabindex="0"><code>guusuu(X) :- freeze(X, 0 is X mod 2).</code></pre>
+<pre class="gamen" tabindex="0"><b>?- guusuu(X), member(X, [1, 2, 3, 4]).</b>
+X = 2 ;
+X = 4.
+<b>?- guusuu(X), X = 3.</b>
+false.</pre>
+<p>チェックを先に書いておき、値が入ったとたんに調べます。「作ってから全部調べる」より、早くだめと分かります。</p>
+<h2 id="s5">おわりのないリスト</h2>
+<p><code>freeze</code> を使うと、「見たところまでだけ作られるリスト」が書けます。</p>
+<pre tabindex="0"><code>kara(N, L) :- freeze(L, (L = [N|T], M is N + 1, kara(M, T))).
+
+toru(0, _, []) :- !.
+toru(N, [X|T], [X|R]) :- M is N - 1, toru(M, T, R).</code></pre>
+<pre class="gamen" tabindex="0"><b>?- kara(1, _L), toru(5, _L, R).</b>
+R = [1,2,3,4,5],
+freeze(_G515,(_G515=[6|_G543],_G548 is 6+1,kara(_G548,_G543))).
+<b>?- findall(X, (kara(1, L), nth1(1000, L, X)), R).</b>
+R = [1000].</pre>
+<p>1 つ目の <code>freeze(…)</code> は、「つづきを見られたら 6 から作る」という約束が残っている印です。</p>
+<p>1 からずっとつづくリストですが、作られたのは見た分だけです。</p>
+<h2 id="s6">練習</h2>
+<p>木に X が入っているかを調べる <code>aru(X, T)</code> を、木の片方だけを見る形で書いてください。</p>
+<details><summary>答えを見る</summary><pre tabindex="0"><code>aru(X, ki(L, Y, R)) :-
+    compare(O, X, Y),
+    (   O = (=) -&gt; true
+    ;   O = (&lt;) -&gt; aru(X, L)
+    ;   aru(X, R)
+    ).</code></pre>
+<pre class="gamen" tabindex="0"><b>?- foldl(ireru, [5, 2, 8, 1], nil, _T), aru(8, _T).</b>
+true
+<b>?- foldl(ireru, [5, 2, 8, 1], nil, _T), aru(7, _T).</b>
+false.</pre></details><div class="next"><a href="jokyu-2.html">← 2 制約で解く</a><a href="jokyu-4.html">4 小さい言語を作る →</a></div></article></div></main>
+<footer><div class="wrap"><p>true-prolog 0.1　MIT ライセンス　<a href="https://github.com/kaorumaemura/true-prolog">ソースコード</a></p><p>作った人: kaorumaemura。プログラムとマニュアルは、AI の Claude Code といっしょに作りました。</p></div></footer>
+<script src="app.js"></script></body></html>

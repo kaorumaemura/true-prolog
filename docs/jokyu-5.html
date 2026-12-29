@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>5 意味と動き — Prolog 上級</title><meta name="description" content="Prolog で Prolog を動かし、制約を使い、小さい言語を作ります。"><meta name="color-scheme" content="light dark">
+<link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="stylesheet" href="style.css"></head>
+<body><a class="skip" href="#main">本文へ</a>
+<header class="top"><div class="wrap"><a class="name" href="index.html">true-prolog</a><a href="nyumon.html">入門</a><a href="shokyu.html">初級</a><a href="chukyu.html">中級</a><a href="jokyu.html" aria-current=page>上級</a><a href="ouyou.html">応用</a><a href="manual.html">マニュアル</a><a href="bench.html">速さ</a><a href="https://github.com/kaorumaemura/true-prolog">GitHub</a></div></header>
+<main id="main"><div class="wrap man"><nav aria-label="上級の課"><ol><li><a href="jokyu.html">上級のもくじ</a></li><li><a href="jokyu-1.html">1 プログラムをあつかう</a></li><li><a href="jokyu-2.html">2 制約で解く</a></li><li><a href="jokyu-3.html">3 穴のあいたデータ</a></li><li><a href="jokyu-4.html">4 小さい言語を作る</a></li><li><a href="jokyu-5.html" aria-current=page>5 意味と動き</a></li><li><a href="jokyu-6.html">6 大きいプログラム</a></li></ol></nav><article><h1 id="s1">5 意味と動き</h1>
+<p>Prolog のプログラムには、2 つの読み方があります。「何が成り立つか」（意味）と、「どの順にためすか」（動き）です。2 つを分けて考えられるようになると、まちがいがへります。</p>
+<h2 id="s2">同じ意味、ちがう動き</h2>
+<p>つぎの 4 つは、意味は全部同じ「先祖」です。並べる順番だけがちがいます。</p>
+<pre tabindex="0"><code>oya(ume, ichiro).
+oya(ichiro, taro).
+oya(taro, hana).
+
+s1(X, Y) :- oya(X, Y).
+s1(X, Y) :- oya(X, Z), s1(Z, Y).
+
+s2(X, Y) :- oya(X, Z), s2(Z, Y).
+s2(X, Y) :- oya(X, Y).</code></pre>
+<pre tabindex="0"><code>s3(X, Y) :- oya(X, Y).
+s3(X, Y) :- s3(X, Z), oya(Z, Y).
+
+s4(X, Y) :- s4(X, Z), oya(Z, Y).
+s4(X, Y) :- oya(X, Y).</code></pre>
+<pre class="gamen" tabindex="0"><b>?- findall(Y, s1(ume, Y), L).</b>
+L = [ichiro,taro,hana].
+<b>?- findall(Y, s2(ume, Y), L).</b>
+L = [hana,taro,ichiro].</pre>
+<div class="scroll"><table><thead><tr><th scope="col"></th><th scope="col">答え</th><th scope="col">動き</th></tr></thead><tbody><tr><td><code>s1</code></td><td>全部出る</td><td>近い方から</td></tr>
+<tr><td><code>s2</code></td><td>全部出る</td><td>遠い方から</td></tr>
+<tr><td><code>s3</code></td><td>全部出る</td><td>出たあと、止まらない</td></tr>
+<tr><td><code>s4</code></td><td>1 つも出ない</td><td>はじめから止まらない</td></tr></tbody></table></div>
+<ul>
+<li><strong>規則の順番</strong>を変えると、答えの出る順番が変わります</li>
+<li><strong>ゴールの順番</strong>を変えると、止まるかどうかが変わります</li>
+</ul>
+<p>意味が正しいことを先に確かめ、そのあとで動きを考えます。</p>
+<h2 id="s3">止まることを確かめる</h2>
+<p>再帰が止まると言えるのは、「呼ぶたびに小さくなり、いつか底に着くもの」があるときです。</p>
+<div class="scroll"><table><thead><tr><th scope="col">述語</th><th scope="col">小さくなるもの</th><th scope="col">止まらない聞き方</th></tr></thead><tbody><tr><td><code>append(X, Y, Z)</code></td><td>X か Z の長さ</td><td>X も Z も決まっていない</td></tr>
+<tr><td><code>length(L, N)</code></td><td>L の長さ</td><td>L の最後が決まっていない</td></tr>
+<tr><td><code>between(1, inf, X)</code></td><td>なし</td><td>答えをもう 1 つ求めつづける</td></tr></tbody></table></div>
+<p><code>append</code> は、X が分かっていても、Z が分かっていても止まります。どちらかが小さくなるからです。</p>
+<pre class="gamen" tabindex="0"><b>?- append(X, Y, [a, b]), X = [a].</b>
+X = [a],
+Y = [b]
+<b>?- append(X, [c], Z), length(Z, 2).</b>
+X = [_G257],
+Z = [_G257,c]</pre>
+<p>2 つ目は、答えを 1 つ出しました。でも <code>;</code> を押すと、もう止まりません。Z の長さが決まっていないまま <code>append</code> が先に動き、長いリストをいくらでも作るからです。長さを先に決めれば止まります。</p>
+<pre class="gamen" tabindex="0"><b>?- length(Z, 2), append(X, [c], Z).</b>
+Z = [_G259,c],
+X = [_G259]</pre>
+<p>「<strong>数が決まる条件を先に</strong>」と覚えます。</p>
+<h2 id="s4">どちら向きに使えるか</h2>
+<p>述語を作ったら、どの引数が決まっていれば動くのかを書いておきます。決まった書き方があります。</p>
+<div class="scroll"><table><thead><tr><th scope="col">印</th><th scope="col">意味</th></tr></thead><tbody><tr><td><code>+</code></td><td>呼ぶ前に決まっていること</td></tr>
+<tr><td><code>-</code></td><td>答えとして出てくる</td></tr>
+<tr><td><code>?</code></td><td>どちらでもよい</td></tr></tbody></table></div>
+<pre tabindex="0"><code>%  nagasa(+L, -N): L の個数が N
+nagasa([], 0).
+nagasa([_|T], N) :- nagasa(T, M), N is M + 1.
+
+%  kasanari(?X, +L): X は L に 2 回以上出る
+kasanari(X, L) :- append(_, [X|T], L), memberchk(X, T).</code></pre>
+<pre class="gamen" tabindex="0"><b>?- nagasa([a, b], N).</b>
+N = 2.
+<b>?- kasanari(X, [a, b, a, c]).</b>
+X = a</pre>
+<p>この 1 行があるだけで、使う人（あとの自分）が、止まらない聞き方をしなくてすみます。</p>
+<h2 id="s5">純粋なところと、そうでないところ</h2>
+<p>足し算のように、いつ聞いても同じ答えになる部分を<strong>純粋</strong>といいます。つぎのものは純粋ではありません。</p>
+<ul>
+<li><code>!</code>・<code>-&gt;</code>・<code>\+</code>（変数が決まっているかで答えが変わる）</li>
+<li><code>var/1</code>・<code>nonvar/1</code></li>
+<li><code>assertz/1</code>・<code>retract/1</code></li>
+<li><code>write/1</code>・<code>read/1</code></li>
+</ul>
+<p>使ってはいけないのではなく、<strong>1 か所に集めます</strong>。上級 4 課の小さい言語では、読む部分と計算する部分が純粋で、画面に書くのは <code>kaku</code> だけでした。純粋な部分は、1 つずつためせて、順番を変えてもこわれにくくなります。</p>
+<h2 id="s6"><code>is</code> を逆向きにも使いたい</h2>
+<p><code>N is M + 1</code> は、片方の向きにしか動きません。整数なら、制約の <code>#=</code> にすると両方に動きます。</p>
+<pre tabindex="0"><code>:- use_module(library(clpfd)).
+
+nagasa2([], 0).
+nagasa2([_|T], N) :- N #&gt; 0, N #= M + 1, nagasa2(T, M).</code></pre>
+<pre class="gamen" tabindex="0"><b>?- nagasa2([a, b], N).</b>
+N = 2.
+<b>?- nagasa2(L, 2).</b>
+L = [_G240,_G427]</pre>
+<p><code>#=</code> を再帰の<strong>前</strong>に書いたことに気づいたでしょうか。<code>N #&gt; 0</code> が先に効くので、0 より下へは進まず、逆向きでも止まります。<code>is</code> ではできない並べ方です。</p>
+<p>ただし <code>#=</code> は <code>is</code> より遅いので、何百万回も計算するところでは <code>is</code> を使います。</p>
+<h2 id="s7">練習</h2>
+<p><code>kaidan(N, L)</code>（L は N から 1 までのリスト。3 なら <code>[3,2,1]</code>）を、両方の向きに使えるように書いてください。</p>
+<details><summary>答えを見る</summary><pre tabindex="0"><code>kaidan(0, []).
+kaidan(N, [N|T]) :- N #&gt; 0, M #= N - 1, kaidan(M, T).</code></pre>
+<pre class="gamen" tabindex="0"><b>?- kaidan(3, L).</b>
+L = [3,2,1]
+<b>?- kaidan(N, [4, 3, 2, 1]).</b>
+N = 4</pre></details><div class="next"><a href="jokyu-4.html">← 4 小さい言語を作る</a><a href="jokyu-6.html">6 大きいプログラム →</a></div></article></div></main>
+<footer><div class="wrap"><p>true-prolog 0.1　MIT ライセンス　<a href="https://github.com/kaorumaemura/true-prolog">ソースコード</a></p><p>作った人: kaorumaemura。プログラムとマニュアルは、AI の Claude Code といっしょに作りました。</p></div></footer>
+<script src="app.js"></script></body></html>

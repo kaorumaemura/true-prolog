@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>4 答えを使いまわす — Prolog 中級</title><meta name="description" content="道さがし、文の読みとり、速い書き方。パズルが解けるようになります。"><meta name="color-scheme" content="light dark">
+<link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="stylesheet" href="style.css"></head>
+<body><a class="skip" href="#main">本文へ</a>
+<header class="top"><div class="wrap"><a class="name" href="index.html">true-prolog</a><a href="nyumon.html">入門</a><a href="shokyu.html">初級</a><a href="chukyu.html" aria-current=page>中級</a><a href="jokyu.html">上級</a><a href="ouyou.html">応用</a><a href="manual.html">マニュアル</a><a href="bench.html">速さ</a><a href="https://github.com/kaorumaemura/true-prolog">GitHub</a></div></header>
+<main id="main"><div class="wrap man"><nav aria-label="中級の課"><ol><li><a href="chukyu.html">中級のもくじ</a></li><li><a href="chukyu-1.html">1 ためながら進む</a></li><li><a href="chukyu-2.html">2 道をさがす</a></li><li><a href="chukyu-3.html">3 文を読む</a></li><li><a href="chukyu-4.html" aria-current=page>4 答えを使いまわす</a></li><li><a href="chukyu-5.html">5 速く書く</a></li><li><a href="chukyu-6.html">6 表をつないで聞く</a></li><li><a href="chukyu-7.html">7 仕事の順番を決める</a></li></ol></nav><article><h1 id="s1">4 答えを使いまわす</h1>
+<p><code>:- table</code> を 1 行足すと、出した答えをおぼえて使いまわします。遅い再帰が速くなり、止まらない再帰が止まります。</p>
+<h2 id="s2">同じ計算をくり返さない</h2>
+<pre tabindex="0"><code>:- table fib/2.
+fib(0, 0).
+fib(1, 1).
+fib(N, F) :-
+    N &gt; 1, A is N - 1, B is N - 2,
+    fib(A, X), fib(B, Y), F is X + Y.</code></pre>
+<pre class="gamen" tabindex="0"><b>?- fib(100, F).</b>
+F = 354224848179261915075.</pre>
+<p><code>:- table</code> がないと、同じ <code>fib(2, F)</code> を何度も計算しなおし、100 では一生かかっても終わりません。あれば、どの N も 1 回しか計算しません。</p>
+<h2 id="s3">自分を先に呼んでもよい</h2>
+<p>初級の 1 課で「止まらない」と書いた形です。</p>
+<pre tabindex="0"><code>sen(a, b).
+sen(b, c).
+sen(c, a).
+sen(c, d).
+
+:- table tsunagaru/2.
+tsunagaru(X, Y) :- tsunagaru(X, Z), sen(Z, Y).
+tsunagaru(X, Y) :- sen(X, Y).</code></pre>
+<pre class="gamen" tabindex="0"><b>?- findall(Y, tsunagaru(a, Y), L0), sort(L0, L).</b>
+L0 = [b,c,a,d],
+L = [a,b,c,d].</pre>
+<p><code>a → b → c → a</code> と輪になっていても、新しい答えが出なくなったところで止まります。2 課で使った「通ったところのリスト」は、もういりません。</p>
+<p>答えの出る順番は決まっていないので、<code>sort</code> で並べています。</p>
+<h2 id="s4">よい答えだけ残す</h2>
+<p><code>min</code> を付けると、いちばん小さい答えだけをおぼえます。最短の道のりが、そのまま書けます。</p>
+<pre tabindex="0"><code>kyori(naha, urasoe, 7).
+kyori(urasoe, okinawa, 16).
+kyori(naha, yonabaru, 9).
+kyori(yonabaru, okinawa, 18).
+kyori(okinawa, nago, 45).
+
+:- table saitan(_, _, min).
+saitan(X, Y, D) :- kyori(X, Y, D).
+saitan(X, Y, D) :- saitan(X, Z, A), kyori(Z, Y, B), D is A + B.</code></pre>
+<pre class="gamen" tabindex="0"><b>?- saitan(naha, nago, D).</b>
+D = 68.</pre>
+<p>（道のりの数は、例のために作ったものです）</p>
+<h2 id="s5">いちばん少ない枚数</h2>
+<p>1 円・4 円・5 円の玉がある国で、8 円をいちばん少ない枚数で払います。大きい玉から使うと 5+1+1+1 の 4 枚ですが、本当は 4+4 の 2 枚です。</p>
+<pre tabindex="0"><code>tama(1).
+tama(4).
+tama(5).
+
+:- table maisu(_, min).
+maisu(0, 0).
+maisu(N, K) :- tama(T), N &gt;= T, M is N - T, maisu(M, J), K is J + 1.</code></pre>
+<pre class="gamen" tabindex="0"><b>?- maisu(8, K).</b>
+K = 2.
+<b>?- maisu(103, K).</b>
+K = 21.</pre>
+<p>「1 つ小さい問題の、いちばんよい答えから作る」やり方を<strong>動的計画法</strong>といいます。表を作る手間は、<code>:- table</code> がひきうけます。</p>
+<h2 id="s6">使うときの注意</h2>
+<ul>
+<li>おぼえる分、メモリを使います。全部の述語に付けるものではありません</li>
+<li><code>assertz</code> で中身を変えたら、<code>abolish_all_tables</code> でおぼえた答えを消します</li>
+<li>画面に書くなど、答えのほかに<strong>はたらき</strong>のある述語には付けません。2 回目からは動かないからです</li>
+</ul>
+<h2 id="s7">練習</h2>
+<p>縦 M 横 N のます目を、右か下にだけ進んで、左上から右下へ行く道は何通りありますか。<code>toori(M, N, K)</code> を書いて、20 × 20 で試してください。M か N が 0 なら 1 通りです。</p>
+<details><summary>答えを見る</summary><pre tabindex="0"><code>:- table toori/3.
+toori(0, _, 1) :- !.
+toori(_, 0, 1) :- !.
+toori(M, N, K) :- A is M - 1, B is N - 1, toori(A, N, X), toori(M, B, Y), K is X + Y.</code></pre>
+<pre class="gamen" tabindex="0"><b>?- toori(20, 20, K).</b>
+K = 137846528820.</pre></details><div class="next"><a href="chukyu-3.html">← 3 文を読む</a><a href="chukyu-5.html">5 速く書く →</a></div></article></div></main>
+<footer><div class="wrap"><p>true-prolog 0.1　MIT ライセンス　<a href="https://github.com/kaorumaemura/true-prolog">ソースコード</a></p><p>作った人: kaorumaemura。プログラムとマニュアルは、AI の Claude Code といっしょに作りました。</p></div></footer>
+<script src="app.js"></script></body></html>

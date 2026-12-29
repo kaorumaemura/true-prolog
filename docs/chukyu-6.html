@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>6 表をつないで聞く — Prolog 中級</title><meta name="description" content="道さがし、文の読みとり、速い書き方。パズルが解けるようになります。"><meta name="color-scheme" content="light dark">
+<link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="stylesheet" href="style.css"></head>
+<body><a class="skip" href="#main">本文へ</a>
+<header class="top"><div class="wrap"><a class="name" href="index.html">true-prolog</a><a href="nyumon.html">入門</a><a href="shokyu.html">初級</a><a href="chukyu.html" aria-current=page>中級</a><a href="jokyu.html">上級</a><a href="ouyou.html">応用</a><a href="manual.html">マニュアル</a><a href="bench.html">速さ</a><a href="https://github.com/kaorumaemura/true-prolog">GitHub</a></div></header>
+<main id="main"><div class="wrap man"><nav aria-label="中級の課"><ol><li><a href="chukyu.html">中級のもくじ</a></li><li><a href="chukyu-1.html">1 ためながら進む</a></li><li><a href="chukyu-2.html">2 道をさがす</a></li><li><a href="chukyu-3.html">3 文を読む</a></li><li><a href="chukyu-4.html">4 答えを使いまわす</a></li><li><a href="chukyu-5.html">5 速く書く</a></li><li><a href="chukyu-6.html" aria-current=page>6 表をつないで聞く</a></li><li><a href="chukyu-7.html">7 仕事の順番を決める</a></li></ol></nav><article><h1 id="s1">6 表をつないで聞く</h1>
+<p>たくさんの事実を持った Prolog は、そのまま小さいデータベースになります。表をいくつかに分け、規則でつなぎます。</p>
+<h2 id="s2">表に分ける</h2>
+<p>図書室の貸し出しを例にします。</p>
+<pre tabindex="0"><code>% hon(番号, 題, 種類)
+hon(1, umi_no_zukan, zukan).
+hon(2, hoshi_no_zukan, zukan).
+hon(3, denshi_kousaku, gijutsu).
+hon(4, ryouri_nyumon, seikatsu).
+hon(5, hanada_nyumon, gijutsu).
+
+% hito(番号, 名前, 学年)
+hito(a, yuki, 3).
+hito(b, ken, 5).
+hito(c, mei, 3).
+
+% kashi(本, 人, 借りた日, 返した日か mada)
+kashi(1, a, 3, 10).
+kashi(3, b, 5, mada).
+kashi(1, c, 12, mada).
+kashi(2, a, 12, 15).
+kashi(5, b, 14, mada).</code></pre>
+<p>貸し出しの表には、題や名前を書かず、<strong>番号だけ</strong>を書きます。題を直すときに、1 か所ですむからです。</p>
+<h2 id="s3">つなぐ</h2>
+<p>同じ変数を書けば、表がつながります。</p>
+<pre class="gamen" tabindex="0"><b>?- kashi(H, P, _, mada), hon(H, Dai, _), hito(P, Namae, _).</b>
+H = 3,
+P = b,
+Dai = denshi_kousaku,
+Namae = ken ;
+H = 1,
+P = c,
+Dai = umi_no_zukan,
+Namae = mei ;
+H = 5,
+P = b,
+Dai = hanada_nyumon,
+Namae = ken.</pre>
+<p>よく使うつなぎ方は、規則にして名前を付けます。</p>
+<pre tabindex="0"><code>kashidashi_chu(Dai, Namae, Hi) :-
+    kashi(H, P, Hi, mada), hon(H, Dai, _), hito(P, Namae, _).</code></pre>
+<h2 id="s4">「ない」を聞く</h2>
+<pre tabindex="0"><code>tana_ni_aru(H, Dai) :- hon(H, Dai, _), \+ kashi(H, _, _, mada).
+karitenai(Namae)    :- hito(P, Namae, _), \+ kashi(_, P, _, mada).
+ninki_nashi(Dai)    :- hon(H, Dai, _), \+ kashi(H, _, _, _).</code></pre>
+<pre class="gamen" tabindex="0"><b>?- findall(D, tana_ni_aru(_, D), L).</b>
+L = [hoshi_no_zukan,ryouri_nyumon].
+<b>?- karitenai(N).</b>
+N = yuki
+<b>?- ninki_nashi(D).</b>
+D = ryouri_nyumon</pre>
+<p><code>tana_ni_aru</code> では <code>mada</code>、<code>ninki_nashi</code> では <code>_</code> です。「いま借りられていない」と「一度も借りられていない」の差が、1 語の差になります。</p>
+<p>どれも、<code>\+</code> の前で本や人を決めています。初級 3 課の「<code>\+</code> の中の変数は先に決める」を思い出してください。</p>
+<h2 id="s5">「全部」を聞く</h2>
+<p>「3 年生の<strong>全部</strong>が借りたことのある本」は、「借りたことのない 3 年生が<strong>いない</strong>本」と言いかえます。</p>
+<pre tabindex="0"><code>minna_karita(Gakunen, Dai) :-
+    hon(H, Dai, _),
+    \+ ( hito(P, _, Gakunen), \+ kashi(H, P, _, _) ).</code></pre>
+<pre class="gamen" tabindex="0"><b>?- findall(D, minna_karita(3, D), L).</b>
+L = [umi_no_zukan].
+<b>?- findall(D, minna_karita(6, D), L).</b>
+L = [umi_no_zukan,hoshi_no_zukan,denshi_kousaku,ryouri_nyumon,hanada_nyumon].</pre>
+<p>2 つ目に気をつけてください。6 年生は 1 人もいないので、「借りたことのない 6 年生」もいません。だから<strong>全部の本</strong>が合ってしまいます。まちがいではなく、「全部」という言葉の性質です。いやなら、<code>hito(_, _, Gakunen)</code> がいることも条件に足します。</p>
+<h2 id="s6">分けて数える</h2>
+<pre class="gamen" tabindex="0"><b>?- setof(S-N, aggregate_all(count, hon(_, _, S), N), L).</b>
+L = [_G321-5].
+<b>?- bagof(D, H^hon(H, D, S), L).</b>
+S = gijutsu,
+L = [denshi_kousaku,hanada_nyumon] ;
+S = seikatsu,
+L = [ryouri_nyumon] ;
+S = zukan,
+L = [umi_no_zukan,hoshi_no_zukan].</pre>
+<p>1 つ目は、思った答えになりません。種類 S を決めないまま数えたので、全部の本が 1 つにまとまりました。種類を先に 1 つずつ決めます。</p>
+<pre tabindex="0"><code>kazu(S, N) :-
+    setof(X, H^D^hon(H, D, X), Ss),
+    member(S, Ss),
+    aggregate_all(count, hon(_, _, S), N).</code></pre>
+<pre class="gamen" tabindex="0"><b>?- findall(S-N, kazu(S, N), L).</b>
+L = [gijutsu-2,seikatsu-1,zukan-2].</pre>
+<h2 id="s7">まとめ</h2>
+<div class="scroll"><table><thead><tr><th scope="col">聞きたいこと</th><th scope="col">書き方</th></tr></thead><tbody><tr><td>両方に合う</td><td>同じ変数でつなぐ</td></tr>
+<tr><td>〜がない</td><td><code>\+</code>（変数は先に決める）</td></tr>
+<tr><td>全部が〜</td><td>〜でないものがない（<code>\+</code> を 2 回）</td></tr>
+<tr><td>いちばん〜</td><td>それより上がない</td></tr>
+<tr><td>〜ごとに</td><td>先に <code>setof</code> で種類を出す</td></tr></tbody></table></div>
+<h2 id="s8">練習</h2>
+<p>14 日の時点で、7 日より長く借りている人を出す <code>okure(Kyou, Namae, Dai)</code> を書いてください。</p>
+<details><summary>答えを見る</summary><pre tabindex="0"><code>okure(Kyou, Namae, Dai) :-
+    kashidashi_chu(Dai, Namae, Hi),
+    Kyou - Hi &gt; 7.</code></pre>
+<pre class="gamen" tabindex="0"><b>?- findall(N-D, okure(14, N, D), L).</b>
+L = [ken-denshi_kousaku].</pre>
+<p><code>Kyou - Hi &gt; 7</code> のように、くらべる記号の両側には、そのまま式を書けます。</p></details><div class="next"><a href="chukyu-5.html">← 5 速く書く</a><a href="chukyu-7.html">7 仕事の順番を決める →</a></div></article></div></main>
+<footer><div class="wrap"><p>true-prolog 0.1　MIT ライセンス　<a href="https://github.com/kaorumaemura/true-prolog">ソースコード</a></p><p>作った人: kaorumaemura。プログラムとマニュアルは、AI の Claude Code といっしょに作りました。</p></div></footer>
+<script src="app.js"></script></body></html>

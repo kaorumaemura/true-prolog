@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>4 小さい言語を作る — Prolog 上級</title><meta name="description" content="Prolog で Prolog を動かし、制約を使い、小さい言語を作ります。"><meta name="color-scheme" content="light dark">
+<link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="stylesheet" href="style.css"></head>
+<body><a class="skip" href="#main">本文へ</a>
+<header class="top"><div class="wrap"><a class="name" href="index.html">true-prolog</a><a href="nyumon.html">入門</a><a href="shokyu.html">初級</a><a href="chukyu.html">中級</a><a href="jokyu.html" aria-current=page>上級</a><a href="ouyou.html">応用</a><a href="manual.html">マニュアル</a><a href="bench.html">速さ</a><a href="https://github.com/kaorumaemura/true-prolog">GitHub</a></div></header>
+<main id="main"><div class="wrap man"><nav aria-label="上級の課"><ol><li><a href="jokyu.html">上級のもくじ</a></li><li><a href="jokyu-1.html">1 プログラムをあつかう</a></li><li><a href="jokyu-2.html">2 制約で解く</a></li><li><a href="jokyu-3.html">3 穴のあいたデータ</a></li><li><a href="jokyu-4.html" aria-current=page>4 小さい言語を作る</a></li><li><a href="jokyu-5.html">5 意味と動き</a></li><li><a href="jokyu-6.html">6 大きいプログラム</a></li></ol></nav><article><h1 id="s1">4 小さい言語を作る</h1>
+<p>この課では、少し大きいものを作ります。代入・計算・くり返しのある、小さいプログラミング言語を作ります。全部で 60 行ほどです。</p>
+<pre tabindex="0"><code>n = 5;
+f = 1;
+while n &gt; 0 {
+  f = f * n;
+  n = n - 1;
+}
+print f;</code></pre>
+<h2 id="s2">3 つに分ける</h2>
+<div class="scroll"><table><thead><tr><th scope="col">段</th><th scope="col">入るもの</th><th scope="col">出るもの</th></tr></thead><tbody><tr><td>読む（DCG）</td><td>文字</td><td>文の木</td></tr>
+<tr><td>動かす</td><td>文の木と、変数の表</td><td>新しい変数の表</td></tr>
+<tr><td>つなぐ</td><td>プログラム</td><td>画面</td></tr></tbody></table></div>
+<h2 id="s3">読む</h2>
+<pre tabindex="0"><code>:- set_prolog_flag(double_quotes, codes).
+:- use_module(library(dcg/basics)).
+
+bunretsu([B|L]) --&gt; bun(B), !, bunretsu(L).
+bunretsu([]) --&gt; [].
+
+bun(kaku(E)) --&gt; "print", blank, blanks, shiki(E), kigou(";").
+bun(kurikaeshi(J, L)) --&gt;
+    "while", blank, blanks, jouken(J), kigou("{"), bunretsu(L), kigou("}").
+bun(dainyu(N, E)) --&gt; namae(N), kigou("="), shiki(E), kigou(";").
+
+jouken(A &gt; B) --&gt; shiki(A), kigou("&gt;"), shiki(B).
+jouken(A &lt; B) --&gt; shiki(A), kigou("&lt;"), shiki(B).
+
+shiki(E) --&gt; kou(A), shiki(A, E).
+shiki(A, E) --&gt; kigou("+"), !, kou(B), shiki(A + B, E).
+shiki(A, E) --&gt; kigou("-"), !, kou(B), shiki(A - B, E).
+shiki(E, E) --&gt; [].
+
+kou(E) --&gt; inshi(A), kou(A, E).
+kou(A, E) --&gt; kigou("*"), !, inshi(B), kou(A * B, E).
+kou(E, E) --&gt; [].
+
+inshi(kazu(N)) --&gt; integer(N), !, blanks.
+inshi(hensu(N)) --&gt; namae(N), !.
+inshi(E) --&gt; kigou("("), shiki(E), kigou(")").
+
+namae(N) --&gt; eiji(C), { C = [_|_], atom_codes(N, C) }, blanks.
+eiji([C|T]) --&gt; [C], { code_type(C, alpha) }, !, eiji(T).
+eiji([]) --&gt; [].
+
+kigou(S) --&gt; S, blanks.</code></pre>
+<ul>
+<li><code>kigou</code> は、記号のあとの空白も読みとばします。空白のことは、ここだけで考えればすみます</li>
+<li><code>shiki(A, E)</code> の A は「ここまで読んだ式」です。中級 1 課の「ためながら進む」と同じ形で、<code>8 - 3 - 2</code> を左から組み立てます</li>
+<li><code>*</code> を <code>+</code> より内側の <code>kou</code> に置いたので、かけ算が先になります</li>
+</ul>
+<pre class="gamen" tabindex="0"><b>?- atom_codes('8 - 3 - 2 * x', _L), phrase(shiki(E), _L).</b>
+E = kazu(8)-kazu(3)-kazu(2)*hensu(x).</pre>
+<h2 id="s4">動かす</h2>
+<p>変数の表には <code>library(assoc)</code> を使います。表は書きかえず、<strong>新しい表をつぎへわたします</strong>。</p>
+<pre tabindex="0"><code>jikko([], T, T).
+jikko([B|L], T0, T) :- jikko1(B, T0, T1), jikko(L, T1, T).
+
+jikko1(kaku(E), T, T) :- atai(E, T, V), print(V), nl.
+jikko1(dainyu(N, E), T0, T) :- atai(E, T0, V), put_assoc(N, T0, V, T).
+jikko1(kurikaeshi(J, L), T0, T) :-
+    (   naritatsu(J, T0) -&gt; jikko(L, T0, T1), jikko1(kurikaeshi(J, L), T1, T)
+    ;   T = T0
+    ).
+
+naritatsu(A &gt; B, T) :- atai(A, T, X), atai(B, T, Y), X &gt; Y.
+naritatsu(A &lt; B, T) :- atai(A, T, X), atai(B, T, Y), X &lt; Y.
+
+atai(kazu(N), _, N).
+atai(hensu(N), T, V) :-
+    (   get_assoc(N, T, V0) -&gt; V = V0 ; throw(shiranai_hensu(N)) ).
+atai(A + B, T, V) :- atai(A, T, X), atai(B, T, Y), V is X + Y.
+atai(A - B, T, V) :- atai(A, T, X), atai(B, T, Y), V is X - Y.
+atai(A * B, T, V) :- atai(A, T, X), atai(B, T, Y), V is X * Y.</code></pre>
+<h2 id="s5">つなぐ</h2>
+<pre tabindex="0"><code>ugokasu(Moji) :-
+    atom_codes(Moji, L),
+    (   phrase((blanks, bunretsu(P)), L) -&gt; true ; throw(yomenai) ),
+    empty_assoc(T),
+    jikko(P, T, _).</code></pre>
+<pre class="gamen" tabindex="0"><b>?- ugokasu('n = 5; f = 1; while n &gt; 0 { f = f * n; n = n - 1; } print f;').</b>
+120
+true
+<b>?- ugokasu('print (2 + 3) * 4 - 1;').</b>
+19
+true.
+<b>?- catch(ugokasu('print y;'), E, true).</b>
+E = shiranai_hensu(y).
+<b>?- catch(ugokasu('print 1 +;'), E, true).</b>
+E = yomenai.</pre>
+<p>動きました。大きい整数も、Prolog の力でそのまま使えます。</p>
+<pre class="gamen" tabindex="0"><b>?- ugokasu('n = 1; i = 0; while i &lt; 100 { n = n * 2; i = i + 1; } print n;').</b>
+1267650600228229401496703205376
+true</pre>
+<h2 id="s6">練習</h2>
+<p><code>if 条件 { … }</code> を足してください。直すのは、<code>bun</code> に 1 つ、<code>jikko1</code> に 1 つです。</p>
+<details><summary>答えを見る</summary><p><code>bun</code> の方は、<code>dainyu</code> より<strong>上</strong>に足します。下に足すと、<code>if</code> が変数の名前として読まれてしまいます。</p>
+<pre tabindex="0"><code>bun(moshi(J, L)) --&gt; "if", blank, blanks, jouken(J), kigou("{"), bunretsu(L), kigou("}").
+
+jikko1(moshi(J, L), T0, T) :- ( naritatsu(J, T0) -&gt; jikko(L, T0, T) ; T = T0 ).</code></pre></details><div class="next"><a href="jokyu-3.html">← 3 穴のあいたデータ</a><a href="jokyu-5.html">5 意味と動き →</a></div></article></div></main>
+<footer><div class="wrap"><p>true-prolog 0.1　MIT ライセンス　<a href="https://github.com/kaorumaemura/true-prolog">ソースコード</a></p><p>作った人: kaorumaemura。プログラムとマニュアルは、AI の Claude Code といっしょに作りました。</p></div></footer>
+<script src="app.js"></script></body></html>

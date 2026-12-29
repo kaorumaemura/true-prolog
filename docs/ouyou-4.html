@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>4 専門家の知識 — Prolog 応用</title><meta name="description" content="ゲーム、診断、計画、学習。人工知能の基本を、はじめから作ります。"><meta name="color-scheme" content="light dark">
+<link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="stylesheet" href="style.css"></head>
+<body><a class="skip" href="#main">本文へ</a>
+<header class="top"><div class="wrap"><a class="name" href="index.html">true-prolog</a><a href="nyumon.html">入門</a><a href="shokyu.html">初級</a><a href="chukyu.html">中級</a><a href="jokyu.html">上級</a><a href="ouyou.html" aria-current=page>応用</a><a href="manual.html">マニュアル</a><a href="bench.html">速さ</a><a href="https://github.com/kaorumaemura/true-prolog">GitHub</a></div></header>
+<main id="main"><div class="wrap man"><nav aria-label="応用の課"><ol><li><a href="ouyou.html">応用のもくじ</a></li><li><a href="ouyou-1.html">1 さがし方の部品を作る</a></li><li><a href="ouyou-2.html">2 よさそうな道から調べる</a></li><li><a href="ouyou-3.html">3 相手のいるゲーム</a></li><li><a href="ouyou-4.html" aria-current=page>4 専門家の知識</a></li><li><a href="ouyou-5.html">5 たぶん、を計算する</a></li><li><a href="ouyou-6.html">6 計画を立てる</a></li><li><a href="ouyou-7.html">7 例から学ぶ</a></li><li><a href="ouyou-8.html">8 日本語の質問に答える</a></li><li><a href="ouyou-9.html">9 回路をしらべる</a></li><li><a href="ouyou-10.html">10 時間割を作る</a></li></ol></nav><article><h1 id="s1">4 専門家の知識</h1>
+<p>知識を規則で書き、答えと<strong>理由</strong>を出すプログラムを、エキスパートシステムといいます。Prolog が得意な分野です。</p>
+<h2 id="s2">知識をデータにする</h2>
+<p>Prolog の規則で直接書くこともできますが、ここでは規則を<strong>データ</strong>として書きます。すると、「どの規則を使ったか」を、あとで説明できます。</p>
+<p>題材は、「LED が光らない」です。</p>
+<pre tabindex="0"><code>:- op(800, xfx, naraba).
+:- op(750, xfy, katsu).
+
+kisoku(r1, denatsu = zero katsu denchi = furui naraba genin = denchi_gire).
+kisoku(r2, denatsu = zero katsu denchi = atarashii naraba genin = haisen_kire).
+kisoku(r3, denatsu = aru katsu led = gyaku naraba genin = led_no_muki).
+kisoku(r4, denatsu = aru katsu led = tadashii katsu teikou = ookii naraba genin = teikou_ga_ookii).
+kisoku(r5, tester = ugokanai naraba denatsu = zero).
+kisoku(r6, tester = ugoku naraba denatsu = aru).
+kisoku(r7, ashi_no_nagai_hou = minus naraba led = gyaku).
+kisoku(r8, ashi_no_nagai_hou = plus naraba led = tadashii).
+
+naosu(denchi_gire, '電池を新しくする').
+naosu(haisen_kire, '線とハンダを 1 か所ずつ調べる').
+naosu(led_no_muki, 'LED の向きを逆にする').
+naosu(teikou_ga_ookii, '抵抗を小さいものに変える').</code></pre>
+<p><code>op/3</code> で、<code>naraba</code> と <code>katsu</code> を記号のように使えるようにしました。プログラムを知らない人でも、知識の部分だけは読めます。</p>
+<h2 id="s3">うしろ向きに考える</h2>
+<p>「原因は何か」から始めて、それを言うには何が分かればよいか、とさかのぼります。はじめから分かっていること（観察）は、リストでわたします。</p>
+<pre tabindex="0"><code>%  shoumei(+知りたいこと, +観察, -理由)
+shoumei(X = V, Kansatsu, mita(X = V)) :- member(X = V, Kansatsu).
+shoumei(X = V, Kansatsu, kara(X = V, R, P)) :-
+    kisoku(R, J naraba X = V),
+    shoumei(J, Kansatsu, P).
+shoumei(A katsu B, Kansatsu, (P, Q)) :-
+    shoumei(A, Kansatsu, P), shoumei(B, Kansatsu, Q).</code></pre>
+<p>この 3 つの規則が、エキスパートシステムの心臓です。LED のことは何も書いていないので、知識を入れかえれば、ほかの診断にも使えます。</p>
+<pre class="gamen" tabindex="0"><b>?- shoumei(genin = G, [tester = ugokanai, denchi = furui], _P).</b>
+G = denchi_gire
+<b>?- shoumei(genin = G, [tester = ugoku, ashi_no_nagai_hou = minus], _P).</b>
+G = led_no_muki</pre>
+<h2 id="s4">理由を説明する</h2>
+<p>答えだけ言われても、人は信用できません。証明の木を、読める形で書きます。</p>
+<pre tabindex="0"><code>setsumei((P, Q), N) :- setsumei(P, N), setsumei(Q, N).
+setsumei(mita(F), N) :- format("~t~*|~w（見て分かった）~n", [N, F]).
+setsumei(kara(F, R, P), N) :-
+    format("~t~*|~w（規則 ~w）。なぜなら~n", [N, F, R]),
+    M is N + 4, setsumei(P, M).
+
+shindan(Kansatsu) :-
+    (   shoumei(genin = G, Kansatsu, P)
+    -&gt;  setsumei(P, 0), naosu(G, T), format("→ ~w~n", [T])
+    ;   writeln('分かりませんでした')
+    ).</code></pre>
+<pre class="gamen" tabindex="0"><b>?- shindan([tester = ugoku, ashi_no_nagai_hou = minus]).</b>
+genin=led_no_muki（規則 r3）。なぜなら
+    denatsu=aru（規則 r6）。なぜなら
+        tester=ugoku（見て分かった）
+    led=gyaku（規則 r7）。なぜなら
+        ashi_no_nagai_hou=minus（見て分かった）
+→ LED の向きを逆にする
+true.
+<b>?- shindan([tester = ugoku]).</b>
+分かりませんでした
+true.</pre>
+<h2 id="s5">足りないことを聞く</h2>
+<p>「分かりませんでした」のかわりに、「何が分かれば決まるか」を教えられると親切です。証明できないところを集めます。</p>
+<pre tabindex="0"><code>%  規則の結論に出てこないものは、人に聞くしかない
+kiku_shikanai(X) :- \+ kisoku(_, _ naraba X = _).
+
+tarinai(X = V, K, []) :- member(X = V, K), !.
+tarinai(X = V, K, [X = V]) :- kiku_shikanai(X), !, \+ member(X = _, K).
+tarinai(X = V, K, L) :- kisoku(_, J naraba X = V), tarinai(J, K, L).
+tarinai(A katsu B, K, L) :- tarinai(A, K, L1), tarinai(B, K, L2), append(L1, L2, L).</code></pre>
+<pre class="gamen" tabindex="0"><b>?- findall(G-L, tarinai(genin = G, [tester = ugoku], L), Ls), maplist([X]&gt;&gt;(print(X), nl), Ls).</b>
+led_no_muki-[ashi_no_nagai_hou=minus]
+teikou_ga_ookii-[ashi_no_nagai_hou=plus,teikou=ookii]
+Ls = [led_no_muki-[ashi_no_nagai_hou=minus],teikou_ga_ookii-[ashi_no_nagai_hou=plus,teikou=ookii]].</pre>
+<p>テスターが動いたので、電池と配線はもう候補から外れました。残りは、「LED の長い足がどちら側か」を聞けば、半分にしぼれます。</p>
+<p>本当に人に聞くプログラムにするなら、<code>read/1</code> で答えを読み、観察のリストに足して、もう一度さがします。</p>
+<h2 id="s6">前向きに考える</h2>
+<p>分かっていることから、言えることを全部出すやり方もあります。新しいことが出なくなるまでくり返します。</p>
+<pre tabindex="0"><code>maemuki(K, Z) :-
+    (   kisoku(_, J naraba F), \+ memberchk(F, K), naritatsu(J, K)
+    -&gt;  maemuki([F|K], Z)
+    ;   Z = K
+    ).
+
+naritatsu(A katsu B, K) :- !, naritatsu(A, K), naritatsu(B, K).
+naritatsu(F, K) :- memberchk(F, K).</code></pre>
+<pre class="gamen" tabindex="0"><b>?- maemuki([tester = ugokanai, denchi = atarashii], Z).</b>
+Z = [genin=haisen_kire,denatsu=zero,tester=ugokanai,denchi=atarashii].</pre>
+<div class="scroll"><table><thead><tr><th scope="col">向き</th><th scope="col">向く場面</th></tr></thead><tbody><tr><td>うしろ向き</td><td>知りたいことが決まっている（診断）</td></tr>
+<tr><td>前向き</td><td>何が起きるか全部知りたい（見はり・警報）</td></tr></tbody></table></div>
+<h2 id="s7">知識を書くときのこつ</h2>
+<ul>
+<li>1 つの規則には、1 つのことだけを書きます</li>
+<li>専門家に「いつもそうですか」と聞くと、書きもらした条件が見つかります</li>
+<li>食いちがう規則がないか、観察をいろいろ変えて <code>shoumei</code> の答えが 2 つ出ないかを調べます</li>
+</ul>
+<h2 id="s8">練習</h2>
+<p>「抵抗が小さすぎて LED がこわれた」という原因を足してください。観察は <code>nioi = kogekusai</code>（こげくさい）です。</p>
+<details><summary>答えを見る</summary><p>足すのは知識だけです。<code>shoumei</code> や <code>setsumei</code> には、手を入れません。</p>
+<pre tabindex="0"><code>kisoku(r9, denatsu = aru katsu nioi = kogekusai naraba genin = led_ga_kowareta).
+naosu(led_ga_kowareta, 'LED を新しくして、抵抗を大きくする').</code></pre></details><div class="next"><a href="ouyou-3.html">← 3 相手のいるゲーム</a><a href="ouyou-5.html">5 たぶん、を計算する →</a></div></article></div></main>
+<footer><div class="wrap"><p>true-prolog 0.1　MIT ライセンス　<a href="https://github.com/kaorumaemura/true-prolog">ソースコード</a></p><p>作った人: kaorumaemura。プログラムとマニュアルは、AI の Claude Code といっしょに作りました。</p></div></footer>
+<script src="app.js"></script></body></html>

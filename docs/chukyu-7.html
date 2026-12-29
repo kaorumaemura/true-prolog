@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>7 仕事の順番を決める — Prolog 中級</title><meta name="description" content="道さがし、文の読みとり、速い書き方。パズルが解けるようになります。"><meta name="color-scheme" content="light dark">
+<link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="stylesheet" href="style.css"></head>
+<body><a class="skip" href="#main">本文へ</a>
+<header class="top"><div class="wrap"><a class="name" href="index.html">true-prolog</a><a href="nyumon.html">入門</a><a href="shokyu.html">初級</a><a href="chukyu.html" aria-current=page>中級</a><a href="jokyu.html">上級</a><a href="ouyou.html">応用</a><a href="manual.html">マニュアル</a><a href="bench.html">速さ</a><a href="https://github.com/kaorumaemura/true-prolog">GitHub</a></div></header>
+<main id="main"><div class="wrap man"><nav aria-label="中級の課"><ol><li><a href="chukyu.html">中級のもくじ</a></li><li><a href="chukyu-1.html">1 ためながら進む</a></li><li><a href="chukyu-2.html">2 道をさがす</a></li><li><a href="chukyu-3.html">3 文を読む</a></li><li><a href="chukyu-4.html">4 答えを使いまわす</a></li><li><a href="chukyu-5.html">5 速く書く</a></li><li><a href="chukyu-6.html">6 表をつないで聞く</a></li><li><a href="chukyu-7.html" aria-current=page>7 仕事の順番を決める</a></li></ol></nav><article><h1 id="s1">7 仕事の順番を決める</h1>
+<p>「これが終わらないと、あれができない」という仕事を並べます。料理も、工作も、工事も、同じ形です。</p>
+<h2 id="s2">仕事を書く</h2>
+<p>カレーを作ります。</p>
+<pre tabindex="0"><code>% shigoto(名前, かかる分)
+shigoto(kome_togu, 5).
+shigoto(kome_taku, 45).
+shigoto(yasai_kiru, 10).
+shigoto(itameru, 8).
+shigoto(nikomu, 25).
+shigoto(moru, 2).
+
+% saki(A, B): A が終わらないと B ができない
+saki(kome_togu, kome_taku).
+saki(yasai_kiru, itameru).
+saki(itameru, nikomu).
+saki(nikomu, moru).
+saki(kome_taku, moru).</code></pre>
+<p>矢印でつながった図を<strong>グラフ</strong>といいます。このグラフには輪がありません。輪があったら、だれも始められません。</p>
+<h2 id="s3">できるものから順に</h2>
+<p>「先にすることが、もう残っていない仕事」を 1 つ選び、のこりをまた並べます。</p>
+<pre tabindex="0"><code>junban([], []).
+junban(Nokori, [S|T]) :-
+    select(S, Nokori, N1),
+    \+ ( saki(A, S), memberchk(A, Nokori) ),
+    junban(N1, T).
+
+tejun(T) :- findall(S, shigoto(S, _), L), junban(L, T).</code></pre>
+<pre class="gamen" tabindex="0"><b>?- tejun(T).</b>
+T = [kome_togu,kome_taku,yasai_kiru,itameru,nikomu,moru]
+<b>?- aggregate_all(count, tejun(_), N).</b>
+N = 10.</pre>
+<p><code>select(S, L, R)</code> は「L から S を 1 つぬくと R」です。並べ方は 1 通りではなく、数えると上のとおりです。どれも正しい手順です。</p>
+<p>このやり方を<strong>トポロジカルソート</strong>といいます。</p>
+<h2 id="s4">輪を見つける</h2>
+<p>仕事がふえると、うっかり輪を作ることがあります。自分にもどってこられる仕事をさがします。</p>
+<pre tabindex="0"><code>:- table mae/2.
+mae(A, B) :- saki(A, B).
+mae(A, B) :- mae(A, C), saki(C, B).
+
+wa(S) :- mae(S, S).</code></pre>
+<pre class="gamen" tabindex="0"><b>?- wa(S).</b>
+false.
+<b>?- findall(A, mae(A, moru), L0), sort(L0, L).</b>
+L0 = [nikomu,kome_taku,kome_togu,itameru,yasai_kiru],
+L = [itameru,kome_taku,kome_togu,nikomu,yasai_kiru].</pre>
+<p>4 課の tabling を使ったので、輪があっても止まります。輪を見つけるプログラムが、輪で止まらなくなっては困ります。</p>
+<h2 id="s5">いちばん早くて何分か</h2>
+<p>1 人が同時に見ていられるなら、ご飯を炊きながら野菜を切れます。仕事 S が終わるのは、「先の仕事が<strong>全部</strong>終わった時刻」に、自分の時間を足したときです。</p>
+<pre tabindex="0"><code>:- table owari/2.
+owari(S, T) :-
+    shigoto(S, D),
+    findall(X, (saki(A, S), owari(A, X)), L),
+    max_list([0|L], M),
+    T is M + D.</code></pre>
+<pre class="gamen" tabindex="0"><b>?- owari(moru, T).</b>
+T = 52.
+<b>?- findall(T-S, (shigoto(S, _), owari(S, T)), L0), sort(L0, L).</b>
+L0 = [5-kome_togu,50-kome_taku,10-yasai_kiru,18-itameru,43-nikomu,52-moru],
+L = [5-kome_togu,10-yasai_kiru,18-itameru,43-nikomu,50-kome_taku,52-moru].</pre>
+<p>全部を順番にすると 95 分ですが、同時に進めれば 52 分です。</p>
+<p><code>max_list([0|L], M)</code> の 0 は、先の仕事が 1 つもないときのためです。空のリストには「いちばん大きいもの」がないので、失敗してしまいます。</p>
+<h2 id="s6">急いでもむだな仕事</h2>
+<p>どれか 1 つの仕事を速くしたとき、全体が早く終わるのはどれでしょうか。最後から、「待たせていた仕事」を逆にたどります。</p>
+<pre tabindex="0"><code>kagi(S, [S]) :- \+ saki(_, S), !.
+kagi(S, [S|P]) :-
+    findall(T-A, (saki(A, S), owari(A, T)), L),
+    max_member(_-B, L),
+    kagi(B, P).</code></pre>
+<pre class="gamen" tabindex="0"><b>?- kagi(moru, P), reverse(P, R).</b>
+P = [moru,kome_taku,kome_togu],
+R = [kome_togu,kome_taku,moru].</pre>
+<p>米をとぐ、炊く、もる。この道の仕事を速くしなければ、いくら野菜を速く切っても、できあがる時刻は同じです。この道を<strong>クリティカルパス</strong>といいます。</p>
+<h2 id="s7">練習</h2>
+<p><code>saki(moru, yasai_kiru).</code> を足すと輪ができます。<code>wa(S)</code> で、どの仕事が輪に入っているかを調べてください。まず紙の上で考えてみましょう。</p>
+<details><summary>答えを見る</summary><p><code>yasai_kiru</code>・<code>itameru</code>・<code>nikomu</code>・<code>moru</code> の 4 つです。<code>kome_taku</code> は <code>moru</code> の先にありますが、もどってこられないので、輪には入りません。</p></details>
+<h2 id="s8">中級はここまで</h2>
+<p><a href="jokyu.html">上級</a>では、プログラムでプログラムをあつかい、小さい言語を自分で作ります。</p><div class="next"><a href="chukyu-6.html">← 6 表をつないで聞く</a><a href="jokyu.html">上級のもくじ →</a></div></article></div></main>
+<footer><div class="wrap"><p>true-prolog 0.1　MIT ライセンス　<a href="https://github.com/kaorumaemura/true-prolog">ソースコード</a></p><p>作った人: kaorumaemura。プログラムとマニュアルは、AI の Claude Code といっしょに作りました。</p></div></footer>
+<script src="app.js"></script></body></html>

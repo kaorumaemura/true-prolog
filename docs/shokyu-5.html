@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>5 おぼえる・書き出す — Prolog 初級</title><meta name="description" content="くり返しとリスト。短いプログラムを自分で書けるようになります。"><meta name="color-scheme" content="light dark">
+<link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="stylesheet" href="style.css"></head>
+<body><a class="skip" href="#main">本文へ</a>
+<header class="top"><div class="wrap"><a class="name" href="index.html">true-prolog</a><a href="nyumon.html">入門</a><a href="shokyu.html" aria-current=page>初級</a><a href="chukyu.html">中級</a><a href="jokyu.html">上級</a><a href="ouyou.html">応用</a><a href="manual.html">マニュアル</a><a href="bench.html">速さ</a><a href="https://github.com/kaorumaemura/true-prolog">GitHub</a></div></header>
+<main id="main"><div class="wrap man"><nav aria-label="初級の課"><ol><li><a href="shokyu.html">初級のもくじ</a></li><li><a href="shokyu-1.html">1 自分を呼ぶ</a></li><li><a href="shokyu-2.html">2 リスト</a></li><li><a href="shokyu-3.html">3 さがし方とカット</a></li><li><a href="shokyu-4.html">4 まとめてあつかう</a></li><li><a href="shokyu-5.html" aria-current=page>5 おぼえる・書き出す</a></li><li><a href="shokyu-6.html">6 まちがいを見つける</a></li><li><a href="shokyu-7.html">7 作品: 家計簿</a></li></ol></nav><article><h1 id="s1">5 おぼえる・書き出す</h1>
+<p>ここまでのプログラムは、質問が終わると何も残りませんでした。中身を変えたり、ファイルに残したりします。</p>
+<h2 id="s2">中身を変える</h2>
+<p>動いている間に変える述語は、<code>:- dynamic</code> で知らせておきます。</p>
+<pre tabindex="0"><code>:- dynamic zaiko/2.
+
+zaiko(ringo, 3).
+zaiko(mikan, 5).
+
+ireru(H, N) :-
+    (   retract(zaiko(H, K)) -&gt; true ; K = 0 ),
+    K1 is K + N,
+    assertz(zaiko(H, K1)).
+
+dasu(H, N) :-
+    zaiko(H, K),
+    (   K &gt;= N -&gt; ireru(H, -N)
+    ;   throw(tarinai(H, K))
+    ).</code></pre>
+<ul>
+<li><code>retract</code> で古い行を消し、<code>assertz</code> で新しい行を足します</li>
+<li>足りないときは <code>throw</code> で知らせます</li>
+</ul>
+<pre class="gamen" tabindex="0"><b>?- ireru(ringo, 10), zaiko(ringo, N).</b>
+N = 13.
+<b>?- ireru(budou, 2), findall(H-N, zaiko(H, N), L).</b>
+L = [mikan-5,ringo-13,budou-2].
+<b>?- catch(dasu(mikan, 9), tarinai(H, K), true).</b>
+H = mikan,
+K = 5.</pre>
+<p>後もどりしても、<code>assertz</code> で足したものは<strong>消えません</strong>。そのため、計算のとちゅうの値を入れておく場所にすると、まちがいのもとになります。とちゅうの値は引数でわたし、<code>assertz</code> は「本当に残したいこと」に使います。</p>
+<h2 id="s3">表を書く</h2>
+<p><code>format</code> で、けたをそろえて書けます。</p>
+<pre tabindex="0"><code>hyou :-
+    format("~w~t~10|~t~w~6+~n", [hinmei, kosuu]),
+    forall(zaiko(H, N), format("~w~t~10|~t~d~6+~n", [H, N])).</code></pre>
+<pre class="gamen" tabindex="0"><b>?- hyou.</b>
+hinmei     kosuu
+ringo          3
+mikan          5
+true.</pre>
+<div class="scroll"><table><thead><tr><th scope="col">書き方</th><th scope="col">意味</th></tr></thead><tbody><tr><td><code>~w</code></td><td>そのまま書く</td></tr>
+<tr><td><code>~d</code></td><td>整数を書く</td></tr>
+<tr><td><code>~t</code></td><td>すき間をのばす</td></tr>
+<tr><td><code>~10|</code></td><td>10 文字目まで</td></tr>
+<tr><td><code>~6+</code></td><td>前の区切りから 6 文字</td></tr>
+<tr><td><code>~n</code></td><td>改行</td></tr></tbody></table></div>
+<h2 id="s4">ファイルに残す・読む</h2>
+<pre tabindex="0"><code>hozon(F) :-
+    setup_call_cleanup(
+        open(F, write, S),
+        forall(zaiko(H, N), format(S, "~q.~n", [zaiko(H, N)])),
+        close(S)).
+
+yomu(F) :-
+    setup_call_cleanup(
+        open(F, read, S),
+        yomu_all(S, L),
+        close(S)),
+    retractall(zaiko(_, _)),
+    maplist(assertz, L).
+
+yomu_all(S, L) :-
+    read(S, T),
+    (   T == end_of_file -&gt; L = []
+    ;   L = [T|L1], yomu_all(S, L1)
+    ).</code></pre>
+<pre class="gamen" tabindex="0"><b>?- hozon('zaiko.txt'), ireru(ringo, 100), yomu('zaiko.txt'), zaiko(ringo, N).</b>
+N = 3.</pre>
+<p>保存してから 100 個ふやしましたが、読みなおしたので 3 個にもどりました。</p>
+<ul>
+<li><code>~q.</code> は、あとで <code>read</code> で読める形で書きます</li>
+<li><code>setup_call_cleanup</code> は、とちゅうで失敗してもエラーになっても、かならずファイルを閉じます</li>
+</ul>
+<h2 id="s5">練習</h2>
+<p>在庫が N 個より少ない品物をリストにする <code>sukunai(N, L)</code> を書いてください。</p>
+<details><summary>答えを見る</summary><pre tabindex="0"><code>sukunai(N, L) :- findall(H, (zaiko(H, K), K &lt; N), L).</code></pre>
+<pre class="gamen" tabindex="0"><b>?- sukunai(5, L).</b>
+L = [ringo].</pre></details><div class="next"><a href="shokyu-4.html">← 4 まとめてあつかう</a><a href="shokyu-6.html">6 まちがいを見つける →</a></div></article></div></main>
+<footer><div class="wrap"><p>true-prolog 0.1　MIT ライセンス　<a href="https://github.com/kaorumaemura/true-prolog">ソースコード</a></p><p>作った人: kaorumaemura。プログラムとマニュアルは、AI の Claude Code といっしょに作りました。</p></div></footer>
+<script src="app.js"></script></body></html>

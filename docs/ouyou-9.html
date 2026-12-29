@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>9 回路をしらべる — Prolog 応用</title><meta name="description" content="ゲーム、診断、計画、学習。人工知能の基本を、はじめから作ります。"><meta name="color-scheme" content="light dark">
+<link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="stylesheet" href="style.css"></head>
+<body><a class="skip" href="#main">本文へ</a>
+<header class="top"><div class="wrap"><a class="name" href="index.html">true-prolog</a><a href="nyumon.html">入門</a><a href="shokyu.html">初級</a><a href="chukyu.html">中級</a><a href="jokyu.html">上級</a><a href="ouyou.html" aria-current=page>応用</a><a href="manual.html">マニュアル</a><a href="bench.html">速さ</a><a href="https://github.com/kaorumaemura/true-prolog">GitHub</a></div></header>
+<main id="main"><div class="wrap man"><nav aria-label="応用の課"><ol><li><a href="ouyou.html">応用のもくじ</a></li><li><a href="ouyou-1.html">1 さがし方の部品を作る</a></li><li><a href="ouyou-2.html">2 よさそうな道から調べる</a></li><li><a href="ouyou-3.html">3 相手のいるゲーム</a></li><li><a href="ouyou-4.html">4 専門家の知識</a></li><li><a href="ouyou-5.html">5 たぶん、を計算する</a></li><li><a href="ouyou-6.html">6 計画を立てる</a></li><li><a href="ouyou-7.html">7 例から学ぶ</a></li><li><a href="ouyou-8.html">8 日本語の質問に答える</a></li><li><a href="ouyou-9.html" aria-current=page>9 回路をしらべる</a></li><li><a href="ouyou-10.html">10 時間割を作る</a></li></ol></nav><article><h1 id="s1">9 回路をしらべる</h1>
+<p>電子回路は、「入力と出力の関係」です。関係を書くのは Prolog の得意なことなので、同じ回路図から、計算も、逆算も、故障さがしもできます。</p>
+<h2 id="s2">部品を書く</h2>
+<pre tabindex="0"><code>%  buhin(種類, 入力 1, 入力 2, 出力)
+buhin(and, 0, 0, 0).  buhin(and, 0, 1, 0).  buhin(and, 1, 0, 0).  buhin(and, 1, 1, 1).
+buhin(or,  0, 0, 0).  buhin(or,  0, 1, 1).  buhin(or,  1, 0, 1).  buhin(or,  1, 1, 1).
+buhin(xor, 0, 0, 0).  buhin(xor, 0, 1, 1).  buhin(xor, 1, 0, 1).  buhin(xor, 1, 1, 0).</code></pre>
+<p>真理値表を、そのまま事実にしました。</p>
+<h2 id="s3">回路をつなぐ</h2>
+<p>同じ変数を書けば、線でつながります。1 けたの足し算をする<strong>全加算器</strong>です。A・B と、下のけたからの繰り上がり C を足し、答え S と、上への繰り上がり D を出します。</p>
+<pre tabindex="0"><code>zenkasan(A, B, C, S, D) :-
+    buhin(xor, A, B, P),
+    buhin(xor, P, C, S),
+    buhin(and, A, B, Q),
+    buhin(and, P, C, R),
+    buhin(or,  Q, R, D).</code></pre>
+<pre class="gamen" tabindex="0"><b>?- zenkasan(1, 1, 0, S, D).</b>
+S = 0,
+D = 1
+<b>?- zenkasan(A, B, 0, 0, 1).</b>
+A = 1,
+B = 1
+<b>?- aggregate_all(count, zenkasan(_, _, _, _, _), N).</b>
+N = 8.</pre>
+<p>2 つ目は逆向きです。「答えが 0 で、繰り上がりが 1 になる入力は」と聞きました。</p>
+<h2 id="s4">何けたでも</h2>
+<p>けたごとに全加算器をならべ、繰り上がりをつぎへわたします。リストは、小さいけたから順に書きます。</p>
+<pre tabindex="0"><code>tasu([], [], C, [C]).
+tasu([A|As], [B|Bs], C, [S|Ss]) :- zenkasan(A, B, C, S, D), tasu(As, Bs, D, Ss).
+
+nishin(0, _, []) :- !.
+nishin(K, N, [B|L]) :- B is N mod 2, M is N // 2, J is K - 1, nishin(J, M, L).
+
+kazu([], 0).
+kazu([B|L], N) :- kazu(L, M), N is 2 * M + B.</code></pre>
+<pre class="gamen" tabindex="0"><b>?- nishin(4, 11, A), nishin(4, 6, B), tasu(A, B, 0, S), kazu(S, N).</b>
+A = [1,1,0,1],
+B = [0,1,1,0],
+S = [1,0,0,0,1],
+N = 17</pre>
+<p>11 + 6 = 17 です。回路が正しいことは、4 けたなら全部ためして確かめられます。</p>
+<pre class="gamen" tabindex="0"><b>?- forall(( between(0, 15, X), between(0, 15, Y) ), ( nishin(4, X, A), nishin(4, Y, B), tasu(A, B, 0, S), kazu(S, N), N =:= X + Y )).</b>
+true.</pre>
+<p>256 通りの全部で正しいと分かりました。「ためした分だけ」ではなく、<strong>全部</strong>です。</p>
+<h2 id="s5">引き算もできる</h2>
+<p>足し算の回路を、逆向きに使います。「6 に何を足すと 17 になるか」です。</p>
+<pre class="gamen" tabindex="0"><b>?- nishin(4, 6, _B), nishin(5, 17, _S), tasu(_A, _B, 0, _S), kazu(_A, N).</b>
+N = 11</pre>
+<p>引き算の回路は作っていません。</p>
+<h2 id="s6">こわれた部品をさがす</h2>
+<p>部品に名前を付け、どれか 1 つがこわれて、出力が 0 か 1 に固まったとします。</p>
+<pre tabindex="0"><code>b(K, Namae, T, A, B, X) :-
+    (   K = Namae - V -&gt; X = V
+    ;   buhin(T, A, B, X)
+    ).
+
+zenkasan_k(K, A, B, C, S, D) :-
+    b(K, x1, xor, A, B, P),
+    b(K, x2, xor, P, C, S),
+    b(K, a1, and, A, B, Q),
+    b(K, a2, and, P, C, R),
+    b(K, o1, or,  Q, R, D).
+
+koshou(N - V) :- member(N, [x1, x2, a1, a2, o1]), member(V, [0, 1]).
+
+%  観察: 入力と、出てきた出力
+ayashii(Kansatsu, K) :-
+    koshou(K),
+    forall(member(k(A, B, C, S, D), Kansatsu), zenkasan_k(K, A, B, C, S, D)).</code></pre>
+<p>本当は 1 + 1 + 0 なら S = 0・D = 1 のはずが、S = 0・D = 0 でした。</p>
+<pre class="gamen" tabindex="0"><b>?- findall(K, ayashii([k(1,1,0,0,0)], K), L).</b>
+L = [a1-0,o1-0].</pre>
+<p>あやしいのは 2 つ、<code>a1</code> が 0 に固まったか、<code>o1</code> が 0 に固まったかです。もう 1 回、はかります。</p>
+<h2 id="s7">つぎに何をはかるか</h2>
+<p>どこをはかれば、2 つを見分けられるでしょうか。こわれ方によって出力が<strong>変わる</strong>入力をさがします。</p>
+<pre tabindex="0"><code>miwakeru(K1, K2, A, B, C) :-
+    member(A, [0, 1]), member(B, [0, 1]), member(C, [0, 1]),
+    zenkasan_k(K1, A, B, C, S1, D1),
+    zenkasan_k(K2, A, B, C, S2, D2),
+    S1-D1 \== S2-D2.</code></pre>
+<pre class="gamen" tabindex="0"><b>?- miwakeru(a1-0, o1-0, A, B, C).</b>
+A = 0,
+B = 1,
+C = 1
+<b>?- findall(K, ayashii([k(1,1,0,0,0), k(0,1,1,0,1)], K), L).</b>
+L = [a1-0].</pre>
+<p>A = 0・B = 1・C = 1 を入れてみると D = 1 が出たので、<code>o1</code> は生きています。こわれているのは <code>a1</code> に決まりました。</p>
+<p>「候補を出す → 見分ける測り方を選ぶ → はかる」のくり返しは、本物の修理と同じです。</p>
+<h2 id="s8">練習</h2>
+<p>全加算器を、部品 4 つ以下で作れるでしょうか。それを調べるプログラムの作り方を考えてください（書かなくてかまいません）。</p>
+<details><summary>答えを見る</summary><p>部品を 1 つずつ足していきます。部品の種類と、入力をつなぐ先（元の入力か、前の部品の出力）を全部ためし、8 通りの入力で答えが合うかを調べます。1 課の反復深化で「部品 1 つ、2 つ……」とふやせば、はじめに見つかったものが、いちばん少ない回路です。</p></details><div class="next"><a href="ouyou-8.html">← 8 日本語の質問に答える</a><a href="ouyou-10.html">10 時間割を作る →</a></div></article></div></main>
+<footer><div class="wrap"><p>true-prolog 0.1　MIT ライセンス　<a href="https://github.com/kaorumaemura/true-prolog">ソースコード</a></p><p>作った人: kaorumaemura。プログラムとマニュアルは、AI の Claude Code といっしょに作りました。</p></div></footer>
+<script src="app.js"></script></body></html>

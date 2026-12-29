@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>7 作品: 家計簿 — Prolog 初級</title><meta name="description" content="くり返しとリスト。短いプログラムを自分で書けるようになります。"><meta name="color-scheme" content="light dark">
+<link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="stylesheet" href="style.css"></head>
+<body><a class="skip" href="#main">本文へ</a>
+<header class="top"><div class="wrap"><a class="name" href="index.html">true-prolog</a><a href="nyumon.html">入門</a><a href="shokyu.html" aria-current=page>初級</a><a href="chukyu.html">中級</a><a href="jokyu.html">上級</a><a href="ouyou.html">応用</a><a href="manual.html">マニュアル</a><a href="bench.html">速さ</a><a href="https://github.com/kaorumaemura/true-prolog">GitHub</a></div></header>
+<main id="main"><div class="wrap man"><nav aria-label="初級の課"><ol><li><a href="shokyu.html">初級のもくじ</a></li><li><a href="shokyu-1.html">1 自分を呼ぶ</a></li><li><a href="shokyu-2.html">2 リスト</a></li><li><a href="shokyu-3.html">3 さがし方とカット</a></li><li><a href="shokyu-4.html">4 まとめてあつかう</a></li><li><a href="shokyu-5.html">5 おぼえる・書き出す</a></li><li><a href="shokyu-6.html">6 まちがいを見つける</a></li><li><a href="shokyu-7.html" aria-current=page>7 作品: 家計簿</a></li></ol></nav><article><h1 id="s1">7 作品: 家計簿</h1>
+<p>初級の仕上げに、毎日使えそうな家計簿を作ります。ここまでの道具だけで書けます。</p>
+<h2 id="s2">1 行に何を入れるか</h2>
+<p>はじめに決めるのは、データの形です。1 回の買い物を 1 行にします。</p>
+<pre tabindex="0"><code>% kaimono(月, 日, 種類, 金額)
+kaimono(12, 1, shokuhi, 2400).
+kaimono(12, 3, gasorin, 5200).
+kaimono(12, 5, shokuhi, 3100).
+kaimono(12, 8, shumi, 4800).
+kaimono(12, 12, shokuhi, 1900).
+kaimono(12, 20, gasorin, 4900).
+kaimono(12, 24, shumi, 3000).
+
+yosan(shokuhi, 10000).
+yosan(gasorin, 10000).
+yosan(shumi, 6000).</code></pre>
+<p>合計は書きません。<strong>計算できるものは、書かない</strong>のが決まりです。両方書くと、片方だけ直したときに食いちがいます。</p>
+<h2 id="s3">合計を出す</h2>
+<pre tabindex="0"><code>shurui(S) :- yosan(S, _).
+
+goukei(Tsuki, S, G) :-
+    shurui(S),
+    aggregate_all(sum(K), kaimono(Tsuki, _, S, K), G).
+
+zenbu(Tsuki, G) :- aggregate_all(sum(K), kaimono(Tsuki, _, _, K), G).</code></pre>
+<pre class="gamen" tabindex="0"><b>?- goukei(12, S, G).</b>
+S = shokuhi,
+G = 7400 ;
+S = gasorin,
+G = 10100 ;
+S = shumi,
+G = 7800.
+<b>?- zenbu(12, G).</b>
+G = 25300.</pre>
+<p><code>shurui(S)</code> を先に置いたのは、S を 1 つずつ決めてから合計するためです。これがないと、全部の種類をまぜた合計になります。</p>
+<h2 id="s4">使いすぎを見つける</h2>
+<pre tabindex="0"><code>tsukaisugi(Tsuki, S, Over) :-
+    goukei(Tsuki, S, G),
+    yosan(S, Y),
+    G &gt; Y,
+    Over is G - Y.</code></pre>
+<pre class="gamen" tabindex="0"><b>?- tsukaisugi(12, S, Over).</b>
+S = gasorin,
+Over = 100</pre>
+<p>2 つ目の種類（ガソリン）が 100 円、このあとの種類（趣味）が 1800 円の使いすぎです。「使いすぎとは何か」を 1 つの規則にしたので、読めばそのまま意味が分かります。</p>
+<h2 id="s5">棒グラフ</h2>
+<p><code>*</code> を金額の分だけ並べます。1000 円で 1 つです。</p>
+<pre tabindex="0"><code>bou(0) :- !.
+bou(N) :- write(*), M is N - 1, bou(M).
+
+gurafu(Tsuki) :-
+    forall(goukei(Tsuki, S, G),
+           ( N is G // 1000,
+             format("~w~t~10|~t~d~7+ ", [S, G]),
+             bou(N), nl )).</code></pre>
+<pre class="gamen" tabindex="0"><b>?- gurafu(12).</b>
+shokuhi      7400 *******
+gasorin     10100 **********
+shumi        7800 *******
+true.</pre>
+<p><code>forall</code> の中は、1 つの種類ごとに 1 行を書きます。書く仕事と計算する仕事を別の述語にしておくと、どちらかだけを直せます。</p>
+<h2 id="s6">いちばん高い買い物</h2>
+<pre tabindex="0"><code>takai(Tsuki, Hi, S, K) :-
+    kaimono(Tsuki, Hi, S, K),
+    \+ ( kaimono(Tsuki, _, _, K2), K2 &gt; K ).</code></pre>
+<pre class="gamen" tabindex="0"><b>?- takai(12, Hi, S, K).</b>
+Hi = 3,
+S = gasorin,
+K = 5200</pre>
+<p>「それより高い買い物が<strong>ない</strong>買い物」が、いちばん高い買い物です。「いちばん」を、「上がない」と言いかえるのは、Prolog でよく使う考え方です。</p>
+<h2 id="s7">練習</h2>
+<p>1. 1 回の買い物の平均の金額を出す <code>heikin(Tsuki, H)</code> を書いてください2. 買い物をしなかった日を、1 日から 10 日までで全部出してください</p>
+<details><summary>答えを見る</summary><pre tabindex="0"><code>heikin(Tsuki, H) :-
+    findall(K, kaimono(Tsuki, _, _, K), L),
+    length(L, N), N &gt; 0,
+    sum_list(L, S),
+    H is S // N.</code></pre>
+<pre class="gamen" tabindex="0"><b>?- heikin(12, H).</b>
+H = 3614.
+<b>?- findall(D, (between(1, 10, D), \+ kaimono(12, D, _, _)), L).</b>
+L = [2,4,6,7,9,10].</pre>
+<p><code>between(1, 10, D)</code> は、D を 1 から 10 まで順に決めます。</p></details>
+<h2 id="s8">初級はここまで</h2>
+<p><a href="chukyu.html">中級</a>では、パズルを解いたり、文を読んだりします。</p><div class="next"><a href="shokyu-6.html">← 6 まちがいを見つける</a><a href="chukyu.html">中級のもくじ →</a></div></article></div></main>
+<footer><div class="wrap"><p>true-prolog 0.1　MIT ライセンス　<a href="https://github.com/kaorumaemura/true-prolog">ソースコード</a></p><p>作った人: kaorumaemura。プログラムとマニュアルは、AI の Claude Code といっしょに作りました。</p></div></footer>
+<script src="app.js"></script></body></html>

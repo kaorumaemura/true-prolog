@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>7 例から学ぶ — Prolog 応用</title><meta name="description" content="ゲーム、診断、計画、学習。人工知能の基本を、はじめから作ります。"><meta name="color-scheme" content="light dark">
+<link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="stylesheet" href="style.css"></head>
+<body><a class="skip" href="#main">本文へ</a>
+<header class="top"><div class="wrap"><a class="name" href="index.html">true-prolog</a><a href="nyumon.html">入門</a><a href="shokyu.html">初級</a><a href="chukyu.html">中級</a><a href="jokyu.html">上級</a><a href="ouyou.html" aria-current=page>応用</a><a href="manual.html">マニュアル</a><a href="bench.html">速さ</a><a href="https://github.com/kaorumaemura/true-prolog">GitHub</a></div></header>
+<main id="main"><div class="wrap man"><nav aria-label="応用の課"><ol><li><a href="ouyou.html">応用のもくじ</a></li><li><a href="ouyou-1.html">1 さがし方の部品を作る</a></li><li><a href="ouyou-2.html">2 よさそうな道から調べる</a></li><li><a href="ouyou-3.html">3 相手のいるゲーム</a></li><li><a href="ouyou-4.html">4 専門家の知識</a></li><li><a href="ouyou-5.html">5 たぶん、を計算する</a></li><li><a href="ouyou-6.html">6 計画を立てる</a></li><li><a href="ouyou-7.html" aria-current=page>7 例から学ぶ</a></li><li><a href="ouyou-8.html">8 日本語の質問に答える</a></li><li><a href="ouyou-9.html">9 回路をしらべる</a></li><li><a href="ouyou-10.html">10 時間割を作る</a></li></ol></nav><article><h1 id="s1">7 例から学ぶ</h1>
+<p>ここまでは、知識を人が書きました。この課では、<strong>例をたくさん見せて</strong>、規則をプログラムに見つけさせます。</p>
+<h2 id="s2">例を用意する</h2>
+<p>ある人が、ドライブに行った日と行かなかった日の記録です。</p>
+<pre tabindex="0"><code>rei([tenki = hare,   yasumi = hai, kaze = yowai],   iku).
+rei([tenki = hare,   yasumi = hai, kaze = tsuyoi],  iku).
+rei([tenki = hare,   yasumi = iie, kaze = yowai],   ikanai).
+rei([tenki = kumori, yasumi = hai, kaze = yowai],   iku).
+rei([tenki = kumori, yasumi = hai, kaze = tsuyoi],  ikanai).
+rei([tenki = kumori, yasumi = iie, kaze = yowai],   ikanai).
+rei([tenki = ame,    yasumi = hai, kaze = yowai],   ikanai).
+rei([tenki = ame,    yasumi = hai, kaze = tsuyoi],  ikanai).
+rei([tenki = ame,    yasumi = iie, kaze = tsuyoi],  ikanai).
+rei([tenki = hare,   yasumi = iie, kaze = tsuyoi],  ikanai).</code></pre>
+<p>ほしいのは、「まず休みかどうかを見て、つぎに天気を見て……」という質問の木です。これを<strong>決定木</strong>（けっていぎ）といいます。</p>
+<h2 id="s3">どの質問から聞くか</h2>
+<p>よい質問は、聞いたあとに答えが<strong>はっきり分かれる</strong>質問です。どのくらいまざっているかを、数で表します。</p>
+<p>全部同じなら 0、半分ずつなら 1 になる数を使います。<strong>エントロピー</strong>といいます。</p>
+<pre tabindex="0"><code>mazari(Cs, H) :-
+    length(Cs, N),
+    findall(X,
+            ( setof(C, member(C, Cs), Shu), member(C, Shu),
+              aggregate_all(count, member(C, Cs), K),
+              P is K / N, X is -P * log2(P) ),
+            L),
+    sum_list(L, H).</code></pre>
+<pre class="gamen" tabindex="0"><b>?- mazari([iku, iku, iku], H).</b>
+H = 0.0.
+<b>?- mazari([iku, ikanai], H).</b>
+H = 1.0.
+<b>?- mazari([iku, ikanai, ikanai, ikanai], H).</b>
+H = 0.8112781244591328.</pre>
+<p>質問で例を分けたあと、それぞれの組のまざり方を、個数の割合で平均します。いちばん小さくなる質問が、いちばんよい質問です。</p>
+<pre tabindex="0"><code>wakeru(Z, Rs, Kumi) :-
+    setof(V, A^C^( member(r(A, C), Rs), memberchk(Z = V, A) ), Vs),
+    findall(V-Sub,
+            ( member(V, Vs),
+              findall(r(A, C), ( member(r(A, C), Rs), memberchk(Z = V, A) ), Sub) ),
+            Kumi).
+
+nokori(Z, Rs, H) :-
+    wakeru(Z, Rs, Kumi), length(Rs, N),
+    findall(X,
+            ( member(_-Sub, Kumi), length(Sub, K),
+              findall(C, member(r(_, C), Sub), Cs), mazari(Cs, H1),
+              X is K / N * H1 ),
+            L),
+    sum_list(L, H).</code></pre>
+<pre class="gamen" tabindex="0"><b>?- findall(r(A, C), rei(A, C), _Rs), member(Z, [tenki, yasumi, kaze]), nokori(Z, _Rs, H).</b>
+Z = tenki,
+H = 0.6754887502163469 ;
+Z = yasumi,
+H = 0.6 ;
+Z = kaze,
+H = 0.8464393446710154.</pre>
+<p><code>yasumi</code> と <code>tenki</code> が、<code>kaze</code> よりよい質問だと分かります。</p>
+<h2 id="s4">木を育てる</h2>
+<ul>
+<li>全部の例が同じ答えなら、そこで終わり（葉）</li>
+<li>聞くことが残っていなければ、多い方の答えにする</li>
+<li>そうでなければ、いちばんよい質問で分け、それぞれの組で同じことをする</li>
+</ul>
+<pre tabindex="0"><code>sodateru(Rs, _, ha(C)) :-
+    findall(X, member(r(_, X), Rs), Xs), sort(Xs, [C]), !.
+sodateru(Rs, [], ha(C)) :- !,
+    findall(K-X, ( setof(Y, A^member(r(A, Y), Rs), Ys), member(X, Ys),
+                   aggregate_all(count, member(r(_, X), Rs), K) ), L),
+    max_member(_-C, L).
+sodateru(Rs, Zs, kiku(Z, Eda)) :-
+    findall(H-Z1, ( member(Z1, Zs), nokori(Z1, Rs, H) ), L),
+    min_member(_-Z, L),
+    subtract(Zs, [Z], Zs1),
+    wakeru(Z, Rs, Kumi),
+    findall(V-T, ( member(V-Sub, Kumi), sodateru(Sub, Zs1, T) ), Eda).
+
+manabu(T) :-
+    findall(r(A, C), rei(A, C), Rs),
+    sodateru(Rs, [tenki, yasumi, kaze], T).</code></pre>
+<p>見やすく書き出します。</p>
+<pre tabindex="0"><code>kaku(ha(C), _) :- format(" → ~w~n", [C]).
+kaku(kiku(Z, Eda), N) :-
+    nl,
+    forall(member(V-T, Eda),
+           ( format("~t~*|~w = ~w", [N, Z, V]), M is N + 4, kaku(T, M) )).</code></pre>
+<pre class="gamen" tabindex="0"><b>?- manabu(_T), kaku(_T, 0).</b>
+
+yasumi = hai
+    tenki = ame → ikanai
+    tenki = hare → iku
+    tenki = kumori
+        kaze = tsuyoi → ikanai
+        kaze = yowai → iku
+yasumi = iie → ikanai
+true.</pre>
+<p>10 個の例から、規則が出てきました。人が読んで、「なるほど」と確かめられるのが、決定木のよいところです。</p>
+<h2 id="s5">使う</h2>
+<pre tabindex="0"><code>kotaeru(ha(C), _, C).
+kotaeru(kiku(Z, Eda), A, C) :-
+    memberchk(Z = V, A), memberchk(V-T, Eda), kotaeru(T, A, C).</code></pre>
+<pre class="gamen" tabindex="0"><b>?- manabu(_T), kotaeru(_T, [tenki = kumori, yasumi = hai, kaze = yowai], C).</b>
+C = iku.
+<b>?- manabu(_T), forall(rei(A, C), kotaeru(_T, A, C)).</b>
+true.</pre>
+<p>2 つ目は、学んだ例の全部に正しく答えられることを確かめています。</p>
+<h2 id="s6">学びすぎに気をつける</h2>
+<p>例に全部合うことは、よいこととはかぎりません。例の中には、たまたま起きたことや、書きまちがいもまざっています。それまでおぼえてしまうと、新しい場面でまちがえます。</p>
+<p>確かめるには、例を 2 つに分けます。</p>
+<ul>
+<li>片方で学ぶ</li>
+<li>もう片方（<strong>見せていない例</strong>）で、何割当たるかを数える</li>
+</ul>
+<p>見せた例では当たるのに、見せていない例で当たらないなら、おぼえすぎです。例が少ない枝を伸ばさず、多い方の答えで止めると、よくなることがあります。</p>
+<h2 id="s7">練習</h2>
+<p>決定木を「もし〜かつ〜ならば〜」の規則に直す <code>kisoku(T, Joken, C)</code> を書いてください。</p>
+<details><summary>答えを見る</summary><p>葉に着くまでに通った質問が、そのまま条件になります。</p>
+<pre tabindex="0"><code>kisoku(ha(C), [], C).
+kisoku(kiku(Z, Eda), [Z = V|J], C) :- member(V-T, Eda), kisoku(T, J, C).</code></pre>
+<pre class="gamen" tabindex="0"><b>?- manabu(_T), findall(J, kisoku(_T, J, iku), L).</b>
+L = [[yasumi=hai,tenki=hare],[yasumi=hai,tenki=kumori,kaze=yowai]].</pre></details><div class="next"><a href="ouyou-6.html">← 6 計画を立てる</a><a href="ouyou-8.html">8 日本語の質問に答える →</a></div></article></div></main>
+<footer><div class="wrap"><p>true-prolog 0.1　MIT ライセンス　<a href="https://github.com/kaorumaemura/true-prolog">ソースコード</a></p><p>作った人: kaorumaemura。プログラムとマニュアルは、AI の Claude Code といっしょに作りました。</p></div></footer>
+<script src="app.js"></script></body></html>

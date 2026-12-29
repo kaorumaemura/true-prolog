@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>3 相手のいるゲーム — Prolog 応用</title><meta name="description" content="ゲーム、診断、計画、学習。人工知能の基本を、はじめから作ります。"><meta name="color-scheme" content="light dark">
+<link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="stylesheet" href="style.css"></head>
+<body><a class="skip" href="#main">本文へ</a>
+<header class="top"><div class="wrap"><a class="name" href="index.html">true-prolog</a><a href="nyumon.html">入門</a><a href="shokyu.html">初級</a><a href="chukyu.html">中級</a><a href="jokyu.html">上級</a><a href="ouyou.html" aria-current=page>応用</a><a href="manual.html">マニュアル</a><a href="bench.html">速さ</a><a href="https://github.com/kaorumaemura/true-prolog">GitHub</a></div></header>
+<main id="main"><div class="wrap man"><nav aria-label="応用の課"><ol><li><a href="ouyou.html">応用のもくじ</a></li><li><a href="ouyou-1.html">1 さがし方の部品を作る</a></li><li><a href="ouyou-2.html">2 よさそうな道から調べる</a></li><li><a href="ouyou-3.html" aria-current=page>3 相手のいるゲーム</a></li><li><a href="ouyou-4.html">4 専門家の知識</a></li><li><a href="ouyou-5.html">5 たぶん、を計算する</a></li><li><a href="ouyou-6.html">6 計画を立てる</a></li><li><a href="ouyou-7.html">7 例から学ぶ</a></li><li><a href="ouyou-8.html">8 日本語の質問に答える</a></li><li><a href="ouyou-9.html">9 回路をしらべる</a></li><li><a href="ouyou-10.html">10 時間割を作る</a></li></ol></nav><article><h1 id="s1">3 相手のいるゲーム</h1>
+<p>1 人のパズルでは、道を選ぶのは自分だけでした。ゲームでは、相手がいちばんいやな手を返してきます。</p>
+<h2 id="s2">考え方</h2>
+<ul>
+<li>自分の番では、自分にいちばんよい手を選ぶ</li>
+<li>相手の番では、相手にいちばんよい手（自分にいちばん悪い手）が選ばれる</li>
+</ul>
+<p>「相手のよさ」は「自分のよさ」の符号を逆にしたものです。だから、どちらの番も「<strong>相手に回したときの点を逆にして、いちばん大きいもの</strong>」と、1 つの規則で書けます。</p>
+<h2 id="s3">三目並べ</h2>
+<p>盤を 9 個のリストで表します。<code>x</code>・<code>o</code>・空（<code>e</code>）です。場所は左上から 1〜9 です。</p>
+<pre tabindex="0"><code>narabi([1,2,3]). narabi([4,5,6]). narabi([7,8,9]).
+narabi([1,4,7]). narabi([2,5,8]). narabi([3,6,9]).
+narabi([1,5,9]). narabi([3,5,7]).
+
+aite(x, o).
+aite(o, x).
+
+kachi(B, P) :-
+    narabi([I, J, K]),
+    nth1(I, B, P), nth1(J, B, P), nth1(K, B, P), !.
+
+sasu([e|T], P, 1, [P|T]).
+sasu([H|T], P, N, [H|T2]) :- sasu(T, P, M, T2), N is M + 1.</code></pre>
+<p><code>sasu(B, P, N, B2)</code> は、「P が N 番に置くと、盤が B2 になる」です。空いているところを順に全部出します。</p>
+<h2 id="s4">点を付ける</h2>
+<p>P の番のとき、P から見た点です。勝ちが 1、引き分けが 0、負けが -1 です。</p>
+<pre tabindex="0"><code>:- table ten/3.
+ten(B, P, V) :-
+    aite(P, Q),
+    (   kachi(B, Q) -&gt; V = -1
+    ;   \+ memberchk(e, B) -&gt; V = 0
+    ;   findall(V1, ( sasu(B, P, _, B2), ten(B2, Q, V0), V1 is -V0 ), L),
+        max_list(L, V)
+    ).
+
+te(B, P, N, V) :-
+    aite(P, Q),
+    findall(V1-M, ( sasu(B, P, M, B2), ten(B2, Q, V0), V1 is -V0 ), L),
+    max_member(V-N, L).</code></pre>
+<p>このやり方を<strong>ミニマックス</strong>といいます。同じ盤には、ちがう手順で何度もたどり着くので、<code>:- table</code> でおぼえて使いまわします。</p>
+<pre class="gamen" tabindex="0"><b>?- ten([e,e,e,e,e,e,e,e,e], x, V).</b>
+V = 0.
+<b>?- te([x,e,e,</b>
+       e,o,e,
+       e,e,x], o, N, V).
+N = 8,
+V = 0.
+<b>?- te([x,x,e,</b>
+       o,o,e,
+       e,e,e], x, N, V).
+N = 3,
+V = 1.</pre>
+<ul>
+<li>1 つ目: 両方がまちがえなければ、三目並べは引き分けです</li>
+<li>3 つ目: x は 3 番に置けば勝ちです</li>
+</ul>
+<h2 id="s5">調べる手をへらす</h2>
+<p>三目並べは小さいので全部調べられますが、ふつうのゲームでは無理です。むだな枝を切ります。</p>
+<p>ある手を調べているとちゅうで、「この手を選ぶと、相手はもっとよい返し方を持っている」と分かったら、残りの返し方は見なくてもかまいません。どうせその手は選ばないからです。これを<strong>アルファベータ法</strong>といいます。</p>
+<pre tabindex="0"><code>%  ab(盤, 番, 自分がもう持っている点 A, 相手がゆるす上限 Be, 点)
+ab(B, P, A, Be, V) :-
+    kazoeru,
+    aite(P, Q),
+    (   kachi(B, Q) -&gt; V = -1
+    ;   \+ memberchk(e, B) -&gt; V = 0
+    ;   findall(B2, sasu(B, P, _, B2), L),
+        ab1(L, Q, A, Be, V)
+    ).
+
+ab1([], _, A, _, A).
+ab1([B|T], Q, A, Be, V) :-
+    A1 is -Be, B1 is -A,
+    ab(B, Q, A1, B1, V0),
+    V1 is -V0,
+    (   V1 &gt;= Be -&gt; V = V1
+    ;   A2 is max(A, V1), ab1(T, Q, A2, Be, V)
+    ).
+
+kazoeru :- nb_getval(mita, N), M is N + 1, nb_setval(mita, M).
+
+kuraberu(B, P, V, N) :-
+    nb_setval(mita, 0), ab(B, P, -2, 2, V), nb_getval(mita, N).</code></pre>
+<p><code>ab1</code> の Q は、つぎに打つ相手です。<code>V1 &gt;= Be</code> のところが、枝を切る場所です。残りの <code>T</code> を見ずに終わります。</p>
+<pre class="gamen" tabindex="0"><b>?- kuraberu([e,e,e,e,e,e,e,e,e], x, V, N).</b>
+V = 0,
+N = 18297.</pre>
+<p>何も切らないと、54 万 9946 の盤を調べることになります。答えは同じ 0 のまま、調べる数だけがへりました。</p>
+<p>よさそうな手から順に調べると、もっと切れます。三目並べなら、まん中、すみ、辺の順です。</p>
+<h2 id="s6">深さを決める</h2>
+<p>将棋やオセロでは、終わりまで読めません。決めた深さで止めて、そこの盤に<strong>見た目の点</strong>を付けます。変えるところは 2 つだけです。</p>
+<ul>
+<li><code>ab</code> に「残りの深さ」の引数を足し、呼ぶたびに 1 へらす</li>
+<li>0 になったら、勝ち負けのかわりに見た目の点を返す</li>
+</ul>
+<p>見た目の点の付け方で、強さが決まります。三目並べなら、「まだ並べられる列の数の差」などです。</p>
+<h2 id="s7">練習</h2>
+<p>ゲームを変えます。石が N 個あり、交代で 1〜3 個取り、<strong>最後の 1 個を取った方が勝ち</strong>です。自分の番で勝てるなら <code>katsu(N, K)</code>（K 個取ればよい）が成り立つように書いてください。</p>
+<details><summary>答えを見る</summary><p>「相手が勝てないところへ回せる手があれば、勝てる」と書きます。</p>
+<pre tabindex="0"><code>:- table katsu/2.
+katsu(N, K) :- between(1, 3, K), K =&lt; N, M is N - K, \+ kateru(M).
+
+:- table kateru/1.
+kateru(N) :- katsu(N, _), !.</code></pre>
+<pre class="gamen" tabindex="0"><b>?- katsu(10, K).</b>
+K = 2.
+<b>?- findall(N, (between(1, 20, N), \+ kateru(N)), L).</b>
+L = [4,8,12,16,20].</pre>
+<p>4 の倍数で回ってきたら、負けです。いつも 4 の倍数にして返せば勝てます。プログラムを見て、人間が必勝法を見つけた形です。</p></details><div class="next"><a href="ouyou-2.html">← 2 よさそうな道から調べる</a><a href="ouyou-4.html">4 専門家の知識 →</a></div></article></div></main>
+<footer><div class="wrap"><p>true-prolog 0.1　MIT ライセンス　<a href="https://github.com/kaorumaemura/true-prolog">ソースコード</a></p><p>作った人: kaorumaemura。プログラムとマニュアルは、AI の Claude Code といっしょに作りました。</p></div></footer>
+<script src="app.js"></script></body></html>

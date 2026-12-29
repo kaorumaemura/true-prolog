@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>6 大きいプログラム — Prolog 上級</title><meta name="description" content="Prolog で Prolog を動かし、制約を使い、小さい言語を作ります。"><meta name="color-scheme" content="light dark">
+<link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="stylesheet" href="style.css"></head>
+<body><a class="skip" href="#main">本文へ</a>
+<header class="top"><div class="wrap"><a class="name" href="index.html">true-prolog</a><a href="nyumon.html">入門</a><a href="shokyu.html">初級</a><a href="chukyu.html">中級</a><a href="jokyu.html" aria-current=page>上級</a><a href="ouyou.html">応用</a><a href="manual.html">マニュアル</a><a href="bench.html">速さ</a><a href="https://github.com/kaorumaemura/true-prolog">GitHub</a></div></header>
+<main id="main"><div class="wrap man"><nav aria-label="上級の課"><ol><li><a href="jokyu.html">上級のもくじ</a></li><li><a href="jokyu-1.html">1 プログラムをあつかう</a></li><li><a href="jokyu-2.html">2 制約で解く</a></li><li><a href="jokyu-3.html">3 穴のあいたデータ</a></li><li><a href="jokyu-4.html">4 小さい言語を作る</a></li><li><a href="jokyu-5.html">5 意味と動き</a></li><li><a href="jokyu-6.html" aria-current=page>6 大きいプログラム</a></li></ol></nav><article><h1 id="s1">6 大きいプログラム</h1>
+<p>100 行までは、思いつくまま書けます。1000 行になると、分け方と守り方が要ります。</p>
+<h2 id="s2">ファイルに分ける</h2>
+<p><strong>モジュール</strong>は、外に見せる述語を決めたファイルです。たとえば <code>zaiko.pl</code> を、こう始めます。</p>
+<pre tabindex="0"><code>:- module(zaiko, [ireru/2, dasu/2, nokori/2]).
+
+:- dynamic tana/2.
+
+ireru(H, N) :- nokori(H, K), K1 is K + N, kaeru(H, K1).
+dasu(H, N) :- nokori(H, K), K &gt;= N, K1 is K - N, kaeru(H, K1).
+
+nokori(H, K) :- ( tana(H, K0) -&gt; K = K0 ; K = 0 ).
+
+kaeru(H, K) :- retractall(tana(H, _)), assertz(tana(H, K)).</code></pre>
+<p>使う方は、読みこんで呼ぶだけです。</p>
+<pre tabindex="0"><code>:- use_module(zaiko).
+
+asa :- ireru(ringo, 10), dasu(ringo, 3).</code></pre>
+<p><code>tana</code> と <code>kaeru</code> は、外からは見えません。同じ名前を別のファイルで使っても、まざりません。</p>
+<p>分けるときの目安です。</p>
+<ul>
+<li><strong>変わる理由が同じもの</strong>を、1 つのファイルに入れます</li>
+<li>外に見せる述語は、少ないほどよいです</li>
+<li><code>assertz</code> で変えるデータは、1 つのモジュールだけがさわります</li>
+</ul>
+<h2 id="s3">入り口で調べる</h2>
+<p>まちがった値は、中まで入ってから止まると、原因が分かりにくくなります。入り口で止めます。</p>
+<pre tabindex="0"><code>:- dynamic zandaka/1.
+zandaka(1000).
+
+hiku(N) :-
+    must_be(positive_integer, N),
+    zandaka(Z),
+    (   Z &gt;= N -&gt; true
+    ;   throw(error(tarinai(Z, N), hiku/1))
+    ),
+    Z1 is Z - N,
+    retractall(zandaka(_)),
+    assertz(zandaka(Z1)).</code></pre>
+<pre class="gamen" tabindex="0"><b>?- hiku(300), zandaka(Z).</b>
+Z = 700.
+<b>?- catch(hiku(abc), error(E, _), true).</b>
+E = type_error(positive_integer,abc).
+<b>?- catch(hiku(-5), error(E, _), true).</b>
+E = type_error(positive_integer,-5).
+<b>?- catch(hiku(9999), error(E, _), true).</b>
+E = tarinai(700,9999).</pre>
+<p>調べるのを全部すませてから、最後にデータを変えています。途中で止まっても、中途半端な状態が残りません。</p>
+<h2 id="s4">失敗とエラーを使い分ける</h2>
+<div class="scroll"><table><thead><tr><th scope="col">起きたこと</th><th scope="col">使うもの</th><th scope="col">例</th></tr></thead><tbody><tr><td>答えが「ない」</td><td>失敗（<code>false</code>）</td><td>その品物は表にない</td></tr>
+<tr><td>使い方がまちがっている</td><td><code>throw</code></td><td>金額に文字が来た</td></tr>
+<tr><td>続けられない</td><td><code>throw</code></td><td>ファイルが開けない</td></tr></tbody></table></div>
+<p>「ない」をエラーにすると、ほかの答えをさがせなくなります。まちがいを失敗にすると、だれも気づきません。</p>
+<p><code>catch</code> は、<strong>どうすればよいか分かる場所</strong>でだけ使います。</p>
+<pre tabindex="0"><code>tameshi(G) :-
+    catch(( G -&gt; true ; writeln('できませんでした') ),
+          error(E, _),
+          ( print(E), nl )).</code></pre>
+<pre class="gamen" tabindex="0"><b>?- tameshi(hiku(9999)).</b>
+tarinai(1000,9999)
+true.
+<b>?- tameshi(member(x, [a, b])).</b>
+できませんでした
+true.</pre>
+<h2 id="s5">後もどりする「状態」</h2>
+<p>データをたくさん変えるプログラムでは、<code>assertz</code> のかわりに、状態を引数でわたす方が安全です。途中で失敗すれば、自動で元にもどります。</p>
+<pre tabindex="0"><code>okuru(Kara, Made, N, T0, T) :-
+    get_assoc(Kara, T0, A), A &gt;= N,
+    get_assoc(Made, T0, B),
+    A1 is A - N, B1 is B + N,
+    put_assoc(Kara, T0, A1, T1),
+    put_assoc(Made, T1, B1, T).</code></pre>
+<pre class="gamen" tabindex="0"><b>?- list_to_assoc([ken-500, mei-100], _T0), okuru(ken, mei, 200, _T0, _T1), assoc_to_list(_T1, L).</b>
+L = [ken-300,mei-300].
+<b>?- list_to_assoc([ken-500, mei-100], _T0), okuru(ken, sora, 200, _T0, _T1).</b>
+false.</pre>
+<p>2 つ目は、相手がいないので失敗しました。<code>assertz</code> で書いていたら、ken の 200 円だけがへって、どこかへ消えていたかもしれません。</p>
+<h2 id="s6">起動の形</h2>
+<p>コマンドとして動かすときは、<code>main</code> を作ります。</p>
+<pre tabindex="0"><code>:- initialization(main, main).
+
+main :-
+    current_prolog_flag(argv, Args),
+    (   Args = [F] -&gt; shori(F)
+    ;   format(user_error, "使い方: ./tpl shori.pl ファイル~n", []), halt(2)
+    ).</code></pre>
+<p><code>initialization(main, main)</code> にすると、<code>main</code> が終わったところで止まり、エラーなら終わりのコードが 0 でなくなります。くわしくは<a href="02-program.html">マニュアルの 2 章</a>にあります。</p>
+<h2 id="s7">直す前に、試験を足す</h2>
+<p>不具合を見つけたら、直す前に、その不具合で失敗する試験を書きます。直したあとで試験が通れば、直ったことが分かり、二度と同じまちがいにもどりません。</p>
+<p>試験は 3 種類そろえます。</p>
+<ul>
+<li>ふつうの場合</li>
+<li>はし（空のリスト・0・1 つだけ）</li>
+<li>まちがった使い方（正しいエラーになるか）</li>
+</ul>
+<h2 id="s8">練習</h2>
+<p><code>okuru</code> は、N がマイナスだと、相手からお金を取れてしまいます。直してください。</p>
+<details><summary>答えを見る</summary><pre tabindex="0"><code>okuru2(Kara, Made, N, T0, T) :-
+    must_be(positive_integer, N),
+    okuru(Kara, Made, N, T0, T).</code></pre>
+<pre class="gamen" tabindex="0"><b>?- list_to_assoc([ken-500, mei-100], _T0), catch(okuru2(ken, mei, -50, _T0, _), error(E, _), true).</b>
+E = type_error(positive_integer,-50).</pre></details>
+<h2 id="s9">上級はここまで</h2>
+<p><a href="ouyou.html">応用</a>では、ここまでの道具を全部使って、人工知能の基本の問題を解きます。</p><div class="next"><a href="jokyu-5.html">← 5 意味と動き</a><a href="ouyou.html">応用のもくじ →</a></div></article></div></main>
+<footer><div class="wrap"><p>true-prolog 0.1　MIT ライセンス　<a href="https://github.com/kaorumaemura/true-prolog">ソースコード</a></p><p>作った人: kaorumaemura。プログラムとマニュアルは、AI の Claude Code といっしょに作りました。</p></div></footer>
+<script src="app.js"></script></body></html>

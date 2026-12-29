@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>1 自分を呼ぶ — Prolog 初級</title><meta name="description" content="くり返しとリスト。短いプログラムを自分で書けるようになります。"><meta name="color-scheme" content="light dark">
+<link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="stylesheet" href="style.css"></head>
+<body><a class="skip" href="#main">本文へ</a>
+<header class="top"><div class="wrap"><a class="name" href="index.html">true-prolog</a><a href="nyumon.html">入門</a><a href="shokyu.html" aria-current=page>初級</a><a href="chukyu.html">中級</a><a href="jokyu.html">上級</a><a href="ouyou.html">応用</a><a href="manual.html">マニュアル</a><a href="bench.html">速さ</a><a href="https://github.com/kaorumaemura/true-prolog">GitHub</a></div></header>
+<main id="main"><div class="wrap man"><nav aria-label="初級の課"><ol><li><a href="shokyu.html">初級のもくじ</a></li><li><a href="shokyu-1.html" aria-current=page>1 自分を呼ぶ</a></li><li><a href="shokyu-2.html">2 リスト</a></li><li><a href="shokyu-3.html">3 さがし方とカット</a></li><li><a href="shokyu-4.html">4 まとめてあつかう</a></li><li><a href="shokyu-5.html">5 おぼえる・書き出す</a></li><li><a href="shokyu-6.html">6 まちがいを見つける</a></li><li><a href="shokyu-7.html">7 作品: 家計簿</a></li></ol></nav><article><h1 id="s1">1 自分を呼ぶ</h1>
+<p>Prolog には、くり返しの命令がありません。かわりに、規則の中で自分をもう一度呼びます。これを<strong>再帰</strong>（さいき）といいます。</p>
+<h2 id="s2">何代でもさかのぼる</h2>
+<p>親、祖父母、そのまた親……を、2 行で書けます。</p>
+<pre tabindex="0"><code>oya(ume, ichiro).
+oya(ichiro, taro).
+oya(taro, hana).
+
+senzo(X, Y) :- oya(X, Y).
+senzo(X, Y) :- oya(X, Z), senzo(Z, Y).</code></pre>
+<ul>
+<li>1 行目:「親は先祖」。ここで<strong>終わり</strong>ます</li>
+<li>2 行目:「子どもの Z が Y の先祖なら、X も Y の先祖」。ここで<strong>くり返し</strong>ます</li>
+</ul>
+<pre class="gamen" tabindex="0"><b>?- senzo(ume, X).</b>
+X = ichiro ;
+X = taro ;
+X = hana ;
+false.
+<b>?- senzo(X, taro).</b>
+X = ichiro ;
+X = ume ;
+false.</pre>
+<p>最後の <code>false</code> は、「もうほかにはない」という意味です。</p>
+<h2 id="s3">書くときの形</h2>
+<p>再帰は、いつも 2 つに分けて考えます。</p>
+<div class="scroll"><table><thead><tr><th scope="col"></th><th scope="col">考えること</th><th scope="col">上の例</th></tr></thead><tbody><tr><td>終わり</td><td>いちばん小さい問題の答えは何か</td><td>親なら先祖</td></tr>
+<tr><td>くり返し</td><td>1 つ小さい問題が解けたら、どう使うか</td><td>1 代下から先をまかせる</td></tr></tbody></table></div>
+<h2 id="s4">数でくり返す</h2>
+<p>1 から N までの合計です。「N までの合計は、N-1 までの合計に N をたしたもの」と考えます。</p>
+<pre tabindex="0"><code>goukei(0, 0).
+goukei(N, S) :- N &gt; 0, M is N - 1, goukei(M, T), S is T + N.</code></pre>
+<pre class="gamen" tabindex="0"><b>?- goukei(10, S).</b>
+S = 55</pre>
+<p><code>N &gt; 0</code> が大切です。これがないと、別の答えをさがすときに 0 より下へ、いつまでも進みます。</p>
+<h2 id="s5">止まらなくなったら</h2>
+<p><code>Ctrl-C</code> で止められます。止まらない原因は、たいていつぎの 2 つです。</p>
+<ul>
+<li>終わりの行がない、または終わりの行に着かない</li>
+<li>自分を呼ぶ前に、何も小さくなっていない</li>
+</ul>
+<pre tabindex="0"><code>senzo(X, Y) :- senzo(X, Z), oya(Z, Y).    % 最初に自分を呼ぶ。止まらない</code></pre>
+<p>自分を呼ぶのは、<code>oya</code> で 1 歩進んだ<strong>あと</strong>にします。</p>
+<h2 id="s6">練習</h2>
+<p><code>kaijo(N, F)</code>（1 から N までを全部かけた数が F）を書いて、30 で試してください。0 のときは 1 とします。</p>
+<details><summary>答えを見る</summary><pre tabindex="0"><code>kaijo(0, 1).
+kaijo(N, F) :- N &gt; 0, M is N - 1, kaijo(M, G), F is G * N.</code></pre>
+<pre class="gamen" tabindex="0"><b>?- kaijo(30, F).</b>
+F = 265252859812191058636308480000000</pre></details><div class="next"><a href="shokyu.html">← 初級のもくじ</a><a href="shokyu-2.html">2 リスト →</a></div></article></div></main>
+<footer><div class="wrap"><p>true-prolog 0.1　MIT ライセンス　<a href="https://github.com/kaorumaemura/true-prolog">ソースコード</a></p><p>作った人: kaorumaemura。プログラムとマニュアルは、AI の Claude Code といっしょに作りました。</p></div></footer>
+<script src="app.js"></script></body></html>

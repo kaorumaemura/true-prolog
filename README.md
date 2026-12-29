@@ -6,7 +6,7 @@ ISO/IEC 13211-1 をめざす、C で書いた Prolog 処理系。
     make
     ./tpl
 
-- 使い方は [説明書](doc/README.md)
+- 使い方は [マニュアル](doc/README.md)
 - 速さの記録は [bench/README.md](bench/README.md)
 - 正しく動くかの試験は `make test`
 

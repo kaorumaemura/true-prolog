@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>4 まとめてあつかう — Prolog 初級</title><meta name="description" content="くり返しとリスト。短いプログラムを自分で書けるようになります。"><meta name="color-scheme" content="light dark">
+<link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="stylesheet" href="style.css"></head>
+<body><a class="skip" href="#main">本文へ</a>
+<header class="top"><div class="wrap"><a class="name" href="index.html">true-prolog</a><a href="nyumon.html">入門</a><a href="shokyu.html" aria-current=page>初級</a><a href="chukyu.html">中級</a><a href="jokyu.html">上級</a><a href="ouyou.html">応用</a><a href="manual.html">マニュアル</a><a href="bench.html">速さ</a><a href="https://github.com/kaorumaemura/true-prolog">GitHub</a></div></header>
+<main id="main"><div class="wrap man"><nav aria-label="初級の課"><ol><li><a href="shokyu.html">初級のもくじ</a></li><li><a href="shokyu-1.html">1 自分を呼ぶ</a></li><li><a href="shokyu-2.html">2 リスト</a></li><li><a href="shokyu-3.html">3 さがし方とカット</a></li><li><a href="shokyu-4.html" aria-current=page>4 まとめてあつかう</a></li><li><a href="shokyu-5.html">5 おぼえる・書き出す</a></li><li><a href="shokyu-6.html">6 まちがいを見つける</a></li><li><a href="shokyu-7.html">7 作品: 家計簿</a></li></ol></nav><article><h1 id="s1">4 まとめてあつかう</h1>
+<p><code>;</code> で 1 つずつ見ていた答えを、プログラムの中でまとめて使います。</p>
+<pre tabindex="0"><code>uriage(getsu, ramen, 12).
+uriage(getsu, soba, 5).
+uriage(ka, ramen, 9).
+uriage(ka, curry, 7).
+uriage(sui, soba, 8).</code></pre>
+<h2 id="s2">集める</h2>
+<pre class="gamen" tabindex="0"><b>?- findall(N, uriage(_, ramen, N), L).</b>
+L = [12,9].
+<b>?- findall(H-N, uriage(getsu, H, N), L).</b>
+L = [ramen-12,soba-5].
+<b>?- setof(H, Y^N^uriage(Y, H, N), L).</b>
+L = [curry,ramen,soba].</pre>
+<div class="scroll"><table><thead><tr><th scope="col">述語</th><th scope="col">動き</th></tr></thead><tbody><tr><td><code>findall/3</code></td><td>出た順に全部。なければ <code>[]</code></td></tr>
+<tr><td><code>bagof/3</code></td><td>出た順に全部。なければ失敗。決まっていない変数ごとに分ける</td></tr>
+<tr><td><code>setof/3</code></td><td><code>bagof</code> の答えを並べて、同じものを 1 つにする</td></tr></tbody></table></div>
+<p><code>Y^N^</code> は「Y と N は何でもよい」という印です。書かないと、Y と N の組ごとに分かれます。分けたいときは、わざと書きません。</p>
+<pre class="gamen" tabindex="0"><b>?- bagof(H-N, uriage(Y, H, N), L).</b>
+Y = getsu,
+L = [ramen-12,soba-5] ;
+Y = ka,
+L = [ramen-9,curry-7] ;
+Y = sui,
+L = [soba-8].</pre>
+<h2 id="s3">数える・合計する</h2>
+<pre class="gamen" tabindex="0"><b>?- aggregate_all(count, uriage(_, _, _), K).</b>
+K = 5.
+<b>?- aggregate_all(sum(N), uriage(_, ramen, N), S).</b>
+S = 21.
+<b>?- aggregate_all(max(N, H), uriage(_, H, N), M).</b>
+M = max(12,ramen).</pre>
+<p><code>max(N, H)</code> は、いちばん大きい N と、そのときの H を返します。</p>
+<h2 id="s4">リスト全部に同じことをする</h2>
+<p>再帰を書かなくても、<code>maplist</code> でたいてい間に合います。</p>
+<pre tabindex="0"><code>zeikomi(X, Y) :- Y is X * 110 // 100.</code></pre>
+<pre class="gamen" tabindex="0"><b>?- maplist(zeikomi, [900, 700, 850], L).</b>
+L = [990,770,935].
+<b>?- maplist([X, Y]&gt;&gt;(Y = X-1), [a, b], L).</b>
+L = [a-1,b-1].
+<b>?- include([X]&gt;&gt;(X &gt; 800), [900, 700, 850], L).</b>
+L = [900,850]
+<b>?- foldl([X, A, B]&gt;&gt;(B is A + X), [900, 700, 850], 0, S).</b>
+S = 2450.</pre>
+<p><code>[X, Y]&gt;&gt;ゴール</code> は、その場で作る名前のない述語です。</p>
+<h2 id="s5">並べる</h2>
+<p><code>名前-値</code> の組にしておくと、<code>keysort</code> や <code>sort/4</code> で並べられます。<code>@&gt;=</code> は大きい順で、同じものも残します。</p>
+<pre class="gamen" tabindex="0"><b>?- findall(N-H, uriage(_, H, N), L0), sort(1, @&gt;=, L0, L).</b>
+L0 = [12-ramen,5-soba,9-ramen,7-curry,8-soba],
+L = [12-ramen,9-ramen,8-soba,7-curry,5-soba].</pre>
+<h2 id="s6">練習</h2>
+<p>品物ごとの合計を、多い順に <code>合計-品物</code> のリストにしてください。</p>
+<details><summary>答えを見る</summary><p>品物を 1 つずつ決めて（<code>setof</code>）、それぞれの合計を出します。</p>
+<pre tabindex="0"><code>ranking(L) :-
+    setof(H, Y^N^uriage(Y, H, N), Hs),
+    findall(S-H, (member(H, Hs), aggregate_all(sum(N), uriage(_, H, N), S)), L0),
+    sort(1, @&gt;=, L0, L).</code></pre>
+<pre class="gamen" tabindex="0"><b>?- ranking(L).</b>
+L = [21-ramen,13-soba,7-curry].</pre></details><div class="next"><a href="shokyu-3.html">← 3 さがし方とカット</a><a href="shokyu-5.html">5 おぼえる・書き出す →</a></div></article></div></main>
+<footer><div class="wrap"><p>true-prolog 0.1　MIT ライセンス　<a href="https://github.com/kaorumaemura/true-prolog">ソースコード</a></p><p>作った人: kaorumaemura。プログラムとマニュアルは、AI の Claude Code といっしょに作りました。</p></div></footer>
+<script src="app.js"></script></body></html>
