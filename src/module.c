@@ -34,6 +34,25 @@ Pred *mpred(Word mod, Word f)
 static const char *spec_of(Pred *p) { while (p->kind == P_ALIAS) p = (Pred *)p->code; return p->meta ? p->meta : p->kind == P_UNDEF && p->base ? spec_of(p->base) : NULL; }
 Word qualify(Word m, Word t) { DEREF(t); return TAG(t) == STR && *PTR(t) == F_colon && is_atom(deref(PTR(t)[1])) ? t : mkstr(F_colon, m ? m : ATOM(user), t); }
 void wrap_args(const char *spec, Word mod, Word *a) { for (int i = 0; spec[i]; i++) if (isdigit((unsigned char)spec[i]) || strchr(":^/", spec[i])) a[i] = qualify(mod, a[i]); }
+/* clause which calls trace: goals after it are given to the tracer when it is on.
+   a, trace, b, !, c -> a, trace, ('$trace_on' -> '$trace_rest'(b) ; b), !, ('$trace_on' -> '$trace_rest'(c) ; c) */
+static bool ctl(Word g) { return TAG(g) == STR && is_ctl(*PTR(g)) && *PTR(g) != F_not; }
+static bool has(Word g, Word x) { DEREF(g); check_c(); return g == x || (ctl(g) && (has(PTR(g)[1], x) || has(PTR(g)[2], x))); }
+static Word seg(Word g, Word mod)
+{
+    static Word on, rest; if (!on) { on = atom_s("$trace_on"); rest = functor(atom_s("$trace_rest"), 1); }
+    DEREF(g); check_c();
+    if (!has(g, ATOM(cut))) return mkstr(F_semi, mkstr(F_arrow, on, mkstr(rest, qualify(mod, g))), trace_body(g, mod));
+    if (!ctl(g) || *PTR(g) != F_comma) return trace_body(g, mod);
+    Word a = seg(PTR(g)[1], mod); return mkstr(F_comma, a, seg(PTR(g)[2], mod));
+}
+Word trace_body(Word b, Word mod)
+{
+    static Word tr; if (!tr) tr = atom_s("trace");
+    DEREF(b); check_c(); if (!ctl(b) || !has(b, tr)) return b;
+    Word f = *PTR(b), x = trace_body(PTR(b)[1], mod), y = PTR(b)[2];
+    return mkstr(f, x, f != F_semi && has(PTR(b)[1], tr) ? seg(y, mod) : trace_body(y, mod));
+}
 /* body of clause of module mod: rename goals, qualify arguments */
 Word expand_body(Word b, Word mod)
 {

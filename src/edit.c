@@ -158,13 +158,33 @@ static bool edit(void)
     if (ok) { if (cur < ln.n) redraw(ln.n); put("\n", 1); term_col = nprm = 0; }
     cooked(); free(draft); return ok;
 }
+static bool usable(void)
+{
+    static int can = -1; if (can < 0) { char *t = getenv("TERM"); can = isatty(0) && isatty(1) && t && *t && strcmp(t, "dumb"); }
+    return can && !tcgetattr(0, &t_old);
+}
+/* one key for the tracer, without Enter. the rest of a line that the program is reading is left as it is. -1 end of file, -2 read a line instead */
+int edit_key(void)
+{
+    if (!usable()) return -2;
+    fflush(stdout); fflush(stderr); raw(); int c;
+    for (;;) {
+	c = key();
+	if (c == 26) { put("\n", 1); cooked(); kill(0, SIGTSTP); raw(); put(prm, nprm); }
+	else if (c == '\r') c = '\n';
+	if (c == K_EOF || c == 4) { c = -1; break; }
+	if (c == 3 || c == '\n' || c >= 32) break;
+    }
+    if (c == 3) put("^C", 2); else if (c > 32 && c != 127) { Buf b = { 0 }; bputc(&b, c); put(b.s, b.n); free(b.s); }
+    put("\n", 1); cooked(); term_col = nprm = 0; streams[1].col = streams[2].col = 0;
+    if (c == 3) throw_term(atom_s("$interrupt"));
+    return c;
+}
 /* next character of user_input. -1 end of file, -2 not a terminal which can be edited */
 int edit_getc(void)
 {
-    static int can = -1;
     if (!have) {
-	if (can < 0) { char *t = getenv("TERM"); can = isatty(0) && isatty(1) && t && *t && strcmp(t, "dumb"); }
-	if (!can || tcgetattr(0, &t_old)) return -2;
+	if (!usable()) return -2;
 	if (!edit()) return -1;
 	if (keep) add_line();
 	have = 1; rd = 0;

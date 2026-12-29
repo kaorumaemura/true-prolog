@@ -60,6 +60,9 @@ B(b_readn)	/* '$read_n'(S, N, String): N < 0: all */
 { Stream *s = ins(A[0]); static Buf b; b.n = 0; bput(&b, "", 0); int c; for (Int n = num(A[1]); n && (c = sgetc(s)) >= 0; n--) bputc(&b, c); return RET(2, mkstg(b.s, b.n)); }
 B(b_openstr) { char *t = str(A[0]); int i = new_stream(); Stream *s = &streams[i]; s->mlen = strlen(t); s->mem = memcpy(malloc(s->mlen + 1), t, s->mlen + 1); s->mode = atom_s("read"); return RET(1, mkstream(i)); }
 B(b_setalias) { Word a = ARG(1); Stream *s = NULL; Word w = ARG(0); if (is_atom(w)) { for (int i = 255; i >= 0; i--) if (streams[i].used && streams[i].alias == w) { s = &streams[i]; break; } } else if (TAG(w) == STR) { Int i = num(PTR(w)[1]); if (i >= 0 && i < 256 && streams[i].used) s = &streams[i]; } if (!s) exist_err("stream", w); if (is_atom(a)) s->alias = a; return true; }
+B(b_key) { Stream *s = streams; int c = s->tty ? edit_key() : -2; return c != -2 && RET(0, MKINT(c)); }	/* fails: read a line */
+B(b_trap) { set_trap(num(A[0])); return true; }
+B(b_trace_on) { return M.trap; }
 B(b_hist) { edit_hist(num(A[0])); return true; }
 /* ---- terms ---- */
 B(b_same) { Word a = ARG(0), b = ARG(1); return a == b || (TAG(a) == BOX && TAG(b) == BOX && !compare(a, b)); }
@@ -93,7 +96,7 @@ void init_sys(void)
     static const struct { const char *n; int a; CFun f; } d[] = {
 	{"exists_directory",1,b_isdir},{"$is_file",1,b_isreg},{"delete_file",1,b_unlink},{"make_directory",1,b_mkdir},{"delete_directory",1,b_rmdir},{"rename_file",2,b_rename},{"size_file",2,b_size},{"time_file",2,b_mtime},
 	{"directory_files",2,b_files},{"$cwd",1,b_cwd},{"chdir",1,b_chdir},{"$access",2,b_access},{"$pid",1,b_pid},{"sleep",1,b_sleep},{"shell",2,b_shell},{"setenv",2,b_setenv},{"unsetenv",1,b_unsetenv},
-	{"$seed",1,b_seed},{"term_hash",2,b_hash},{"$hist",1,b_hist},{"$read_line",3,b_line},{"$read_n",3,b_readn},{"open_string",2,b_openstr},{"$set_alias",2,b_setalias},
+	{"$seed",1,b_seed},{"term_hash",2,b_hash},{"$hist",1,b_hist},{"$key",1,b_key},{"$trap",1,b_trap},{"$trace_on",0,b_trace_on},{"$read_line",3,b_line},{"$read_n",3,b_readn},{"open_string",2,b_openstr},{"$set_alias",2,b_setalias},
 	{"same_term",2,b_same},{"duplicate_term",2,b_dup},{"term_singletons",2,b_single},{"$unknown",2,b_unknown},{"$strftime",10,b_strftime},{"$timegm",6,b_timegm},{"$gmtime",11,b_gmtime} };
     for (size_t i = 0; i < sizeof d / sizeof *d; i++) defdet(d[i].n, d[i].a, d[i].f);
 }

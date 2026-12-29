@@ -8,7 +8,7 @@ int fl_unknown = 0, fl_occurs = 0;
 static Word halt_code0[2], fail_code0[2];
 #define halt_code (halt_code0 + 1)
 #define fail_code (fail_code0 + 1)
-static Pred *p_wake, *p_wakeup, *p_and, *p_or, *p_ite, *p_soft, *p_not, *p_then, *p_softthen, *p_arg;
+static Pred *p_wake, *p_wakeup, *p_and, *p_or, *p_ite, *p_soft, *p_not, *p_then, *p_softthen, *p_arg, *p_trace;
 #define CSIZE(n) (sizeof(Choice) + (n) * 8)
 
 static void *reserve(size_t n)
@@ -44,7 +44,7 @@ void init_engine(void)
     for (int i = 1; i <= 64; i++) { p = get_pred(functor(ATOM(call), i)); p->kind = P_CALLN; p->builtin = p->defined = true; }
     p = get_pred(functor(atom_s("$body"), 2)); p->kind = P_BODY; p->builtin = p->defined = true;
     p_and = get_pred(functor(atom_s("$and"), 3)); p_or = get_pred(functor(atom_s("$or"), 3)); p_ite = get_pred(functor(atom_s("$ite"), 4));
-    p_wake = get_pred(functor(atom_s("$wake"), 2)); p_wakeup = get_pred(functor(atom_s("$wakeup"), 1));
+    p_trace = get_pred(functor(atom_s("$trace_rest"), 1)); p_wake = get_pred(functor(atom_s("$wake"), 2)); p_wakeup = get_pred(functor(atom_s("$wakeup"), 1));
     p = get_pred(functor(atom_s("$goal"), 1)); p->kind = P_GOAL; p->builtin = p->defined = true;
     p_soft = get_pred(functor(atom_s("$soft"), 4)); p_not = get_pred(functor(atom_s("$not"), 1)); p_then = get_pred(functor(atom_s("$then"), 3));
     p_arg = get_pred(functor(atom_s("arg"), 3)); p_softthen = get_pred(functor(atom_s("$softthen"), 3));
@@ -122,6 +122,27 @@ static __attribute__((noinline)) Word *argsave(Word w, Word *P, Word *E, Word *C
     M.E = t; if (t > M.smax) M.hlim = M.heap;
     X[0] = a; X[1] = b; X[2] = u; return P;
 }
+/* lib/trace.pl: is p a predicate of the program. the tracer never traces itself, even if the library is at a strange place */
+static bool of_lib(Pred *p) { static Word t; if (!t) t = atom_s("trace"); return p->mod && (p->mod == t || is_sysmod(p->mod)); }
+static bool of_user(Pred *p) { return !p->builtin && p->file != -1 && !of_lib(p) && (p->dynamic || (p->first && p->first->src)); }
+static struct { Word *p; bool r; } tcache[1024];
+void set_trap(bool on) { M.trap = on; if (on) { memset(tcache, 0, sizeof tcache); if (M.hlim != M.heap) M.hlim = M.heap + 1; } }
+/* the tracer was started while compiled code runs. is this call a goal of the program? P: in the clause which calls */
+static __attribute__((noinline)) bool trapped(Pred *p, Word *P)
+{
+    static Pred *no[3]; if (!no[0]) { no[0] = get_pred(functor(atom_s("trace"), 0)); no[1] = get_pred(functor(atom_s("notrace"), 0)); no[2] = get_pred(functor(atom_s("nodebug"), 0)); }
+    if (*ANAME(FNAME((p->base ? p->base : p)->fun)) == '$' || p == p_undef || of_lib(p)) return false;
+    for (int i = 0; i < 3; i++) if (p == no[i] || p->base == no[i]) return false;
+    if (of_user(p)) return true;
+    int h = (Word)P >> 3 & 1023; if (tcache[h].p == P) return tcache[h].r;
+    bool r = false;
+    for (size_t i = 0; i < nfunctors; i++) {
+	Pred *q = functors[i].pred; if (!q || (q->kind != P_USER && q->kind != P_DYN)) continue;
+	for (Clause *c = q->first; c; c = c->next) if (P >= c->code && P < c->code + c->ncode) {
+	    r = of_user(q) || q == p_and || q == p_or || q == p_ite || q == p_soft || q == p_then || q == p_softthen || q == p_wake; goto end; }
+    }
+end: tcache[h].p = P; return tcache[h].r = r;
+}
 static int run(Pred *start)
 {
     static void *tab[] = {
@@ -144,7 +165,7 @@ static int run(Pred *start)
 	    undo(base->tr); M.B = base; M.H = base->h; M.E = base->e; M.CP = base->cp; M.HB = base->h; M.jb = oldjb; return -1; }
 	pr = get_pred(F_call1); M.cur = NULL;
     }
-    H = M.H; E = M.E; CP = M.CP; goto enter;
+    H = M.H; E = M.E; CP = M.CP; P = NULL; goto enter;
 
 HALT_:
     M.H = H; M.E = E; M.CP = CP; M.jb = oldjb; return 1;
@@ -227,10 +248,16 @@ enter:
 	    if (!k) g = FNAME(f); else { if (f == F_dot) g = MK(H, LST); else { g = MK(H, STR); *H++ = f; } for (int i = 0; i < k; i++) *H++ = X[i]; }
 	    M.H = H; X[0] = wake_list(); X[1] = g; H = M.H; pr = p_wake; goto enter;
 	}
+	if (M.trap && trapped(pr, P)) {
+	    int k = pr->arity; Word f = pr->base ? pr->base->fun : pr->fun, m = pr->mod;
+	    if (!k) g = FNAME(f); else { if (f == F_dot) g = MK(H, LST); else { g = MK(H, STR); *H++ = f; } for (int i = 0; i < k; i++) *H++ = X[i]; }
+	    *H = F_colon; H[1] = m ? m : ATOM(user); H[2] = g; X[0] = MK(H, STR); H += 3; pr = p_trace; goto enter;
+	}
 	if (M.hlim == M.heap + 1) M.hlim = M.hreal;
 	if (H > M.hlim) { gc(pr->arity); H = M.H; }
 	if (H > M.hmax - 65536 || E > M.smax || (char *)M.B > M.cmax || M.TR > M.tmax)
 	res_err(H > M.hmax - 65536 ? "memory" : E > M.smax ? "stack" : M.TR > M.tmax ? "trail" : "choice_stack");
+	if (M.trap) M.hlim = M.heap + 1;
     }
     switch (pr->kind) {
     case P_USER:

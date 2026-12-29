@@ -996,7 +996,7 @@ file_base_name(F,B) :- atom_codes(F,C), ( append(_,[0'/|Y],C), \+ memberchk(0'/,
     append(Pv,Seen,S1), '$ssu_args'(Ps,Vs,S1,T1,T).
 '$ssu_match'(P,V,Seen) :- subsumes_term(P-Seen,V-Seen), P = V.
 '$no_rule'(H) :- throw(error(existence_error(matching_rule,H),_)).
-'$directive'(G,L) :- ( catch(G,E,('$print_error'(E),E=E)) -> true ; format(user_error,'Warning: line ~w: Goal (directive) failed: ~q~n',[L,G]) ), !.
+'$directive'(G,L) :- ( catch(G,E,('$trap'(0),'$print_error'(E),E=E)) -> '$trap'(0) ; '$trap'(0), format(user_error,'Warning: line ~w: Goal (directive) failed: ~q~n',[L,G]) ), !.
 initialization(G) :- nb_getval('$init',L), nb_setval('$init',[G|L]).
 initialization(G,W) :- ( W == main -> nb_setval('$main_goal',[G]) ; W == now -> call(G) ; initialization(G) ).
 load_files(F,_) :- consult(F).
@@ -1107,7 +1107,7 @@ time(G) :- '$stat'(inferences,I0), '$stat'(cputime,T0), ( catch(G,E,true) -> R =
 '$msgf'(permission_error(A,T,C)) :- !, format(user_error,'No permission to ~w ~w `~q''',[A,T,C]).
 '$msgf'(F) :- writeq(user_error,F).
 '$main'(Args) :- nb_setval('$if',[]), nb_setval('$argv',[]), '$undef_on', nb_setval('$init',[]), nb_setval('$path',[]), nb_setval('$main_goal',[]), '$flag'(5,1),
-    '$scan'(Args,none,Acts,Av), nb_setval('$argv',Av), nb_setval('$trace',off), '$acts'(Acts,true,Q), nb_getval('$main_goal',G), ( G = [G1] -> '$run_main'(G1) ; true ),
+    '$scan'(Args,none,Acts,Av), nb_setval('$argv',Av), nb_setval('$trace',off), nb_setval('$trace_in',no), '$acts'(Acts,true,Q), nb_getval('$main_goal',G), ( G = [G1] -> '$run_main'(G1) ; true ),
     ( Q == quiet -> true ; Q == halt -> halt ; format('true-prolog 0.1 (64 bit)~n',[]) ), '$top'.
 % command line: options and files in the order of writing. the rest is for the program (flag argv).
 % after the first file, only *.pl files are loaded. a file that begins with #! takes all the rest
@@ -1130,15 +1130,20 @@ time(G) :- '$stat'(inferences,I0), '$stat'(cputime,T0), ( catch(G,E,true) -> R =
 '$act'(goal(G),_,quiet) :- catch(( '$parse'(G,T0,_), call(T0) ),E,('$print_error'(E),halt(2))) -> true ; format(user_error,'Warning: goal failed: ~w~n',[G]), halt(1).
 '$act'(load(F),Q,Q) :- catch(consult(F),E,'$print_error'(E)).
 '$run_main'(G) :- catch(G,E,('$print_error'(E),halt(2))) -> halt ; format(user_error,'Warning: goal failed: ~q~n',[G]), halt(1).
-'$top' :- repeat, catch('$query',E,('$print_error'(E),fail)), fail.
+'$top' :- repeat, catch('$query',E,('$trap'(0),'$print_error'(E),fail)), fail.
 '$query' :- ( '$tty' -> nb_getval('$trace',T), ( T == off -> true ; T == creep -> write('[trace] ') ; write('[debug] ') ), write('?- '), flush_output ; true ), '$hist'(1), '$read'(user_input,G,N,_,_,_), '$hist'(0), ( G == end_of_file -> ( '$tty' -> nl ; true ), halt ; true ), ( '$tty' -> '$eol' ; true ), '$run'(G,N).
 % drop the rest of the line after the query, so that '$more' waits for a new line
 '$eol' :- '$getc'(user_input,C,1,0), ( C == 10 -> '$getc'(user_input,_,0,0) ; C == 0'% -> '$skip' ; ( C == 32 ; C == 9 ) -> '$getc'(user_input,_,0,0), '$eol' ; true ).
 '$run'(G,N) :- '$choice'(C0), ( '$ask'(G,D), \+ \+ '$answer'(N), ( D == det -> write('.'), nl ; '$more' ) -> true ; write('false.'), nl ), C0 = C0, flush_output.
-'$ask'(G,D) :- '$choice'(B0), ( '$traced'(G) -> trace:top(G) ; call(G) ), '$choice'(B1), ( B0 == B1 -> D = det ; D = nondet ).
-% the tracer is lib/trace.pl. trace as a goal of the query starts it at that place
+'$ask'(G,D) :- '$trap'(0), nb_setval('$trace_in',no), '$choice'(B0), ( '$traced'(G) -> trace:top(G) ; '$untraced'(G) ), '$choice'(B1), ( B0 == B1 -> D = det ; D = nondet ).
+'$ask'(_,_) :- '$trap'(0), fail.
+% the tracer is lib/trace.pl. when a program calls trace, '$trap' gives the next goals of the program to '$trace_rest' (engine.c, trace_body of module.c)
+'$untraced'(G) :- '$choice'(B0), call(G), '$choice'(B1), ( '$trace_on' -> '$trap'(0), ( B0 == B1 -> true ; true ; nb_getval('$trace',T), T \== off, '$trap'(1), fail ) ; true ).
+'$trace_rest'(G) :- trace:rest(G).
 '$traced'(G) :- ( nb_getval('$trace',T), T \== off -> true ; '$has_trace'(G), \+ '$pred'(trace,dynamic,_), '$use_file'(library(trace),user,[trace/0]) ), !.
 '$has_trace'(G) :- nonvar(G), G = (A,B), ( A == trace -> true ; '$has_trace'(A) -> true ; B == trace -> true ; '$has_trace'(B) ).
+% one key for the tracer. in other cases than a usual terminal: a line
+'$ask_key'(C) :- ( '$key'(C0) -> C = C0 ; '$first_char'(C) ).
 '$first_char'(C) :- '$getc'(user_input,C0,0,0), ( ( C0 == 32 ; C0 == 9 ) -> '$first_char'(C) ; C = C0, ( C == 10 -> true ; C == -1 -> true ; '$skip' ) ).
 '$refs'(P,R) :- '$refs'(P,0,R).
 '$refs'(P,R0,R) :- '$next_ref'(P,R0,R1), ( \+ \+ ( '$ref_src'(R1,H,_), P = M:G, ( nonvar(H), H = _:G ; H = G ), M = M ), R = R1 ; '$refs'(P,R1,R) ).

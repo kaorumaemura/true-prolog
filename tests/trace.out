@@ -89,6 +89,156 @@ Error: nai/1: Unknown procedure nai/1
 L = [taro,hana,ken].
 true.
 X = [hana,ken].
+   Call: (1) _ is 3+1
+   Exit: (1) 4 is 3+1
+   Call: (1) write(4)
+4   Exit: (1) write(4)
+   Call: (1) nl
+
+   Exit: (1) nl
+   Call: (1) bar(4)
+   Call: (2) 4>1
+   Exit: (2) 4>1
+   Call: (2) baz(4)
+   Exit: (2) baz(4)
+   Exit: (1) bar(4)
+ato
+   Call: (1) baz(1)
+   Exit: (1) baz(1)
+true.
+true.
+   Call: (1) baz(2)
+   Exit: (1) baz(2)
+   Call: (1) _ is 2+1
+   Exit: (1) 3 is 2+1
+   Call: (1) loop(3)
+   Call: (2) 3>3
+   Fail: (2) 3>3
+   Call: (2) 3=:=2
+   Fail: (2) 3=:=2
+   Call: (2) baz(3)
+   Exit: (2) baz(3)
+   Call: (2) _ is 3+1
+   Exit: (2) 4 is 3+1
+   Call: (2) loop(4)
+   Call: (3) 4>3
+   Exit: (3) 4>3
+   Exit: (2) loop(4)
+   Exit: (1) loop(3)
+true.
+true.
+   Call: (1) member(_,[1,2,3])
+   Exit: (1) member(1,[1,2,3])
+   Call: (1) 1>1
+   Fail: (1) 1>1
+   Redo: (1) member(1,[1,2,3])
+   Exit: (1) member(2,[1,2,3])
+   Call: (1) 2>1
+   Exit: (1) 2>1
+   Call: (1) baz(2)
+   Exit: (1) baz(2)
+X = 2.
+true.
+   Call: (1) baz(1)
+   Exit: (1) baz(1)
+X = 1 ;
+...
+true.
+   Call: (1) _ is 1+1
+   Exit: (1) 2 is 1+1
+   Call: (1) write(2)
+2   Exit: (1) write(2)
+   Call: (1) nl
+
+   Exit: (1) nl
+   Call: (1) bar(2)
+   Call: (2) 2>1
+   Exit: (2) 2>1
+   Call: (2) baz(2)
+   Exit: (2) baz(2)
+   Exit: (1) bar(2)
+   Call: (1) length([1,2,3],_)
+   Exit: (1) length([1,2,3],3)
+   Call: (1) forall(member(_,[1,2,3]),_>0)
+   Call: (2) member(_,[1,2,3])
+   Exit: (2) member(1,[1,2,3])
+   Call: (2) 1>0
+   Exit: (2) 1>0
+   Redo: (2) member(1,[1,2,3])
+   Exit: (2) member(2,[1,2,3])
+   Call: (2) 2>0
+   Exit: (2) 2>0
+   Redo: (2) member(2,[1,2,3])
+   Exit: (2) member(3,[1,2,3])
+   Call: (2) 3>0
+   Exit: (2) 3>0
+   Exit: (1) forall(member(_,[1,2,3]),_>0)
+true.
+true.
+   Call: (1) _ is foo+1
+   Exception: (1) _ is foo+1
+Error: (is)/2: Type error: `evaluable' expected, found `foo/0'
+true.
+   Call: (1) _ is foo+1
+   Exception: (1) _ is foo+1
+   Call: (1) baz(c)
+   Exit: (1) baz(c)
+true.
+true.
+   Call: (1) _=1
+   Exit: (1) 1=1
+   Call: (1) baz(k)
+   Exit: (1) baz(k)
+X = 1.
+true.
+true.
+   Call: (1) _=1
+   Exit: (1) 1=1
+   Call: (1) baz(1)
+   Exit: (1) baz(1)
+X = 1.
+true.
+   Call: (1) baz(a)
+   Exit: (1) baz(a)
+X = 1,
+Y = a.
+true.
+   Call: (1) baz(fin)
+   Exit: (1) baz(fin)
+1
+2
+true ;
+...
+true.
+   Call: (1) nai_yo(1)
+   Exception: (1) nai_yo(1)
+Error: nai_yo/1: Unknown procedure nai_yo/1
+true.
+   Call: (1) append(_,[c],[a,b,c])
+   Exit: (1) append([a,b],[c],[a,b,c])
+   Call: (1) maplist(baz,[a,b])
+   Call: (2) baz(a)
+   Exit: (2) baz(a)
+   Call: (2) baz(b)
+   Exit: (2) baz(b)
+   Exit: (1) maplist(baz,[a,b])
+   Call: (1) atom_length(abc,_)
+   Exit: (1) atom_length(abc,3)
+true ;
+...
+true.
+:- dynamic dd/1.
+
+dd(A) :-
+    trace,
+    A = 1,
+    baz(A).
+
+B = (trace,_=1,baz(_)).
+1
+X = 1 ;
+...
+true.
 core: same
 iso: same
 must: same

@@ -116,6 +116,7 @@ typedef struct {
     Word **TR;
     Choice *B, *B0;
     Word *heap, *hmax, *hlim, *hreal, *stack, *smax;	/* hlim: heap = force gc, heap+1 = wake up, else same as hreal */
+    bool trap;			/* the next goal of the program is given to the tracer */
     int nwk;			/* number of bindings of attributed variables which are not told yet */
     bool anyatt;
     Word **trail, **tmax;
@@ -272,7 +273,7 @@ typedef struct {
 } Stream;
 extern Stream streams[]; extern int cur_in, cur_out;
 int  sgetc(Stream *s);
-int  edit_getc(void); void edit_out(const char *p, size_t n); void edit_hist(bool on);	/* edit.c */
+int  edit_getc(void); int edit_key(void); void edit_out(const char *p, size_t n); void edit_hist(bool on);	/* edit.c */
 void sungetc(Stream *s, int c);
 int  speekc(Stream *s);
 void sput(Stream *s, const char *p, size_t n);
@@ -305,7 +306,8 @@ int  solve(Word goal);		/* 1 yes 0 no -1 exception in M.ball */
 void init_engine(void);
 /* module.c */
 extern Word curmod;
-bool is_ctl(Word f); bool is_sysmod(Word m); void add_sysmod(Word m);
+void set_trap(bool on);	/* engine.c */
+bool is_ctl(Word f); Word trace_body(Word b, Word mod); bool is_sysmod(Word m); void add_sysmod(Word m);
 Word strip_mod(Word t, Word *m);
 Pred *mpred(Word mod, Word f);
 Word qualify(Word m, Word t);

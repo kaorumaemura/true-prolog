@@ -2865,20 +2865,43 @@ X = hana.</pre>
 <tr><td><code>Redo</code></td><td>もどってきて、ほかの答えをさがす</td></tr>
 <tr><td><code>Fail</code></td><td>成り立たなかった</td></tr>
 <tr><td><code>Exception</code></td><td>エラーになった</td></tr></tbody></table></div>
-<p><code>?</code> のところで、字と Enter を押すと、ほかの動きになります。</p>
-<div class="scroll"><table><thead><tr><th scope="col">字</th><th scope="col">動き</th></tr></thead><tbody><tr><td>Enter だけ</td><td>1 歩進む</td></tr>
+<p><code>?</code> のところで、つぎのキーを 1 つ押すと、ほかの動きになります（Enter はいりません）。</p>
+<div class="scroll"><table><thead><tr><th scope="col">キー</th><th scope="col">動き</th></tr></thead><tbody><tr><td>Enter・空白・<code>c</code></td><td>1 歩進む</td></tr>
 <tr><td><code>s</code></td><td>そのゴールが終わるまで、中を見せずに進む</td></tr>
 <tr><td><code>l</code></td><td>見はっている述語（<code>spy</code>）まで進む。なければ最後まで動く</td></tr>
 <tr><td><code>r</code></td><td>そのゴールをもう一度やり直す（<code>Exit</code>・<code>Fail</code> のとき）</td></tr>
 <tr><td><code>f</code></td><td>成り立たなかったことにする（<code>Call</code>・<code>Exit</code> のとき）</td></tr>
+<tr><td><code>g</code></td><td>どこから呼ばれて、ここに来たか（道すじ）を見る</td></tr>
+<tr><td><code>w</code></td><td><code>...</code> で省かれたところも、全部見る</td></tr>
 <tr><td><code>n</code></td><td>見るのをやめて、最後まで動かす</td></tr>
-<tr><td><code>a</code></td><td>質問をやめて <code>?- </code> にもどる</td></tr></tbody></table></div>
+<tr><td><code>a</code>・Ctrl-C</td><td>質問をやめて <code>?- </code> にもどる</td></tr>
+<tr><td>ほかのキー</td><td>キーの説明を出す</td></tr></tbody></table></div>
 <ul>
 <li><code>trace</code> を使ったあとは、つぎの質問も 1 歩ずつになり、<code>[trace] ?- </code> と出ます。<code>notrace.</code> でやめます</li>
 <li><code>spy(oya/2).</code> とすると、<code>oya</code> のところだけで止まります。印は <code>[debug] ?- </code> です。<code>nospyall.</code> で全部はずします</li>
 <li>見えるのは、自分で書いた述語の中です。<code>append/3</code> などのライブラリは、呼び出しと答えだけが出ます。<code>findall/3</code> や <code>maplist/3</code> にわたしたゴールは、中も見えます</li>
-<li>プログラムの中に書いた <code>trace</code> は、つぎの質問から効きます</li>
 <li>見ている間はおそくなります。使わないときの速さは変わりません</li>
+</ul>
+<h3>とちゅうから見る</h3>
+<p>長いプログラムは、見たいところに <code>trace</code> を書くと、そこから 1 歩ずつになります。条件をつけることもできます。</p>
+<pre tabindex="0"><code>bai(X) :- ( X &gt; 2 -&gt; trace ; true ), Y is X * 2, write(Y), nl.</code></pre>
+<pre class="gamen" tabindex="0"><b>?- bai(1).</b>
+2
+true.
+<b>?- bai(3).</b>
+   Call: (1) _G280 is 3*2 ?
+   Exit: (1) 6 is 3*2 ?
+   Call: (1) write(6) ?
+6   Exit: (1) write(6) ?
+   Call: (1) nl ?
+
+   Exit: (1) nl ?
+true.</pre>
+<ul>
+<li>このあとは <code>[trace] ?- </code> と出ます。<code>notrace.</code> でやめます</li>
+<li><code>notrace</code> をプログラムに書くと、そこで見るのをやめます。直しおわったら、書いた <code>trace</code> は消してください</li>
+<li>深さは <code>trace</code> のところから 1 と数えます。<code>g</code> の道すじも、そこから先だけです</li>
+<li><code>trace</code> を書いた述語が終わって、呼んだ側にもどったあとは、<code>is</code> や <code>write</code> などの組みこみ述語が出ないことがあります。自分で書いた述語は出ます</li>
 </ul>
 <h2>ファイルの中の命令</h2>
 <p><code>:-</code> で始まる行は、読みこみの途中で動きます。</p>

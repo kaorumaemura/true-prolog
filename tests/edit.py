@@ -1,6 +1,7 @@
 """質問の画面にキーを送り、小さな端末のまねで画面を作って書き出す"""
 import fcntl, os, pty, re, select, struct, sys, termios, time, unicodedata
 from concurrent.futures import ThreadPoolExecutor
+SLOW = float(os.environ.get('SLOW', '.15'))	# 遅い版（メモリ検査）では長くする
 UP, DOWN, RIGHT, LEFT, HOME, END, DEL = ('\033[' + x for x in ('A', 'B', 'C', 'D', 'H', 'F', '3~'))
 
 class Term:
@@ -43,14 +44,14 @@ def play(keys, w=60, args=()):
     out = b''; end = time.time() + 20
     def quiet(first):
         nonlocal out
-        t = 5 if first else .15
+        t = 5 if first else SLOW
         while time.time() < end and select.select([fd], [], [], t)[0]:
             try: d = os.read(fd, 65536)
             except OSError: return
             if not d: return
-            out += d; t = .15
+            out += d; t = SLOW
     quiet(True)
-    for k in keys: os.write(fd, k.encode()); quiet(k.endswith(('\n', '\x04')))
+    for k in keys: os.write(fd, k.encode()); quiet(k.endswith(('\n', '\x04')) or k in list('slnrfagwcx'))
     try: os.kill(pid, 9)
     except OSError: pass
     os.waitpid(pid, 0); os.close(fd); t = Term(w); t.feed(out.decode('utf8', 'replace')); return t.text()
@@ -83,9 +84,16 @@ T = [
  ('色つきの印', ["ansi_format([fg(red)],'N: ',[]), read(X).\n", 'ab.', HOME + 'x', '\n']),
  ('端で折り返す印', ["write('漢字漢字漢: '), read(X).\n", 'abc.', HOME + 'x', '\n'], 9),
  ('trace', ['[user].\n', 'f(X) :- g(X), X > 1.\ng(1).\ng(2).\n', '\x04', 'trace, f(X).\n'] + ['\n'] * 10 + ['g(5).\n', '\n', '\n', '\n', 'notrace.\n', 'g(X).\n', '\n']),
- ('trace の s l n a h', ['[user].\n', 'f(X) :- g(X), X > 1.\ng(1).\ng(2).\n', '\x04', 'trace.\n', 'f(X).\n', '\n', 's\n', 's\n', 'l\n', 'f(X).\n', 'a\n', 'f(X).\n', 'x\n', 'n\n', 'f(X).\n']),
- ('trace の r f', ['[user].\n', 'g(1).\ng(2).\n', '\x04', 'trace.\n', 'g(X).\n', '\n', 'r\n', '\n', ';\n', '\n', 'f\n', '\n', 'g(7).\n', 'f\n', 'r\n', '\n', '\n']),
- ('spy', ['[user].\n', 'f(X) :- g(X), X > 1.\ng(1).\ng(2).\n', '\x04', 'spy(g/1).\n', 'f(X).\n', 'l\n', 'l\n', 'l\n', 'l\n', 'nospy(g).\n', 'f(X).\n', 'nospyall.\n', 'spy(nai).\n']),
+ ('trace の s l n a h', ['[user].\n', 'f(X) :- g(X), X > 1.\ng(1).\ng(2).\n', '\x04', 'trace.\n', 'f(X).\n', '\n', 's', 's', 'l', 'f(X).\n', 'a', 'f(X).\n', 'x', 'n', 'f(X).\n']),
+ ('trace の r f', ['[user].\n', 'g(1).\ng(2).\n', '\x04', 'trace.\n', 'g(X).\n', '\n', 'r', '\n', ';\n', '\n', 'f', '\n', 'g(7).\n', 'f', 'r', '\n', '\n']),
+ ('spy', ['[user].\n', 'f(X) :- g(X), X > 1.\ng(1).\ng(2).\n', '\x04', 'spy(g/1).\n', 'f(X).\n', 'l', 'l', 'l', 'l', 'nospy(g).\n', 'f(X).\n', 'nospyall.\n', 'spy(nai).\n']),
+ ('trace の g', ['[user].\n', 'n(0).\nn(X) :- X > 0, Y is X-1, n(Y).\n', '\x04', 'trace, n(2).\n', 'g'] + ['\n'] * 5 + ['g', 'n', '\n']),
+ ('trace の g（深い）', ['[user].\n', 'n(0).\nn(X) :- X > 0, Y is X-1, n(Y).\n', '\x04', 'spy(succ/2).\n', '[user].\n', 'k(0) :- succ(1,_).\nk(X) :- Y is X-1, k(Y).\n', '\x04', 'k(25).\n', 'g', 'n', '\n']),
+ ('trace の w', ['[user].\n', 'p(_).\n', '\x04', 'trace, numlist(1,20,L), p(f(L)).\n', 's', 's', 'w', 'n', 'X = f(X), trace, p(X).\n', 'w', 'n']),
+ ('とちゅうの trace', ['[user].\n', 'p(X) :- q(X), ( X > 1 -> trace ; true ), Y is X*2, r(Y).\nq(1).\nq(2).\nr(_).\n', '\x04', 'p(X).\n', ';\n', ' ', 'c', '\n', '\n', 'notrace.\n', 'q(X).\n', '\n']),
+ ('trace の知らないキーと Ctrl-C', ['trace, atom_length(abc,X).\n', '\x1b[A', '漢', '\x03', 'X = 1.\n', 'a', 'notrace.\n', 'X = 2.\n']),
+ ('trace の Ctrl-D', ['trace, atom_length(abc,X).\n', '\x04', 'X = 1.\n']),
+ ('trace と read', ['trace, read(X), atom_length(X,N).\n', '\n', 'abc.\n', '\n', '\n', '\n']),
  ('Ctrl-L', ['X = 1.\n', 'Y = 2\x0c', '.\n']),
 ]
 if __name__ == '__main__':

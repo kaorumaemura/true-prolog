@@ -224,7 +224,9 @@ X = 2.
    Call: (1) f(_) ? x
    Enter: next            s: skip to the end of this goal
    l: to next spy point   n: no more tracing
-   r: retry (Exit, Fail)  f: fail (Call, Exit)   a: abort
+   r: retry (Exit, Fail)  f: fail (Call, Exit)
+   g: parent goals        w: write all of this goal
+   a: abort
    Call: (1) f(_) ? n
 X = 2.
 ?- f(X).
@@ -279,6 +281,138 @@ true.
 ?- spy(nai).
 Error: Unknown procedure nai
 ?-
+== trace の g
+?- [user].
+|: n(0).
+|: n(X) :- X > 0, Y is X-1, n(Y).
+|:
+true.
+?- trace, n(2).
+   Call: (1) n(2) ? g
+     no parent goals
+   Call: (1) n(2) ?
+   Call: (2) 2>0 ?
+   Exit: (2) 2>0 ?
+   Call: (2) _ is 2-1 ?
+   Exit: (2) 1 is 2-1 ?
+   Call: (2) n(1) ? g
+     (1) n(2)
+   Call: (2) n(1) ? n
+true
+?-
+== trace の g（深い）
+?- [user].
+|: n(0).
+|: n(X) :- X > 0, Y is X-1, n(Y).
+|:
+true.
+?- spy(succ/2).
+% Spy point on succ/2
+true.
+[debug] ?- [user].
+|: k(0) :- succ(1,_).
+|: k(X) :- Y is X-1, k(Y).
+|:
+true.
+[debug] ?- k(25).
+   Call: (27) succ(1,_) ? g
+     ... 6 more
+     (7) k(19)
+     (8) k(18)
+     (9) k(17)
+     (10) k(16)
+     (11) k(15)
+     (12) k(14)
+     (13) k(13)
+     (14) k(12)
+     (15) k(11)
+     (16) k(10)
+     (17) k(9)
+     (18) k(8)
+     (19) k(7)
+     (20) k(6)
+     (21) k(5)
+     (22) k(4)
+     (23) k(3)
+     (24) k(2)
+     (25) k(1)
+     (26) k(0)
+   Call: (27) succ(1,_) ? n
+true
+?-
+== trace の w
+?- [user].
+|: p(_).
+|:
+true.
+?- trace, numlist(1,20,L), p(f(L)).
+   Call: (1) numlist(1,20,_) ? s
+   Exit: (1) numlist(1,20,[1,2,3,4,5,6,7,8,9,10|...]) ? s
+   Call: (1) p(f([1,2,3,4,5,6,7,8,9|...])) ? w
+   Call: (1) p(f([1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,
+18,19,20])) ? n
+L = [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20].
+?- X = f(X), trace, p(X).
+   Call: (1) @(p(S_1),[S_1=f(S_1)]) ? w
+   Call: (1) @(p(S_1),[S_1=f(S_1)]) ? n
+X = @(S_1,[S_1=f(S_1)]).
+?-
+== とちゅうの trace
+?- [user].
+|: p(X) :- q(X), ( X > 1 -> trace ; true ), Y is X*2, r(Y).
+|: q(1).
+|: q(2).
+|: r(_).
+|:
+true.
+?- p(X).
+X = 1 ;
+   Call: (1) _ is 2*2 ?
+   Exit: (1) 4 is 2*2 ? c
+   Call: (1) r(4) ?
+   Exit: (1) r(4) ?
+X = 2.
+[trace] ?- notrace.
+true.
+?- q(X).
+X = 1
+?-
+== trace の知らないキーと Ctrl-C
+?- trace, atom_length(abc,X).
+   Call: (1) atom_length(abc,_) ? 漢
+   Enter: next            s: skip to the end of this goal
+   l: to next spy point   n: no more tracing
+   r: retry (Exit, Fail)  f: fail (Call, Exit)
+   g: parent goals        w: write all of this goal
+   a: abort
+   Call: (1) atom_length(abc,_) ? ^C
+% interrupted
+[trace] ?- X = 1.
+   Call: (1) _=1 ? a
+% interrupted
+[trace] ?- notrace.
+true.
+?- X = 2.
+X = 2.
+?-
+== trace の Ctrl-D
+?- trace, atom_length(abc,X).
+   Call: (1) atom_length(abc,_) ?
+
+X = 3.
+?- X = 1.
+X = 1.
+?-
+== trace と read
+?- trace, read(X), atom_length(X,N).
+   Call: (1) read(_) ?
+abc.
+   Exit: (1) read(abc) ?
+   Call: (1) atom_length(abc,_) ?
+   Exit: (1) atom_length(abc,3) ?
+X = abc,
+N = 3.
+[trace] ?-
 == Ctrl-L
 ?- Y = 2.
 Y = 2.

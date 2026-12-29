@@ -1,0 +1,30 @@
+top1.
+notrace.
+loop(1).
+notrace.
+c(X).
+notrace.
+m(X).
+notrace.
+w(1).
+nodebug.
+er.
+nodebug.
+ca.
+nodebug.
+fr(X).
+nodebug.
+baz(1).
+dd(X).
+nodebug.
+q(X,Y).
+nodebug.
+deep(2).
+nodebug.
+ul.
+nodebug.
+lc.
+nodebug.
+listing(dd/1), clause(dd(_),B).
+member(X,[1,2]), (X > 1 -> trace ; true), baz(X), write(X), nl.
+nodebug.

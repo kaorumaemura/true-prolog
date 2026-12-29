@@ -153,7 +153,7 @@ void add_pend(Word g) { if (npend == cpend) pend = realloc(pend, (cpend = cpend 
 Word pend_goal(int i) { return pend[i]; }
 Word wake_list(void)	/* [wakeup(Att,Value),...] */
 {
-    int n = M.nwk & (PENDF - 1); M.nwk = 0; if (M.hlim == M.heap + 1) M.hlim = M.hreal;
+    int n = M.nwk & (PENDF - 1); M.nwk = 0; if (M.hlim == M.heap + 1 && !M.trap) M.hlim = M.hreal;
     need(5 * n); Word f = functor(atom_s("wakeup"), 2), l = NIL; for (int i = n; i-- > 0;) l = mkcons(mkstr(f, wk[i].att, wk[i].v), l);
     if (npend) { int k = npend; npend = 0; need(5 * k); while (k-- > 0) l = mkcons(mkstr(f, pend[k], NIL), l); }
     return l;

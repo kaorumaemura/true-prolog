@@ -57,4 +57,6 @@
 - `tests/arith.py` は計算の答えを Python で確かめる（SWI にたよらない）
 - `edit.c`（12-29）: 端末の `user_input` を `sgetc` が読むときだけ動く（`TERM` が `dumb`・空のとき、パイプのときは前のまま `getc`）。履歴に入るのは `$hist(1)`〜`$hist(0)` の間（`$query`）に読んだ行だけで、ファイルには残さない。端末は 1 行読むたびに元の設定にもどす
 - `edit.c` の折り返しは、行の始まりからの位置で計算する。カーソルの列は `sput` → `edit_out` が数える。行の終わりにふつうに 1 字打ったときは、その字だけを出す（`doc/check.py` は画面の文字をそのままくらべるので、くずさない）。テストは `tests/edit.py`
-- `trace`（12-29。`lib/trace.pl`）: エンジンは変えず、Prolog で書いた解釈系で質問を動かす。質問の画面の `$ask` が `$trace`（off・creep・leap）を見て `trace:top` に回す。節は `$ref_src`（自分で書いた静的な節）と `clause/2` から取り、元の形のない述語（ライブラリ）は中に入らずに呼ぶ。メタ述語の引数は `trace:sub`・`trace:closure` で包む。`tests/trace.sh` はほかの試験の質問を全部 trace の中でも動かしてくらべる
+- `trace`（12-29。`lib/trace.pl`）: Prolog で書いた解釈系で質問を動かす。質問の画面の `$ask` が `$trace`（off・creep・leap）を見て `trace:top` に回す。節は `$ref_src`（自分で書いた静的な節）と `clause/2` から取り、元の形のない述語（ライブラリ）は中に入らずに呼ぶ。メタ述語の引数は `trace:sub`・`trace:closure` で包む。`tests/trace.sh` はほかの試験の質問を全部 trace の中でも動かしてくらべる（`trace:top` の道と、とちゅうの `trace` の道の 2 通り）
+- プログラムのとちゅうの `trace`: (1) `trace` を書いた節は、翻訳のとき後ろのゴールを `( $trace_on -> $trace_rest(後ろ) ; 後ろ )` にする（`module.c` の `trace_body`。カットのある所で分ける。元の形 `src` はそのまま）。(2) `M.trap` が立っている間は、`run` の `enter` の遅い道（`hlim = heap+1`）で、プログラムのゴールを `$trace_rest` に回す（`trapped`）。速い道には何も足していない。解釈系の中は `$trace_in` = yes で `M.trap` = 0。C の組み込み（`BCALL`・`is` など）は `enter` を通らないので (2) では見えない
+- `trace` のキーは `edit_key`（1 キーで進む。`TERM` が `dumb` のときなどは 1 行読む）。道すじ `g` は `$trace_up`（`b_setval`）。ゴールの引数に入れると `bagof` の変数がくるうので、別に持つ

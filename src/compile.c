@@ -496,6 +496,7 @@ static Word lin(Word t)
 }
 Clause *compile_clause(Word head, Word bd, bool dyn, Word mod, Word sbody)
 {
+    if (dyn || fl_src) bd = trace_body(bd, mod);
     bd = expand_body(bd, mod);
     if (M.anyatt) { Word t = copy_term(mkstr(F_neck, mkstr(F_neck, head, bd), sbody), false), u = deref(PTR(t)[1]); head = PTR(u)[1]; bd = PTR(u)[2]; sbody = PTR(t)[2]; }	/* all together: they share variables */
     DEREF(head); DEREF(bd);
