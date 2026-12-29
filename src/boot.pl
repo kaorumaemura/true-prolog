@@ -1107,7 +1107,7 @@ time(G) :- '$stat'(inferences,I0), '$stat'(cputime,T0), ( catch(G,E,true) -> R =
 '$msgf'(permission_error(A,T,C)) :- !, format(user_error,'No permission to ~w ~w `~q''',[A,T,C]).
 '$msgf'(F) :- writeq(user_error,F).
 '$main'(Args) :- nb_setval('$if',[]), nb_setval('$argv',[]), '$undef_on', nb_setval('$init',[]), nb_setval('$path',[]), nb_setval('$main_goal',[]), '$flag'(5,1),
-    '$scan'(Args,none,Acts,Av), nb_setval('$argv',Av), '$acts'(Acts,true,Q), nb_getval('$main_goal',G), ( G = [G1] -> '$run_main'(G1) ; true ),
+    '$scan'(Args,none,Acts,Av), nb_setval('$argv',Av), nb_setval('$trace',off), '$acts'(Acts,true,Q), nb_getval('$main_goal',G), ( G = [G1] -> '$run_main'(G1) ; true ),
     ( Q == quiet -> true ; Q == halt -> halt ; format('true-prolog 0.1 (64 bit)~n',[]) ), '$top'.
 % command line: options and files in the order of writing. the rest is for the program (flag argv).
 % after the first file, only *.pl files are loaded. a file that begins with #! takes all the rest
@@ -1131,11 +1131,17 @@ time(G) :- '$stat'(inferences,I0), '$stat'(cputime,T0), ( catch(G,E,true) -> R =
 '$act'(load(F),Q,Q) :- catch(consult(F),E,'$print_error'(E)).
 '$run_main'(G) :- catch(G,E,('$print_error'(E),halt(2))) -> halt ; format(user_error,'Warning: goal failed: ~q~n',[G]), halt(1).
 '$top' :- repeat, catch('$query',E,('$print_error'(E),fail)), fail.
-'$query' :- ( '$tty' -> write('?- '), flush_output ; true ), '$read'(user_input,G,N,_,_,_), ( G == end_of_file -> ( '$tty' -> nl ; true ), halt ; true ), ( '$tty' -> '$eol' ; true ), '$run'(G,N).
+'$query' :- ( '$tty' -> nb_getval('$trace',T), ( T == off -> true ; T == creep -> write('[trace] ') ; write('[debug] ') ), write('?- '), flush_output ; true ), '$hist'(1), '$read'(user_input,G,N,_,_,_), '$hist'(0), ( G == end_of_file -> ( '$tty' -> nl ; true ), halt ; true ), ( '$tty' -> '$eol' ; true ), '$run'(G,N).
 % drop the rest of the line after the query, so that '$more' waits for a new line
 '$eol' :- '$getc'(user_input,C,1,0), ( C == 10 -> '$getc'(user_input,_,0,0) ; C == 0'% -> '$skip' ; ( C == 32 ; C == 9 ) -> '$getc'(user_input,_,0,0), '$eol' ; true ).
 '$run'(G,N) :- '$choice'(C0), ( '$ask'(G,D), \+ \+ '$answer'(N), ( D == det -> write('.'), nl ; '$more' ) -> true ; write('false.'), nl ), C0 = C0, flush_output.
-'$ask'(G,D) :- '$choice'(B0), call(G), '$choice'(B1), ( B0 == B1 -> D = det ; D = nondet ).
+'$ask'(G,D) :- '$choice'(B0), ( '$traced'(G) -> trace:top(G) ; call(G) ), '$choice'(B1), ( B0 == B1 -> D = det ; D = nondet ).
+% the tracer is lib/trace.pl. trace as a goal of the query starts it at that place
+'$traced'(G) :- ( nb_getval('$trace',T), T \== off -> true ; '$has_trace'(G), \+ '$pred'(trace,dynamic,_), '$use_file'(library(trace),user,[trace/0]) ), !.
+'$has_trace'(G) :- nonvar(G), G = (A,B), ( A == trace -> true ; '$has_trace'(A) -> true ; B == trace -> true ; '$has_trace'(B) ).
+'$first_char'(C) :- '$getc'(user_input,C0,0,0), ( ( C0 == 32 ; C0 == 9 ) -> '$first_char'(C) ; C = C0, ( C == 10 -> true ; C == -1 -> true ; '$skip' ) ).
+'$refs'(P,R) :- '$refs'(P,0,R).
+'$refs'(P,R0,R) :- '$next_ref'(P,R0,R1), ( \+ \+ ( '$ref_src'(R1,H,_), P = M:G, ( nonvar(H), H = _:G ; H = G ), M = M ), R = R1 ; '$refs'(P,R1,R) ).
 '$visible'([],[]).
 '$visible'([N=V|T],R) :- ( sub_atom(N,0,1,_,'_') -> R = R1 ; R = [N=V|R1] ), '$visible'(T,R1).
 % variables are written with the names in the query. constraints that are left are written after the bindings

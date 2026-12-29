@@ -30,8 +30,6 @@ X = [a].
 ## まだないもの
 | もの | かわり |
 |---|---|
-| 矢印キーでの質問の呼びもどし | なし |
-| `trace`・`spy`（1 歩ずつ動かす） | `print/1` や `debug/3` で書き出す |
 | スレッド | なし（`with_mutex/2` などは名前だけあり、そのまま動く） |
 | 辞書（dict `_{a:1}`） | `assoc`・`rbtrees` |
 | `csv`・`http`・`json`・`settings`・`persistency` などのライブラリ | なし |

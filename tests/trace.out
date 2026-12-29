@@ -1,0 +1,100 @@
+   Call: (1) sosen(ichiro,_)
+   Call: (2) oya(ichiro,_)
+   Exit: (2) oya(ichiro,taro)
+   Exit: (1) sosen(ichiro,taro)
+X = taro ;
+...
+   Call: (1) f(1,_)
+   Call: (2) 1>1
+   Fail: (2) 1>1
+   Call: (2) _=small
+   Exit: (2) small=small
+   Exit: (1) f(1,small)
+X = small.
+   Call: (1) g(_)
+   Call: (2) findall(_,oya(taro,_),_)
+   Call: (3) oya(taro,_)
+   Exit: (3) oya(taro,hana)
+   Redo: (3) oya(taro,hana)
+   Exit: (3) oya(taro,ken)
+   Exit: (2) findall(_,oya(taro,_),[hana,ken])
+   Exit: (1) g([hana,ken])
+X = [hana,ken].
+   Call: (1) h([1,2],_)
+   Call: (2) maplist(k,[1,2],_)
+   Call: (3) k(1,_)
+   Call: (4) _ is 1*2
+   Exit: (4) 2 is 1*2
+   Exit: (3) k(1,2)
+   Call: (3) k(2,_)
+   Call: (4) _ is 2*2
+   Exit: (4) 4 is 2*2
+   Exit: (3) k(2,4)
+   Exit: (2) maplist(k,[1,2],[2,4])
+   Exit: (1) h([1,2],[2,4])
+M = [2,4].
+   Call: (1) e(a)
+   Call: (2) catch(_ is a+1,_,true)
+   Call: (3) _ is a+1
+   Exception: (3) _ is a+1
+   Exit: (2) catch(_ is a+1,error(type_error(evaluable,a/0),context((is)/2,_)),true)
+   Call: (2) print(error(type_error(evaluable,a/0),context((is)/2,_))-_)
+error(type_error(evaluable,a/0),context((is)/2,_))-_   Exit: (2) print(error(type_error(evaluable,a/0),context((is)/2,_))-_)
+   Call: (2) nl
+
+   Exit: (2) nl
+   Exit: (1) e(a)
+true.
+   Call: (1) b(_)
+   Call: (2) _ is foo+1
+   Exception: (2) _ is foo+1
+   Exception: (1) b(_)
+Error: (is)/2: Type error: `evaluable' expected, found `foo/0'
+   Call: (1) phrase(s,[a,b])
+   Call: (2) s([a,b],[])
+   Call: (3) [a,b]=[a|_]
+   Exit: (3) [a,b]=[a,b]
+   Call: (3) t([b],[])
+   Call: (4) [b]=[b]
+   Exit: (4) [b]=[b]
+   Exit: (3) t([b],[])
+   Exit: (2) s([a,b],[])
+   Exit: (1) phrase(s,[a,b])
+true.
+   Call: (1) c(_)
+   Call: (2) member(_,[1,2,3])
+   Exit: (2) member(1,[1,2,3])
+   Call: (2) 1>1
+   Fail: (2) 1>1
+   Redo: (2) member(1,[1,2,3])
+   Exit: (2) member(2,[1,2,3])
+   Call: (2) 2>1
+   Exit: (2) 2>1
+   Exit: (1) c(2)
+X = 2.
+   Call: (1) oya(ken,_)
+   Fail: (1) oya(ken,_)
+true.
+   Call: (1) nai(1)
+   Exception: (1) nai(1)
+Error: nai/1: Unknown procedure nai/1
+   Call: (1) bagof(_,_^oya(_,_),_)
+   Call: (2) oya(_,_)
+   Exit: (2) oya(ichiro,taro)
+   Redo: (2) oya(ichiro,taro)
+   Exit: (2) oya(taro,hana)
+   Redo: (2) oya(taro,hana)
+   Exit: (2) oya(taro,ken)
+   Exit: (1) bagof(_,_^oya(_,_),[taro,hana,ken])
+L = [taro,hana,ken].
+true.
+X = [hana,ken].
+core: same
+iso: same
+must: same
+cleanup: same
+lib: same
+cyclic: same
+string: same
+global: same
+clpfd: same

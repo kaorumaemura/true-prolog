@@ -58,7 +58,41 @@ main(Args) :- format("引数は ~w です~n", [Args]).</code></pre>
 <tr><td>1</td><td><code>-g</code> のゴールか <code>main</code> が失敗した</td></tr>
 <tr><td>2</td><td><code>-g</code> のゴールか <code>main</code> でエラーが起きた</td></tr>
 <tr><td>n</td><td><code>halt(n)</code> で終わった</td></tr></tbody></table></div>
-<h2 id="s7">ファイルの中の命令</h2>
+<h2 id="s7">1 歩ずつ動かす（<code>trace</code>）</h2>
+<p>答えが思ったのとちがうときは、<code>trace</code> で動きを 1 歩ずつ見ます。</p>
+<pre tabindex="0"><code>oya(ichiro, taro).
+oya(taro, hana).
+mago(X, Z) :- oya(X, Y), oya(Y, Z).</code></pre>
+<pre class="gamen" tabindex="0"><b>?- trace, mago(ichiro, X).</b>
+   Call: (1) mago(ichiro,_G259) ?
+   Call: (2) oya(ichiro,_G729) ?
+   Exit: (2) oya(ichiro,taro) ?
+   Call: (2) oya(taro,_G259) ?
+   Exit: (2) oya(taro,hana) ?
+   Exit: (1) mago(ichiro,hana) ?
+X = hana.</pre>
+<p><code>?</code> で止まるたびに Enter を押すと、つぎへ進みます。<code>(2)</code> は呼び出しの深さです。</p>
+<div class="scroll"><table><thead><tr><th scope="col">表示</th><th scope="col">意味</th></tr></thead><tbody><tr><td><code>Call</code></td><td>これから調べる</td></tr>
+<tr><td><code>Exit</code></td><td>成り立った</td></tr>
+<tr><td><code>Redo</code></td><td>もどってきて、ほかの答えをさがす</td></tr>
+<tr><td><code>Fail</code></td><td>成り立たなかった</td></tr>
+<tr><td><code>Exception</code></td><td>エラーになった</td></tr></tbody></table></div>
+<p><code>?</code> のところで、字と Enter を押すと、ほかの動きになります。</p>
+<div class="scroll"><table><thead><tr><th scope="col">字</th><th scope="col">動き</th></tr></thead><tbody><tr><td>Enter だけ</td><td>1 歩進む</td></tr>
+<tr><td><code>s</code></td><td>そのゴールが終わるまで、中を見せずに進む</td></tr>
+<tr><td><code>l</code></td><td>見はっている述語（<code>spy</code>）まで進む。なければ最後まで動く</td></tr>
+<tr><td><code>r</code></td><td>そのゴールをもう一度やり直す（<code>Exit</code>・<code>Fail</code> のとき）</td></tr>
+<tr><td><code>f</code></td><td>成り立たなかったことにする（<code>Call</code>・<code>Exit</code> のとき）</td></tr>
+<tr><td><code>n</code></td><td>見るのをやめて、最後まで動かす</td></tr>
+<tr><td><code>a</code></td><td>質問をやめて <code>?- </code> にもどる</td></tr></tbody></table></div>
+<ul>
+<li><code>trace</code> を使ったあとは、つぎの質問も 1 歩ずつになり、<code>[trace] ?- </code> と出ます。<code>notrace.</code> でやめます</li>
+<li><code>spy(oya/2).</code> とすると、<code>oya</code> のところだけで止まります。印は <code>[debug] ?- </code> です。<code>nospyall.</code> で全部はずします</li>
+<li>見えるのは、自分で書いた述語の中です。<code>append/3</code> などのライブラリは、呼び出しと答えだけが出ます。<code>findall/3</code> や <code>maplist/3</code> にわたしたゴールは、中も見えます</li>
+<li>プログラムの中に書いた <code>trace</code> は、つぎの質問から効きます</li>
+<li>見ている間はおそくなります。使わないときの速さは変わりません</li>
+</ul>
+<h2 id="s8">ファイルの中の命令</h2>
 <p><code>:-</code> で始まる行は、読みこみの途中で動きます。</p>
 <pre tabindex="0"><code>:- dynamic kazu/1.
 :- initialization(aisatsu).
@@ -78,10 +112,10 @@ X = 1.</pre>
 <tr><td><code>:- op(P, T, 名前).</code></td><td>演算子を作る</td></tr>
 <tr><td><code>:- if(G).</code> <code>:- elif(G).</code> <code>:- else.</code> <code>:- endif.</code></td><td>条件で読む場所をえらぶ</td></tr></tbody></table></div>
 <p><code>append/3</code> や <code>maplist/3</code> などは、<code>use_module</code> を書かなくても、呼んだときに自動で読みこまれます。自動で読まれないのは <code>clpfd</code>・<code>dcg/basics</code>・<code>dcg/high_order</code> です。</p>
-<h2 id="s8">注意が出たとき</h2>
+<h2 id="s9">注意が出たとき</h2>
 <pre tabindex="0"><code>Warning: rei.pl:4: Singleton variables: [Y]</code></pre>
 <p><strong>1 回しか使っていない変数がある</strong>という意味です。書きまちがいのことが多いので、確かめます。わざとなら <code>_Y</code> か <code>_</code> にすると出なくなります。</p>
-<h2 id="s9">中身を見る・時間を測る</h2>
+<h2 id="s10">中身を見る・時間を測る</h2>
 <pre class="gamen" tabindex="0">読みこみが終わりました
 <b>?- assertz(iro(aka)), assertz((iro(X) :- X == ao)), listing(iro/1).</b>
 :- dynamic iro/1.

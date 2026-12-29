@@ -154,7 +154,7 @@ cd true-prolog
 make
 ./tpl</code></pre>
 <p><code>?- </code> が出たら、質問を書いて <code>.</code> と Enter を押します。終わるときは <code>halt.</code> です。つづきは <a href="01-hajimeru.html">マニュアルの 1 章</a>へ。</p></section>
-<section><h2>まだないもの</h2><p class="lead">版は 0.1 です。スレッド、辞書（dict）、1 歩ずつ動かす <code>trace</code>、http や json のライブラリはまだありません。<a href="12-kimari.html">12 章</a>に、SWI-Prolog とのちがいといっしょに書いています。</p></section></div>''', 'index.html')
+<section><h2>まだないもの</h2><p class="lead">版は 0.1 です。スレッド、辞書（dict）、http や json のライブラリはまだありません。<a href="12-kimari.html">12 章</a>に、SWI-Prolog とのちがいといっしょに書いています。</p></section></div>''', 'index.html')
 
     ch = sorted((R / 'doc').glob('[0-9]*.md')); T = {f: f.read_text().split('\n')[0][2:] for f in ch}
     def side(cur): return '<nav aria-label="章"><ol>' + f'<li><a href="manual.html"{" aria-current=page" if cur == "manual" else ""}>もくじ</a></li>' + ''.join(f'<li><a href="{f.stem}.html"{" aria-current=page" if f.stem == cur else ""}>{inline(T[f])}</a></li>' for f in ch) + '</ol></nav>'

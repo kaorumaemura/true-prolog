@@ -18,7 +18,7 @@
 | 5 | マニュアルと公開。GitHub のホームページ（Pages）で紹介し、ほかの処理系とのベンチマークも載せる。**マニュアルもホームページに加える**（作者の指示 12-27。**完成してから**） | マニュアル `doc/`（13 章）ができた（12-28）。ホームページは `site/`（作る道具・見た目・速さの数）→ `docs/`（できたページ）。12-28 に公開した |
 
 ## 中身
-`tp.h` 共通 ／ `term.c` 項・ユニファイ・比較・記録 ／ `arith.c` 計算（GMP）／ `stream.c` 入出力・演算子 ／ `read.c` ／ `write.c` ／ `compile.c` 節 → 命令 ／ `engine.c` 命令を動かす ／ `gc.c` ごみ集め ／ `index.c` 節の一覧と索引 ／ `builtins.c` 組み込み述語 ／ `cyclic.c` 循環する項と変種の表 ／ `table.c` tabling ／ `sys.c` ファイル・時刻など ／ `lib/` ライブラリ（`INDEX.pl` は make が作る。知らない述語を呼ぶとここから自動で読む） ／ `boot.pl` Prolog で書いた部分（C に埋めこむ）
+`tp.h` 共通 ／ `term.c` 項・ユニファイ・比較・記録 ／ `arith.c` 計算（GMP）／ `stream.c` 入出力・演算子 ／ `edit.c` 質問の画面の行の編集と履歴（矢印キー。readline は使わない）／ `read.c` ／ `write.c` ／ `compile.c` 節 → 命令 ／ `engine.c` 命令を動かす ／ `gc.c` ごみ集め ／ `index.c` 節の一覧と索引 ／ `builtins.c` 組み込み述語 ／ `cyclic.c` 循環する項と変種の表 ／ `table.c` tabling ／ `sys.c` ファイル・時刻など ／ `lib/` ライブラリ（`INDEX.pl` は make が作る。知らない述語を呼ぶとここから自動で読む） ／ `boot.pl` Prolog で書いた部分（C に埋めこむ）
 
 ## つまずいたところ
 - 例外から戻るときは catch の環境を捨てる（`M.E = b->e[0]`）
@@ -44,7 +44,7 @@
 - 2 段目の索引（12-28。`index.c` の `deep_key`）: 第 1 引数がリストや構造のとき、先頭 48 個の中身のハッシュで節をさがす。同じ関数子の節が 8 個以上で、どの節にも変数がないときだけ作る。`run()` のふつうの道には判定を足さず、`ix_first`・`ix_next`・`look_miss` の中だけで使う。テストは `tests/index.pl`（ランダム）
 - `Clause` のよく使う項目は `code[]` のすぐ前に置く（はなすと `count` が 2 割おそくなった）
 - 分数（12-28。`K_RAT`）: `1r3`・`rdiv`・`rational`・`rationalize`・`numerator`・`denominator`。SWI に合わせた。`--iso` では `1r3` を読まない。`2^(-1)` は 0.5（SWI と同じ。12-28 作者が決めた）、`--iso` では ISO どおりエラー。`prefer_rationals` は false のまま変えられない。`tests/rat.py` で Python の Fraction とくらべる。SWI 付属の simplex が動く
-- まだない: dict、スレッド。質問の画面の矢印キー、`trace`
+- まだない: dict、スレッド
 - `occurs_check`（12-28）: `true`・`error` のとき、自分で書いた節だけ、頭に 2 回出る変数を分けて体のはじめの `=/2` にし（`lin`）、`=/2` は `uni` を呼ぶ。`run()` は変えていない。ライブラリの中では調べない
 - `write_term` の `max_depth` は `wt`（深さ `wdep`）、`variable_names` は `'$varname'(名前)` を入れて書く（質問の画面も同じ）
 - 学ぶページ（12-28。段の分け方は次郎が決めた）: `learn/` = 入門 4・初級 7・中級 7・上級 6・応用 10 課。`:::` で囲むと「答えを見る」。例は `doc/check.py` がマニュアルといっしょに確かめる
@@ -55,3 +55,6 @@
 - 12-28 に直した不具合: 端末で `;` が効かなかった（`$eol`）。属性つき変数を使ったあとに足した節で、`clause`・`listing`・`retract` の頭と体の変数が切れていた（`compile_clause` で `sbody` も写す。`tests/attclause.pl`）。`tests/` はパイプで動かすので、画面のことは `doc/check.py` で見る
 - clpfd のランダム試験: `./tpl -q tests/clpfd_rand.pl -g "go(1,2000)" -t halt`（`-g` がないと何も動かない）
 - `tests/arith.py` は計算の答えを Python で確かめる（SWI にたよらない）
+- `edit.c`（12-29）: 端末の `user_input` を `sgetc` が読むときだけ動く（`TERM` が `dumb`・空のとき、パイプのときは前のまま `getc`）。履歴に入るのは `$hist(1)`〜`$hist(0)` の間（`$query`）に読んだ行だけで、ファイルには残さない。端末は 1 行読むたびに元の設定にもどす
+- `edit.c` の折り返しは、行の始まりからの位置で計算する。カーソルの列は `sput` → `edit_out` が数える。行の終わりにふつうに 1 字打ったときは、その字だけを出す（`doc/check.py` は画面の文字をそのままくらべるので、くずさない）。テストは `tests/edit.py`
+- `trace`（12-29。`lib/trace.pl`）: エンジンは変えず、Prolog で書いた解釈系で質問を動かす。質問の画面の `$ask` が `$trace`（off・creep・leap）を見て `trace:top` に回す。節は `$ref_src`（自分で書いた静的な節）と `clause/2` から取り、元の形のない述語（ライブラリ）は中に入らずに呼ぶ。メタ述語の引数は `trace:sub`・`trace:closure` で包む。`tests/trace.sh` はほかの試験の質問を全部 trace の中でも動かしてくらべる

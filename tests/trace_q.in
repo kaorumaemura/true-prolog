@@ -1,0 +1,13 @@
+trace, sosen(ichiro,X).
+f(1,X).
+g(X).
+h([1,2],M).
+e(a).
+b(X).
+phrase(s,[a,b]).
+c(X).
+\+ oya(ken,_).
+nai(1).
+bagof(X,Y^oya(Y,X),L).
+notrace.
+g(X).

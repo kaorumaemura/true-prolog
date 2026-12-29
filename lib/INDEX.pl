@@ -29,6 +29,7 @@ auto(readutil,[read_file_to_codes/3,read_file_to_string/3,read_file_to_terms/3,r
 auto(solution_sequences,[call_nth/2,distinct/1,distinct/2,limit/2,offset/2,order_by/2,reduced/1]).
 auto(strings,[dedent_lines/3,indent_lines/3,indent_lines/4,interpolate_string/4,string_lines/2]).
 auto(terms,[foldsubterms/4,foldsubterms/5,mapargs/3,mapsubterms/3,mapsubterms_var/3,same_functor/2,same_functor/3,same_functor/4,subsumes/2,subsumes_chk/2,term_factorized/3,term_size/2,term_subsumer/3,variant/2]).
+auto(trace,[trace/0,notrace/0,tracing/0,debug/0,nodebug/0,spy/1,nospy/1,nospyall/0]).
 auto(ugraphs,[add_edges/3,add_vertices/3,complement/2,compose/3,connect_ugraph/3,del_edges/3,del_vertices/3,edges/2,neighbors/3,neighbours/3,reachable/3,top_sort/2,transitive_closure/2,transpose_ugraph/2,ugraph_layers/2,ugraph_union/3,vertices/2,vertices_edges_to_ugraph/3]).
 auto(varnumbers,[max_var_number/3,numbervars/1,varnumbers/2,varnumbers/3,varnumbers_names/3]).
 auto(yall,[(>>)/2,(>>)/3,(>>)/4,(>>)/5,(>>)/6,(>>)/7,(>>)/8,(>>)/9,(/)/2,(/)/3,(/)/4,(/)/5,(/)/6,(/)/7,(/)/8,(/)/9,is_lambda/1]).

@@ -4,7 +4,7 @@
   python3 doc/check.py fill [章...]   答えを今の画面で書きなおす（あとで必ず目で確かめる）
 ```prolog の箱 = プログラム（その章の前の箱と合わせて読みこむ）、「?- 」のある箱 = 画面（箱ごとに新しく起動）。
 行の終わりの「 ;」= ; を押す。ほかに、`名前/数` と書いた述語が本当にあるか、13 章に全部のっているかも見る。"""
-import glob, os, pty, re, select, subprocess, sys, tempfile, time
+import fcntl, glob, os, pty, re, select, struct, subprocess, sys, tempfile, termios, time
 from concurrent.futures import ThreadPoolExecutor
 DOC = os.path.dirname(os.path.abspath(__file__)); TPL = os.path.join(DOC, '..', 'tpl')
 BOX = re.compile(r'^```(\w*)\n(.*?)^```$', re.S | re.M)
@@ -22,7 +22,8 @@ def screen(text, files, cwd):
         i += 1
     pid, fd = pty.fork()
     if pid == 0:
-        os.chdir(cwd); os.environ.update(LC_ALL='C.UTF-8', TZ='Asia/Tokyo'); os.execv(TPL, [TPL, '-q'] + files)
+        fcntl.ioctl(0, termios.TIOCSWINSZ, struct.pack('HHHH', 50, 1000, 0, 0))	# 広い画面: 行を折り返さない
+        os.chdir(cwd); os.environ.update(TERM='xterm', LC_ALL='C.UTF-8', TZ='Asia/Tokyo'); os.execv(TPL, [TPL, '-q'] + files)
     out = b''
     def wait():
         nonlocal out
@@ -34,7 +35,7 @@ def screen(text, files, cwd):
                 if not d: return 'eof'
                 out += d
             elif len(out) > n:
-                if out.endswith((b'\n?- ', b'\n|: ')) or out == b'?- ': return 'prompt'
+                if out.endswith((b'\n?- ', b'\n|: ', b'\n[trace] ?- ', b'\n[debug] ?- ')) or out == b'?- ': return 'prompt'
                 if out.endswith(b' '): return 'more'
         return 'timeout'
     st = wait()
@@ -50,7 +51,7 @@ def screen(text, files, cwd):
     except OSError: pass
     os.waitpid(pid, 0)
     s = out.decode('utf8', 'replace').replace('\r', '')
-    if s.endswith('?- '): s = s[:-3]
+    s = re.sub(r'(\[\w+\] )?\?- $', '', s)
     s = '\n'.join(l.rstrip() for l in s.split('\n')).replace(cwd + '/', '')
     return s if st == 'prompt' else s + f'[{st}]\n'
 

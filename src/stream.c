@@ -28,7 +28,8 @@ int sgetc(Stream *s)
 	if (s->mpos >= s->mlen) c = -1;
 	else if (s->binary) c = (unsigned char)s->mem[s->mpos++];
 	else s->mpos += u8_get(s->mem + s->mpos, &c);
-    } else {
+    } else if (s == streams && s->tty && !s->binary && (c = edit_getc()) != -2) { if (c == '\n') streams[1].col = 0; }
+    else {
 	c = getc(s->f); if (c == '\n' && s->tty) streams[1].col = 0;	/* echo of enter moves the cursor */
 	if (c >= 0xc2 && !s->binary) {
 	    char t[5] = { c }; int n = c < 0xe0 ? 2 : c < 0xf0 ? 3 : 4;
@@ -44,7 +45,7 @@ void sungetc(Stream *s, int c) { s->pb[s->npb++] = c; if (c >= 0) { s->pos--; if
 int speekc(Stream *s) { int c = sgetc(s); sungetc(s, c); return c; }
 void sput(Stream *s, const char *p, size_t n)
 {
-    if (s->out) bput(s->out, p, n); else fwrite(p, 1, n, s->f);
+    if (s->out) bput(s->out, p, n); else { fwrite(p, 1, n, s->f); if (s->tty) edit_out(p, n); }
     for (size_t i = 0; i < n; i++) if (p[i] == '\n') { s->line++; s->col = 0; } else if ((p[i] & 0xc0) != 0x80) s->col++;
 }
 static Stream *find(Word w)

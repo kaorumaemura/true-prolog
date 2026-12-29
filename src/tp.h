@@ -272,6 +272,7 @@ typedef struct {
 } Stream;
 extern Stream streams[]; extern int cur_in, cur_out;
 int  sgetc(Stream *s);
+int  edit_getc(void); void edit_out(const char *p, size_t n); void edit_hist(bool on);	/* edit.c */
 void sungetc(Stream *s, int c);
 int  speekc(Stream *s);
 void sput(Stream *s, const char *p, size_t n);

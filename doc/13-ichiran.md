@@ -216,6 +216,8 @@
 | `must_be/2` `is_of_type/2` `current_type/3` `is_list_or_partial/1` | 種類を確かめる |
 | `type_error/2` `domain_error/2` `existence_error/2,3` `permission_error/3` `instantiation_error/1` `uninstantiation_error/1` `representation_error/1` `resource_error/1` `syntax_error/1` | 決まったエラーを投げる |
 | `assertion/1` | 成り立たなければエラー |
+| `trace/0` `notrace/0` `tracing/0` | 1 歩ずつ動かす・やめる・今そうか（[2 章](02-program.md)） |
+| `spy/1` `nospy/1` `nospyall/0` `debug/0` `nodebug/0` | 見はる述語を決める・はずす・全部はずす・見はりながら動かす・やめる |
 | `debug/1,3` `nodebug/1` `debugging/0,1,2` `list_debug_topics/0` `debug_message_context/1` | 話題ごとに書き出す・出すか決める |
 | `option/2,3` `select_option/3,4` `merge_options/3` `meta_options/3` | オプションのリスト |
 | `main/0` `argv_options/3` | 自分で書いた `main`（引数 1 個）を呼んで終わる・引数を分ける |

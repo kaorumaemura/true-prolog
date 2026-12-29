@@ -47,6 +47,21 @@ false.</pre>
 <h2 id="s5">止める・終わる</h2>
 <div class="scroll"><table><thead><tr><th scope="col">したいこと</th><th scope="col">やり方</th></tr></thead><tbody><tr><td>終わる</td><td><code>halt.</code> か Ctrl-D</td></tr>
 <tr><td>動きつづけるのを止める</td><td>Ctrl-C（<code>% interrupted</code> と出て <code>?- </code> にもどる）</td></tr></tbody></table></div>
-<p>矢印キーで前の質問を呼びもどす機能は、まだありません。</p><div class="next"><a href="manual.html">← もくじ</a><a href="02-program.html">2 プログラムを動かす →</a></div></article></div></main>
+<h2 id="s6">前の質問を呼びもどす・直す</h2>
+<p>↑ を押すと、前に打った質問がもう一度出ます。直したいところだけ直して、Enter を押します。</p>
+<div class="scroll"><table><thead><tr><th scope="col">キー</th><th scope="col">すること</th></tr></thead><tbody><tr><td>↑ ↓</td><td>前の質問・つぎの質問を出す</td></tr>
+<tr><td>← →</td><td>1 字ずつ動く（Ctrl といっしょなら 1 語ずつ）</td></tr>
+<tr><td>Home・End（Ctrl-A・Ctrl-E）</td><td>行のはじめ・終わりへ動く</td></tr>
+<tr><td>Backspace・Delete</td><td>左の字・今の字を消す</td></tr>
+<tr><td>Ctrl-U・Ctrl-K</td><td>行のはじめまで・終わりまで消す</td></tr>
+<tr><td>Ctrl-W</td><td>左の 1 語を消す（空白まで）</td></tr>
+<tr><td>Ctrl-L</td><td>画面をきれいにする</td></tr>
+<tr><td>Ctrl-C</td><td>打ちかけの質問をやめる</td></tr>
+<tr><td>Ctrl-D</td><td>何も打っていなければ終わる。打ちかけなら今の字を消す</td></tr></tbody></table></div>
+<ul>
+<li>何行かに分けて打った質問は、1 行にまとまって出ます（<code>%</code> のコメントや、行をまたぐ引用があるときは、1 行ずつ出ます）</li>
+<li>覚えているのは、終わるまでです。<code>halt.</code> で終わると消えます</li>
+<li>パイプやファイルから質問をわたすときと、環境変数 <code>TERM</code> が <code>dumb</code> か空のときは、使えません</li>
+</ul><div class="next"><a href="manual.html">← もくじ</a><a href="02-program.html">2 プログラムを動かす →</a></div></article></div></main>
 <footer><div class="wrap"><p>true-prolog 0.1　MIT ライセンス　<a href="https://github.com/kaorumaemura/true-prolog">ソースコード</a></p><p>作った人: kaorumaemura。プログラムとマニュアルは、AI の Claude Code といっしょに作りました。</p></div></footer>
 <script src="app.js"></script></body></html>

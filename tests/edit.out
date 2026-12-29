@@ -1,0 +1,285 @@
+== 前の質問
+?- X = 1.
+X = 1.
+?- Y = 2.
+Y = 2.
+?- X = 1.
+X = 1.
+?- X = 1.
+X = 1.
+?-
+== 下でもどる
+?- X = 1.
+X = 1.
+?- Y = 2.
+Y = 2.
+?- Z = 3.
+Z = 3.
+?-
+== いちばん上と下でとまる
+?- X = 1.
+X = 1.
+?- X = 5.
+X = 5.
+?-
+== とちゅうを直す
+?- X = 10+3.
+X = 10+3.
+?- X = 10-3.
+X = 10-3.
+?-
+== Home End Delete
+?- X= 123.
+X = 123.
+?-
+== Ctrl-A E K U W
+?- X = aa cc.
+Error: Syntax error: operator_expected
+?- Y = 1.
+Y = 1.
+?-
+== 語ごと
+?- X = f(zabcy, def).
+X = f(zabcy,def).
+?-
+== 漢字
+?- X = '沖での海'.
+X = 沖での海.
+?- X = '沖での海'.
+X = 沖での海.
+?-
+== 折り返し
+?- X = [aaaa,bbbb,cc
+cc,dddd,eeee].
+X = [aaaa,bbbb,cccc,
+dddd,eeee].
+?- X = [zz,aaaa,bbbb
+,cccc,dddd,eeee] .
+X = [zz,aaaa,bbbb,cc
+cc,dddd,eeee].
+?-
+== 折り返しと漢字
+?- AX = 'あいうえお
+かきくけこさaしすせ
+そ'.
+AX = あいうえおかき
+くけこさaしすせそ.
+?-
+== ちょうど端
+?- X = 123456.
+
+X = 123456.
+?- X = 1234567
+.
+X = 1234567.
+?- X = 1234.
+X = 1234.
+?-
+== 2 行の質問
+?- X = f(1,
+2).
+X = f(1,2).
+?- X = f(1, 2).
+X = f(1,2).
+?-
+== 2 行にわたる引用
+?- X = 'a\
+b'.
+X = ab.
+?-
+== 構文エラーのあと
+?- X = = 1.
+Error: Syntax error: operator_expected
+?- X == 1.
+false.
+?-
+== 同じ質問は 1 回
+?- X = 1.
+X = 1.
+?- Y = 2.
+Y = 2.
+?- Y = 2.
+Y = 2.
+?- X = 1.
+X = 1.
+?-
+== ; は履歴に入らない
+?- member(X,[a,b,c]).
+X = a ;
+X = b
+?- member(X,[a,b,c]).
+X = a
+== Ctrl-C
+?- foo(^C
+% interrupted
+?- X = 1.
+X = 1.
+?- Y = f(
+2^C
+% interrupted
+?- Y = 3.
+Y = 3.
+?-
+== 動いているときの Ctrl-C
+?- repeat, fail.
+^C% interrupted
+?- X = 1.
+X = 1.
+?-
+== Ctrl-D
+?- X = 1.
+X = 1.
+?-
+== read と名前の印
+?- write('名前: '), read(X).
+名前: xabc.
+X = xabc.
+?-
+== [user]
+?- [user].
+|: p(1).
+|: p(3).
+|:
+true.
+?- p(X).
+X = 1 ;
+X = 3.
+?-
+== まとめて貼る
+?- X = 1.
+X = 1.
+?- Y = 2.
+Y = 2.
+?- member(Z,[1,2]).
+Z = 1 ;
+Z = 2.
+?-
+== 知らないキー
+?- X  = 1.
+X = 1.
+?-
+== 色つきの印
+?- ansi_format([fg(red)],'N: ',[]), read(X).
+N: xab.
+X = xab.
+?-
+== 端で折り返す印
+?- write(
+'漢字漢字
+漢: '), r
+ead(X).
+漢字漢字
+漢: xabc.
+
+X = xabc.
+?-
+== trace
+?- [user].
+|: f(X) :- g(X), X > 1.
+|: g(1).
+|: g(2).
+|:
+true.
+?- trace, f(X).
+   Call: (1) f(_) ?
+   Call: (2) g(_) ?
+   Exit: (2) g(1) ?
+   Call: (2) 1>1 ?
+   Fail: (2) 1>1 ?
+   Redo: (2) g(1) ?
+   Exit: (2) g(2) ?
+   Call: (2) 2>1 ?
+   Exit: (2) 2>1 ?
+   Exit: (1) f(2) ?
+X = 2.
+[trace] ?- g(5).
+   Call: (1) g(5) ?
+   Fail: (1) g(5) ?
+false.
+[trace] ?-
+notrace.
+true.
+?- g(X).
+X = 1
+?-
+== trace の s l n a h
+?- [user].
+|: f(X) :- g(X), X > 1.
+|: g(1).
+|: g(2).
+|:
+true.
+?- trace.
+true.
+[trace] ?- f(X).
+   Call: (1) f(_) ?
+   Call: (2) g(_) ? s
+   Exit: (2) g(1) ? s
+   Call: (2) 1>1 ? l
+X = 2.
+[trace] ?- f(X).
+   Call: (1) f(_) ? a
+% interrupted
+[trace] ?- f(X).
+   Call: (1) f(_) ? x
+   Enter: next            s: skip to the end of this goal
+   l: to next spy point   n: no more tracing
+   r: retry (Exit, Fail)  f: fail (Call, Exit)   a: abort
+   Call: (1) f(_) ? n
+X = 2.
+?- f(X).
+X = 2.
+?-
+== trace の r f
+?- [user].
+|: g(1).
+|: g(2).
+|:
+true.
+?- trace.
+true.
+[trace] ?- g(X).
+   Call: (1) g(_) ?
+   Exit: (1) g(1) ? r
+   Exit: (1) g(1) ?
+X = 1 ;
+   Redo: (1) g(1) ?
+   Exit: (1) g(2) ? f
+   Fail: (1) g(_) ?
+false.
+[trace] ?- g(7).
+   Call: (1) g(7) ? f
+   Fail: (1) g(7) ? r
+   Fail: (1) g(7) ?
+false.
+[trace] ?-
+== spy
+?- [user].
+|: f(X) :- g(X), X > 1.
+|: g(1).
+|: g(2).
+|:
+true.
+?- spy(g/1).
+% Spy point on g/1
+true.
+[debug] ?- f(X).
+   Call: (2) g(_) ? l
+   Exit: (2) g(1) ? l
+   Redo: (2) g(1) ? l
+   Exit: (2) g(2) ? l
+X = 2.
+[debug] ?- nospy(g).
+% No spy point on g/1
+true.
+[debug] ?- f(X).
+X = 2.
+[debug] ?- nospyall.
+true.
+?- spy(nai).
+Error: Unknown procedure nai
+?-
+== Ctrl-L
+?- Y = 2.
+Y = 2.
+?-

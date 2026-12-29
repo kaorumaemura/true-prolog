@@ -2777,7 +2777,22 @@ false.</pre>
 <h2>止める・終わる</h2>
 <div class="scroll"><table><thead><tr><th scope="col">したいこと</th><th scope="col">やり方</th></tr></thead><tbody><tr><td>終わる</td><td><code>halt.</code> か Ctrl-D</td></tr>
 <tr><td>動きつづけるのを止める</td><td>Ctrl-C（<code>% interrupted</code> と出て <code>?- </code> にもどる）</td></tr></tbody></table></div>
-<p>矢印キーで前の質問を呼びもどす機能は、まだありません。</p></section><section class="sho"><h1 id="02-program">2 プログラムを動かす</h1>
+<h2>前の質問を呼びもどす・直す</h2>
+<p>↑ を押すと、前に打った質問がもう一度出ます。直したいところだけ直して、Enter を押します。</p>
+<div class="scroll"><table><thead><tr><th scope="col">キー</th><th scope="col">すること</th></tr></thead><tbody><tr><td>↑ ↓</td><td>前の質問・つぎの質問を出す</td></tr>
+<tr><td>← →</td><td>1 字ずつ動く（Ctrl といっしょなら 1 語ずつ）</td></tr>
+<tr><td>Home・End（Ctrl-A・Ctrl-E）</td><td>行のはじめ・終わりへ動く</td></tr>
+<tr><td>Backspace・Delete</td><td>左の字・今の字を消す</td></tr>
+<tr><td>Ctrl-U・Ctrl-K</td><td>行のはじめまで・終わりまで消す</td></tr>
+<tr><td>Ctrl-W</td><td>左の 1 語を消す（空白まで）</td></tr>
+<tr><td>Ctrl-L</td><td>画面をきれいにする</td></tr>
+<tr><td>Ctrl-C</td><td>打ちかけの質問をやめる</td></tr>
+<tr><td>Ctrl-D</td><td>何も打っていなければ終わる。打ちかけなら今の字を消す</td></tr></tbody></table></div>
+<ul>
+<li>何行かに分けて打った質問は、1 行にまとまって出ます（<code>%</code> のコメントや、行をまたぐ引用があるときは、1 行ずつ出ます）</li>
+<li>覚えているのは、終わるまでです。<code>halt.</code> で終わると消えます</li>
+<li>パイプやファイルから質問をわたすときと、環境変数 <code>TERM</code> が <code>dumb</code> か空のときは、使えません</li>
+</ul></section><section class="sho"><h1 id="02-program">2 プログラムを動かす</h1>
 <h2>読みこむ</h2>
 <div class="scroll"><table><thead><tr><th scope="col">書き方</th><th scope="col">動き</th></tr></thead><tbody><tr><td><code>./tpl a.pl b.pl</code></td><td>起動するときに読みこむ</td></tr>
 <tr><td><code>?- consult(&#x27;a.pl&#x27;).</code></td><td>あとから読みこむ。もう一度読むと、前の中身と入れかわる</td></tr>
@@ -2831,6 +2846,40 @@ main(Args) :- format("引数は ~w です~n", [Args]).</code></pre>
 <tr><td>1</td><td><code>-g</code> のゴールか <code>main</code> が失敗した</td></tr>
 <tr><td>2</td><td><code>-g</code> のゴールか <code>main</code> でエラーが起きた</td></tr>
 <tr><td>n</td><td><code>halt(n)</code> で終わった</td></tr></tbody></table></div>
+<h2>1 歩ずつ動かす（<code>trace</code>）</h2>
+<p>答えが思ったのとちがうときは、<code>trace</code> で動きを 1 歩ずつ見ます。</p>
+<pre tabindex="0"><code>oya(ichiro, taro).
+oya(taro, hana).
+mago(X, Z) :- oya(X, Y), oya(Y, Z).</code></pre>
+<pre class="gamen" tabindex="0"><b>?- trace, mago(ichiro, X).</b>
+   Call: (1) mago(ichiro,_G259) ?
+   Call: (2) oya(ichiro,_G729) ?
+   Exit: (2) oya(ichiro,taro) ?
+   Call: (2) oya(taro,_G259) ?
+   Exit: (2) oya(taro,hana) ?
+   Exit: (1) mago(ichiro,hana) ?
+X = hana.</pre>
+<p><code>?</code> で止まるたびに Enter を押すと、つぎへ進みます。<code>(2)</code> は呼び出しの深さです。</p>
+<div class="scroll"><table><thead><tr><th scope="col">表示</th><th scope="col">意味</th></tr></thead><tbody><tr><td><code>Call</code></td><td>これから調べる</td></tr>
+<tr><td><code>Exit</code></td><td>成り立った</td></tr>
+<tr><td><code>Redo</code></td><td>もどってきて、ほかの答えをさがす</td></tr>
+<tr><td><code>Fail</code></td><td>成り立たなかった</td></tr>
+<tr><td><code>Exception</code></td><td>エラーになった</td></tr></tbody></table></div>
+<p><code>?</code> のところで、字と Enter を押すと、ほかの動きになります。</p>
+<div class="scroll"><table><thead><tr><th scope="col">字</th><th scope="col">動き</th></tr></thead><tbody><tr><td>Enter だけ</td><td>1 歩進む</td></tr>
+<tr><td><code>s</code></td><td>そのゴールが終わるまで、中を見せずに進む</td></tr>
+<tr><td><code>l</code></td><td>見はっている述語（<code>spy</code>）まで進む。なければ最後まで動く</td></tr>
+<tr><td><code>r</code></td><td>そのゴールをもう一度やり直す（<code>Exit</code>・<code>Fail</code> のとき）</td></tr>
+<tr><td><code>f</code></td><td>成り立たなかったことにする（<code>Call</code>・<code>Exit</code> のとき）</td></tr>
+<tr><td><code>n</code></td><td>見るのをやめて、最後まで動かす</td></tr>
+<tr><td><code>a</code></td><td>質問をやめて <code>?- </code> にもどる</td></tr></tbody></table></div>
+<ul>
+<li><code>trace</code> を使ったあとは、つぎの質問も 1 歩ずつになり、<code>[trace] ?- </code> と出ます。<code>notrace.</code> でやめます</li>
+<li><code>spy(oya/2).</code> とすると、<code>oya</code> のところだけで止まります。印は <code>[debug] ?- </code> です。<code>nospyall.</code> で全部はずします</li>
+<li>見えるのは、自分で書いた述語の中です。<code>append/3</code> などのライブラリは、呼び出しと答えだけが出ます。<code>findall/3</code> や <code>maplist/3</code> にわたしたゴールは、中も見えます</li>
+<li>プログラムの中に書いた <code>trace</code> は、つぎの質問から効きます</li>
+<li>見ている間はおそくなります。使わないときの速さは変わりません</li>
+</ul>
 <h2>ファイルの中の命令</h2>
 <p><code>:-</code> で始まる行は、読みこみの途中で動きます。</p>
 <pre tabindex="0"><code>:- dynamic kazu/1.
@@ -3582,9 +3631,7 @@ true.
 <b>?- X = '.'(a, []).</b>
 X = [a].</pre>
 <h2>まだないもの</h2>
-<div class="scroll"><table><thead><tr><th scope="col">もの</th><th scope="col">かわり</th></tr></thead><tbody><tr><td>矢印キーでの質問の呼びもどし</td><td>なし</td></tr>
-<tr><td><code>trace</code>・<code>spy</code>（1 歩ずつ動かす）</td><td><code>print/1</code> や <code>debug/3</code> で書き出す</td></tr>
-<tr><td>スレッド</td><td>なし（<code>with_mutex/2</code> などは名前だけあり、そのまま動く）</td></tr>
+<div class="scroll"><table><thead><tr><th scope="col">もの</th><th scope="col">かわり</th></tr></thead><tbody><tr><td>スレッド</td><td>なし（<code>with_mutex/2</code> などは名前だけあり、そのまま動く）</td></tr>
 <tr><td>辞書（dict <code>_{a:1}</code>）</td><td><code>assoc</code>・<code>rbtrees</code></td></tr>
 <tr><td><code>csv</code>・<code>http</code>・<code>json</code>・<code>settings</code>・<code>persistency</code> などのライブラリ</td><td>なし</td></tr>
 <tr><td>画面（GUI）・C とつなぐしくみ</td><td>なし</td></tr></tbody></table></div>
@@ -3793,6 +3840,8 @@ false.</pre>
 <div class="scroll"><table><thead><tr><th scope="col">述語</th><th scope="col">意味</th></tr></thead><tbody><tr><td><code>must_be/2</code> <code>is_of_type/2</code> <code>current_type/3</code> <code>is_list_or_partial/1</code></td><td>種類を確かめる</td></tr>
 <tr><td><code>type_error/2</code> <code>domain_error/2</code> <code>existence_error/2,3</code> <code>permission_error/3</code> <code>instantiation_error/1</code> <code>uninstantiation_error/1</code> <code>representation_error/1</code> <code>resource_error/1</code> <code>syntax_error/1</code></td><td>決まったエラーを投げる</td></tr>
 <tr><td><code>assertion/1</code></td><td>成り立たなければエラー</td></tr>
+<tr><td><code>trace/0</code> <code>notrace/0</code> <code>tracing/0</code></td><td>1 歩ずつ動かす・やめる・今そうか（<a href="#02-program">2 章</a>）</td></tr>
+<tr><td><code>spy/1</code> <code>nospy/1</code> <code>nospyall/0</code> <code>debug/0</code> <code>nodebug/0</code></td><td>見はる述語を決める・はずす・全部はずす・見はりながら動かす・やめる</td></tr>
 <tr><td><code>debug/1,3</code> <code>nodebug/1</code> <code>debugging/0,1,2</code> <code>list_debug_topics/0</code> <code>debug_message_context/1</code></td><td>話題ごとに書き出す・出すか決める</td></tr>
 <tr><td><code>option/2,3</code> <code>select_option/3,4</code> <code>merge_options/3</code> <code>meta_options/3</code></td><td>オプションのリスト</td></tr>
 <tr><td><code>main/0</code> <code>argv_options/3</code></td><td>自分で書いた <code>main</code>（引数 1 個）を呼んで終わる・引数を分ける</td></tr></tbody></table></div>

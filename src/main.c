@@ -1,5 +1,6 @@
 #include "tp.h"
 #include <pthread.h>
+#include <signal.h>
 #include <sys/mman.h>
 #include <sys/resource.h>
 extern const char boot_pl[];
@@ -31,5 +32,6 @@ int main(int argc, char **argv)
     gargc = argc; gargv = argv; pthread_t t; pthread_attr_t at; pthread_attr_init(&at);
     size_t n = (size_t)CSTACK; void *p = mmap(NULL, n, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE | MAP_STACK, -1, 0);
     if (p == MAP_FAILED || pthread_attr_setstack(&at, p, n) || pthread_create(&t, &at, start, p)) { perror("thread"); return 2; }
+    sigset_t ss; sigemptyset(&ss); sigaddset(&ss, SIGTSTP); pthread_sigmask(SIG_BLOCK, &ss, NULL);	/* ^Z must stop the thread which edits the line */
     pthread_join(t, NULL); return 0;
 }
