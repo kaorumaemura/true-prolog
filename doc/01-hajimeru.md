@@ -36,6 +36,10 @@ parent(ichiro, ken).
 grandparent(X, Z) :- parent(X, Y), parent(Y, Z).
 ```
 
+- `parent(taro, ichiro)` は「太郎は一郎の親」と読みます
+- 最後の行は「X は Z の祖父母。もし X が Y の親で、Y が Z の親ならば」と読みます。ちょうど 2 代上です
+- 何代でもさかのぼる「先祖」は、自分をもう一度呼ぶ書き方になります（[初級の 1 課](shokyu-1.md)）
+
 `./tpl rei.pl` で起動すると、`?- ` が出ます。質問を書いて、最後に `.` を付けて Enter を押します。
 
 ```

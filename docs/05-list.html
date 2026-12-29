@@ -107,7 +107,7 @@ L = [a,bb,ccc].</pre>
 <tr><td><code>msort/2</code>・<code>keysort/2</code></td><td>残す</td></tr>
 <tr><td><code>sort/4</code></td><td><code>@&lt;</code>・<code>@&gt;</code> は消す、<code>@=&lt;</code>・<code>@&gt;=</code> は残す</td></tr>
 <tr><td><code>predsort/3</code></td><td>くらべた答えが <code>=</code> なら消す</td></tr></tbody></table></div>
-<p>順番は「変数 → 数 → アトム → 文字列 → 複合項」です。</p>
+<p>順番は「変数 → 数 → 文字列 → アトム → 複合項」です。</p>
 <h2 id="s6">名前と値の表</h2>
 <pre class="gamen" tabindex="0"><b>?- list_to_assoc([a-1, b-2], _T), put_assoc(c, _T, 3, _T2), get_assoc(c, _T2, V), assoc_to_list(_T2, L).</b>
 V = 3,

@@ -26,6 +26,11 @@ parent(taro, hanako).
 parent(ichiro, ken).
 
 grandparent(X, Z) :- parent(X, Y), parent(Y, Z).</code></pre>
+<ul>
+<li><code>parent(taro, ichiro)</code> は「太郎は一郎の親」と読みます</li>
+<li>最後の行は「X は Z の祖父母。もし X が Y の親で、Y が Z の親ならば」と読みます。ちょうど 2 代上です</li>
+<li>何代でもさかのぼる「先祖」は、自分をもう一度呼ぶ書き方になります（<a href="shokyu-1.html">初級の 1 課</a>）</li>
+</ul>
 <p><code>./tpl rei.pl</code> で起動すると、<code>?- </code> が出ます。質問を書いて、最後に <code>.</code> を付けて Enter を押します。</p>
 <pre class="gamen" tabindex="0"><b>?- parent(taro, ichiro).</b>
 true

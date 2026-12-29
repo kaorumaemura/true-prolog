@@ -14,7 +14,7 @@
 <ul>
 <li>true-prolog を入れます。入れ方は<a href="#01-hajimeru">マニュアルの 1 章</a>にあります</li>
 <li>プログラムは、好きなエディターで <code>rei.pl</code> という名前で保存します</li>
-<li><code>./tpl rei.pl</code> で起動します。直したら <code>make.</code> と打つと読み直します</li>
+<li><code>./tpl rei.pl</code> で起動します。直したら <code>[rei].</code> と打つと読み直します</li>
 <li>終わるときは <code>halt.</code> です</li>
 </ul>
 <p>白い箱はファイルに書くプログラム、黒い箱は画面です。黒い箱の太い字が、自分で打つところです。</p></section><section class="sho"><h1 id="nyumon-1">1 事実と質問</h1>
@@ -46,7 +46,7 @@ X = soba.
 <b>?- suki(X, ramen).</b>
 X = taro ;
 X = hanako</pre>
-<p>答えが出て止まったら、<code>;</code> を押すとつぎの答えをさがします。もういらないときは Enter です。</p>
+<p>答えが出て止まったら、<code>;</code> と Enter を押すと、つぎの答えをさがします。もういらないときは Enter だけです。</p>
 <p>同じ事実から、「太郎は何が好きか」も「ラーメンが好きなのはだれか」も聞けました。これが Prolog のおもしろいところです。</p>
 <h2>2 つのことを同時に聞く</h2>
 <p><code>,</code> は「かつ」です。太郎も花子も好きなものを聞きます。</p>
@@ -902,7 +902,7 @@ Bun = [sakana,ga,neko,wo,taberu].</pre>
 <p>2 つ目は逆向きです。意味をわたすと、文を作りました。</p>
 <h2>文字を読む</h2>
 <p>文字の並びも、同じように読めます。<code>&quot;...&quot;</code> はその文字、<code>{ }</code> の中はふつうのゴールです。</p>
-<p>「3 個 100 円」のような書き方を読んで、代金を出してみます。</p>
+<p><code>3ko 100en</code>（1 個 100 円のものを 3 個）のような書き方を読んで、代金を出してみます。</p>
 <pre tabindex="0"><code>:- set_prolog_flag(double_quotes, codes).
 :- use_module(library(dcg/basics)).
 
@@ -2777,6 +2777,11 @@ parent(taro, hanako).
 parent(ichiro, ken).
 
 grandparent(X, Z) :- parent(X, Y), parent(Y, Z).</code></pre>
+<ul>
+<li><code>parent(taro, ichiro)</code> は「太郎は一郎の親」と読みます</li>
+<li>最後の行は「X は Z の祖父母。もし X が Y の親で、Y が Z の親ならば」と読みます。ちょうど 2 代上です</li>
+<li>何代でもさかのぼる「先祖」は、自分をもう一度呼ぶ書き方になります（<a href="#shokyu-1">初級の 1 課</a>）</li>
+</ul>
 <p><code>./tpl rei.pl</code> で起動すると、<code>?- </code> が出ます。質問を書いて、最後に <code>.</code> を付けて Enter を押します。</p>
 <pre class="gamen" tabindex="0"><b>?- parent(taro, ichiro).</b>
 true
@@ -2871,14 +2876,14 @@ main(Args) :- format("引数は ~w です~n", [Args]).</code></pre>
 <p>答えが思ったのとちがうときは、<code>trace</code> で動きを 1 歩ずつ見ます。</p>
 <pre tabindex="0"><code>oya(ichiro, taro).
 oya(taro, hana).
-mago(X, Z) :- oya(X, Y), oya(Y, Z).</code></pre>
-<pre class="gamen" tabindex="0"><b>?- trace, mago(ichiro, X).</b>
-   Call: (1) mago(ichiro,_G259) ?
+sofubo(X, Z) :- oya(X, Y), oya(Y, Z).</code></pre>
+<pre class="gamen" tabindex="0"><b>?- trace, sofubo(ichiro, X).</b>
+   Call: (1) sofubo(ichiro,_G259) ?
    Call: (2) oya(ichiro,_G729) ?
    Exit: (2) oya(ichiro,taro) ?
    Call: (2) oya(taro,_G259) ?
    Exit: (2) oya(taro,hana) ?
-   Exit: (1) mago(ichiro,hana) ?
+   Exit: (1) sofubo(ichiro,hana) ?
 X = hana.</pre>
 <p><code>?</code> で止まるたびに Enter を押すと、つぎへ進みます。<code>(2)</code> は呼び出しの深さです。</p>
 <div class="scroll"><table><thead><tr><th scope="col">表示</th><th scope="col">意味</th></tr></thead><tbody><tr><td><code>Call</code></td><td>これから調べる</td></tr>
@@ -3266,7 +3271,7 @@ L = [a,bb,ccc].</pre>
 <tr><td><code>msort/2</code>・<code>keysort/2</code></td><td>残す</td></tr>
 <tr><td><code>sort/4</code></td><td><code>@&lt;</code>・<code>@&gt;</code> は消す、<code>@=&lt;</code>・<code>@&gt;=</code> は残す</td></tr>
 <tr><td><code>predsort/3</code></td><td>くらべた答えが <code>=</code> なら消す</td></tr></tbody></table></div>
-<p>順番は「変数 → 数 → アトム → 文字列 → 複合項」です。</p>
+<p>順番は「変数 → 数 → 文字列 → アトム → 複合項」です。</p>
 <h2>名前と値の表</h2>
 <pre class="gamen" tabindex="0"><b>?- list_to_assoc([a-1, b-2], _T), put_assoc(c, _T, 3, _T2), get_assoc(c, _T2, V), assoc_to_list(_T2, L).</b>
 V = 3,

@@ -89,17 +89,17 @@ chmod +x aisatsu
 ```prolog
 oya(ichiro, taro).
 oya(taro, hana).
-mago(X, Z) :- oya(X, Y), oya(Y, Z).
+sofubo(X, Z) :- oya(X, Y), oya(Y, Z).
 ```
 
 ```
-?- trace, mago(ichiro, X).
-   Call: (1) mago(ichiro,_G259) ?
+?- trace, sofubo(ichiro, X).
+   Call: (1) sofubo(ichiro,_G259) ?
    Call: (2) oya(ichiro,_G729) ?
    Exit: (2) oya(ichiro,taro) ?
    Call: (2) oya(taro,_G259) ?
    Exit: (2) oya(taro,hana) ?
-   Exit: (1) mago(ichiro,hana) ?
+   Exit: (1) sofubo(ichiro,hana) ?
 X = hana.
 ```
 

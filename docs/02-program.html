@@ -62,14 +62,14 @@ main(Args) :- format("引数は ~w です~n", [Args]).</code></pre>
 <p>答えが思ったのとちがうときは、<code>trace</code> で動きを 1 歩ずつ見ます。</p>
 <pre tabindex="0"><code>oya(ichiro, taro).
 oya(taro, hana).
-mago(X, Z) :- oya(X, Y), oya(Y, Z).</code></pre>
-<pre class="gamen" tabindex="0"><b>?- trace, mago(ichiro, X).</b>
-   Call: (1) mago(ichiro,_G259) ?
+sofubo(X, Z) :- oya(X, Y), oya(Y, Z).</code></pre>
+<pre class="gamen" tabindex="0"><b>?- trace, sofubo(ichiro, X).</b>
+   Call: (1) sofubo(ichiro,_G259) ?
    Call: (2) oya(ichiro,_G729) ?
    Exit: (2) oya(ichiro,taro) ?
    Call: (2) oya(taro,_G259) ?
    Exit: (2) oya(taro,hana) ?
-   Exit: (1) mago(ichiro,hana) ?
+   Exit: (1) sofubo(ichiro,hana) ?
 X = hana.</pre>
 <p><code>?</code> で止まるたびに Enter を押すと、つぎへ進みます。<code>(2)</code> は呼び出しの深さです。</p>
 <div class="scroll"><table><thead><tr><th scope="col">表示</th><th scope="col">意味</th></tr></thead><tbody><tr><td><code>Call</code></td><td>これから調べる</td></tr>
