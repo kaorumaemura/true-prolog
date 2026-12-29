@@ -110,6 +110,8 @@ def names():
                 elif '13-' in f: listed.add((n, a))
     miss = sorted(have - listed)
     if miss: print(f'13 章にない述語 {len(miss)}:', ' '.join(f'{n}/{a}' for n, a in miss)); bad += 1
+    top = re.search(r'述語 (\d+) 個', open(DOC + '/../site/build.py').read().split('PRED', 1)[1])[1]
+    if int(top) != len(have): print(f'最初のページの述語の数がちがう: {top}（site/build.py）'); bad += 1
     print(f'述語 {len(have)} 個、説明あり {len(have & listed)}'); return bad
 
 if __name__ == '__main__':

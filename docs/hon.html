@@ -37,6 +37,7 @@ true.
 <b>?- suki(ken, soba).</b>
 false.</pre>
 <p><code>true</code> は「はい」、<code>false</code> は「いいえ」です。くわしく言うと、<code>false</code> は「書いてあることからは、そうだと言えない」という意味です。</p>
+<p>打ちまちがえたときは、↑ を押すと前の質問が出ます。← → で動いて、直して Enter を押します。</p>
 <h2>変数でたずねる</h2>
 <p><strong>大文字</strong>で始まる名前は変数です。「何か」の置き場所だと思ってください。</p>
 <pre class="gamen" tabindex="0"><b>?- suki(taro, X).</b>
@@ -591,6 +592,26 @@ false.</pre>
 調べる: soba 700円
 H = soba.</pre>
 <p><code>ramen</code> で失敗してもどり、<code>soba</code> に進んだのが見えます。後もどりは目に見えないので、こうして見えるようにすると、よく分かります。直したら、書き出す行は消します。</p>
+<h2>1 歩ずつ見る</h2>
+<p><code>trace</code> を使うと、プログラムを書きかえずに、動きを 1 歩ずつ見られます。「800 円以上なら 1 割引き」の規則を書きましたが、うまく動きません。</p>
+<pre tabindex="0"><code>harau(H, G) :- nedan(H, N), N &lt; 800, G is N * 9 // 10.</code></pre>
+<pre class="gamen" tabindex="0"><b>?- harau(ramen, G).</b>
+false.
+<b>?- trace, harau(ramen, G).</b>
+   Call: (1) harau(ramen,_G69) ?
+   Call: (2) nedan(ramen,_G70) ?
+   Exit: (2) nedan(ramen,900) ?
+   Call: (2) 900&lt;800 ?
+   Fail: (2) 900&lt;800 ?
+   Fail: (1) harau(ramen,_G69) ?
+false.</pre>
+<p><code>?</code> で止まるたびに、Enter を押して進みます。<code>Call</code> は「これから調べる」、<code>Exit</code> は「成り立った」、<code>Fail</code> は「成り立たなかった」です。</p>
+<p>はじめて <code>Fail</code> が出たところを見ます。<code>900&lt;800</code> です。「800 円以上」なのに、くらべる向きが逆でした。<code>N &gt;= 800</code> に直します。</p>
+<ul>
+<li>とちゅうで見るのをやめるときは、<code>?</code> のところで <code>n</code> を押します</li>
+<li>終わったら <code>notrace.</code> と打って、ふつうの動きにもどします</li>
+<li>くわしい使い方は、マニュアルの <a href="#02-program">2 章</a>にあります</li>
+</ul>
 <h2>まちがいを待ちぶせする</h2>
 <p>直したところが、あとでまたこわれることがあります。正しい答えを書いておき、いつでも全部ためせるようにします。</p>
 <pre tabindex="0"><code>tesuto(goukei(ramen, soba, 1600)).

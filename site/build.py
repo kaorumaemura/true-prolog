@@ -124,13 +124,15 @@ def main():
          dict(name='式を逆から解く', note='', parts=rec('?- X*Y #= 12, [X,Y] ins 2..6,\n   label([X,Y]).\n ;\n ;\n ;\n ;\n', ':- use_module(library(clpfd)).\n')),
          dict(name='正確に計算する', note='整数は何けたでも、分数は分数のまま計算します。', parts=rec('?- X is 2 ** 150.\n?- X is 1r3 + 1r6.\n?- X is 0.1 + 0.2, Y is 1r10 + 2r10.\n'))]
     tabs = ''.join(f'<button type="button" role="tab" aria-selected="{str(i == 0).lower()}">{k["name"]}</button>' for i, k in enumerate(K))
-    pred = re.search(r'述語 (\d+) 個', os.environ.get('PRED', '述語 886 個'))[1]
+    pred = re.search(r'述語 (\d+) 個', os.environ.get('PRED', '述語 894 個'))[1]
     feat = [('規格に合わせる', 'ISO の規格（13211-1）が土台です。<code>--iso</code> で、規格にない書き方を止められます。', '12-kimari'),
             ('大きい整数と分数', '整数に上限はありません。<code>1r3</code> は 3 分の 1 のまま計算します。', '04-keisan'),
             ('整数の制約', '決まりを書けば、合う値をさがします。数独も短く書けます。', '10-seiyaku'),
             ('止まらない書き方も止まる', '<code>:- table</code> を付けると、前の答えをおぼえて使います。', '06-oboeru'),
             ('文を読む', '文字や言葉の並びを、規則（DCG）で読みとります。', '09-dcg'),
-            ('スクリプトになる', '<code>#!</code> を書けば、コマンドのように動かせます。', '02-program')]
+            ('スクリプトになる', '<code>#!</code> を書けば、コマンドのように動かせます。', '02-program'),
+            ('1 歩ずつ見る', '<code>trace</code> で、答えが出るまでの動きを 1 歩ずつ見られます。まちがいさがしに使います。', '02-program'),
+            ('前の質問を直して使う', '↑ で前の質問を出し、← → で動いて直せます。', '01-hajimeru')]
     page('index.html', 'true-prolog — C で書いた Prolog', 'C で書いた、速くて正確な Prolog 処理系。日本語のマニュアルつき。', f'''
 <div class="wrap hero"><div><h1>答えを、正しく、<br>はやく。</h1>
 <p>true-prolog は、C で書いた新しい Prolog 処理系です。ISO の規格に合わせ、規格にないものは SWI-Prolog に合わせています。</p>
