@@ -96,12 +96,37 @@ W = 1024.
 X = 1.4142135623730951,
 Y = 3.141592653589793.</pre>
 <p>三角の関数の角度はラジアンです。30 度は <code>30 * pi / 180</code> と書きます。</p>
-<h2 id="s6">くらべる</h2>
+<h2 id="s6">複素数</h2>
+<p><code>library(complex)</code> を読みこむと、<code>:=</code> で複素数の計算ができます。<code>i</code> が虚数単位です。自動では読みこまれません。</p>
+<pre class="gamen" tabindex="0"><b>?- use_module(library(complex)).</b>
+true.
+<b>?- Z := (1+2*i)*(3-i).</b>
+Z = 5+5*i.
+<b>?- Z := (1+2*i)/(3-4*i).</b>
+Z = -0.2+0.4*i.
+<b>?- Z := (1+i)^10.</b>
+Z = 32*i.
+<b>?- Z := sqrt(-4).</b>
+Z = 2.0*i.
+<b>?- Z := i^i.</b>
+Z = 0.20787957635076193.
+<b>?- X := 3+4*i, R := abs(X), C := conj(X).</b>
+X = 3+4*i,
+R = 5.0,
+C = 3-4*i.
+<b>?- Z := 1/(100 + 2*pi*50*0.1*i).</b>
+Z = 0.009101698376462753-0.0028593828754685537*i.</pre>
+<p>答えは <code>5+5*i</code> のような項なので、次の式にそのまま使えます。虚部が 0 のときは、ふつうの数になります。</p>
+<div class="scroll"><table><thead><tr><th scope="col">種類</th><th scope="col">使えるもの</th></tr></thead><tbody><tr><td>四則・べき乗</td><td><code>+</code> <code>-</code> <code>*</code> <code>/</code> <code>^</code> <code>**</code>（べきは複素数でもよい）</td></tr>
+<tr><td>部分</td><td><code>re</code>（実部）<code>im</code>（虚部）<code>abs</code>（大きさ）<code>arg</code>（角度）<code>conj</code>（共役）</td></tr>
+<tr><td>関数</td><td><code>sqrt</code> <code>exp</code> <code>log</code> <code>sin</code> <code>cos</code></td></tr></tbody></table></div>
+<p>ほかの関数は、<code>is</code> と同じようにふつうの数だけに使えます。答えがいくつもあるもの（<code>sqrt</code>・<code>log</code>・べき乗）は、角度を -π から π の間にとったときの 1 つだけを返します。</p>
+<h2 id="s7">くらべる</h2>
 <div class="scroll"><table><thead><tr><th scope="col">書き方</th><th scope="col">意味</th></tr></thead><tbody><tr><td><code>=:=</code> <code>=\=</code> <code>&lt;</code> <code>=&lt;</code> <code>&gt;</code> <code>&gt;=</code></td><td>計算してからくらべる</td></tr>
 <tr><td><code>==</code> <code>\==</code></td><td>計算しないで、同じ形かくらべる</td></tr>
 <tr><td><code>@&lt;</code> <code>@=&lt;</code> <code>@&gt;</code> <code>@&gt;=</code></td><td>どんな項でも順番をつけてくらべる</td></tr></tbody></table></div>
 <p>「以下」は <code>=&lt;</code> です（<code>&lt;=</code> ではありません）。</p>
-<h2 id="s7">よくあるエラー</h2>
+<h2 id="s8">よくあるエラー</h2>
 <pre class="gamen" tabindex="0"><b>?- X is a + 1.</b>
 Error: (is)/2: Type error: `evaluable' expected, found `a/0'
 <b>?- X is Y + 1.</b>

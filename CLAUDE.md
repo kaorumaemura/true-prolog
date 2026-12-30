@@ -45,6 +45,7 @@
 - `Clause` のよく使う項目は `code[]` のすぐ前に置く（はなすと `count` が 2 割おそくなった）
 - 分数（12-28。`K_RAT`）: `1r3`・`rdiv`・`rational`・`rationalize`・`numerator`・`denominator`。SWI に合わせた。`--iso` では `1r3` を読まない。`2^(-1)` は 0.5（SWI と同じ。12-28 作者が決めた）、`--iso` では ISO どおりエラー。`prefer_rationals` は false のまま変えられない。`tests/rat.py` で Python の Fraction とくらべる。SWI 付属の simplex が動く
 - まだない: dict、スレッド
+- 複素数（12-30。`lib/complex.pl`）: `Z := (1+2*i)*(3-i)`。C は変えていない。`:=` は前からある演算子（800）。`clpfd` と同じで自動では読まない（`INDEX.pl` に入れない）。負の実数の角度はいつも π（−0.0 でも）。`tests/complex.py` で Python とくらべる
 - `occurs_check`（12-28）: `true`・`error` のとき、自分で書いた節だけ、頭に 2 回出る変数を分けて体のはじめの `=/2` にし（`lin`）、`=/2` は `uni` を呼ぶ。`run()` は変えていない。ライブラリの中では調べない
 - `write_term` の `max_depth` は `wt`（深さ `wdep`）、`variable_names` は `'$varname'(名前)` を入れて書く（質問の画面も同じ）
 - 学ぶページ（12-28。段の分け方は次郎が決めた）: `learn/` = 入門 4・初級 7・中級 7・上級 6・応用 10 課。`:::` で囲むと「答えを見る」。例は `doc/check.py` がマニュアルといっしょに確かめる

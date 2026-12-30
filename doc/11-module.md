@@ -40,6 +40,7 @@ main :- nibai(21, X), print(X), nl.
 | `assoc`・`rbtrees`・`pairs`・`heaps`・`ordsets`・`nb_set`・`ugraphs` | 表・集まり・グラフ |
 | `readutil`・`pure_input`・`strings`・`dcg/basics`・`dcg/high_order` | 読む |
 | `clpfd` | 整数の制約 |
+| `complex` | 複素数の計算（[4 章](04-keisan.md)） |
 | `random`・`date`・`gensym`・`base64`・`ansi_term` | 乱数・日付・名前作り・変換・色 |
 | `option`・`error`・`debug`・`main` | プログラムを書く助け |
 | `terms`・`occurs`・`varnumbers`・`prolog_code`・`ctypes` | 項や文字を調べる |

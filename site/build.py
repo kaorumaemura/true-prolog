@@ -124,7 +124,7 @@ def main():
          dict(name='式を逆から解く', note='', parts=rec('?- X*Y #= 12, [X,Y] ins 2..6,\n   label([X,Y]).\n ;\n ;\n ;\n ;\n', ':- use_module(library(clpfd)).\n')),
          dict(name='正確に計算する', note='整数は何けたでも、分数は分数のまま計算します。', parts=rec('?- X is 2 ** 150.\n?- X is 1r3 + 1r6.\n?- X is 0.1 + 0.2, Y is 1r10 + 2r10.\n'))]
     tabs = ''.join(f'<button type="button" role="tab" aria-selected="{str(i == 0).lower()}">{k["name"]}</button>' for i, k in enumerate(K))
-    pred = re.search(r'述語 (\d+) 個', os.environ.get('PRED', '述語 894 個'))[1]
+    pred = re.search(r'述語 (\d+) 個', os.environ.get('PRED', '述語 895 個'))[1]
     feat = [('規格に合わせる', 'ISO の規格（13211-1）が土台です。<code>--iso</code> で、規格にない書き方を止められます。', '12-kimari'),
             ('大きい整数と分数', '整数に上限はありません。<code>1r3</code> は 3 分の 1 のまま計算します。', '04-keisan'),
             ('整数の制約', '決まりを書けば、合う値をさがします。数独も短く書けます。', '10-seiyaku'),

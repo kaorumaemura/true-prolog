@@ -83,7 +83,7 @@ def names():
     """処理系にある述語の一覧と、説明書に書いた述語をくらべる"""
     g = r"""('$preds'(system,L),forall((member(N/A,L),\+sub_atom(N,0,_,_,'$')),(writeq(s(N,A)),nl))),
       open('lib/INDEX.pl',read,S),repeat,read(S,T),(T==end_of_file->true;T=auto(_,X),forall(member(N/A,X),(writeq(s(N,A)),nl)),fail),
-      forall(member(F,['lib/clpfd.pl','lib/dcg/basics.pl','lib/dcg/high_order.pl']),(open(F,read,I),read(I,(:-module(_,E))),close(I),forall(member(P,E),(P=N/A->writeq(s(N,A)),nl;P=N//A->B is A+2,writeq(s(N,B)),nl;true))))"""
+      forall(member(F,['lib/clpfd.pl','lib/complex.pl','lib/dcg/basics.pl','lib/dcg/high_order.pl']),(open(F,read,I),read(I,(:-module(_,E))),close(I),forall(member(P,E),(P=N/A->writeq(s(N,A)),nl;P=N//A->B is A+2,writeq(s(N,B)),nl;true))))"""
     r = subprocess.run([TPL, '-q', '-g', g.replace('\n', ' '), '-t', 'halt'], capture_output=True, text=True, cwd=DOC + '/..')
     have = set()
     for l in r.stdout.split('\n'):
